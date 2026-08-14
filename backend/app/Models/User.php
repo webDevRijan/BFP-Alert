@@ -30,6 +30,7 @@ class User extends Authenticatable
         'province',
         'is_active',
         'last_login_at',
+        'email_verified_at',
     ];
 
     protected $hidden = [
@@ -76,6 +77,11 @@ class User extends Authenticatable
     public function auditLogs(): HasMany
     {
         return $this->hasMany(AuditLog::class);
+    }
+
+    public function socialAccounts(): HasMany
+    {
+        return $this->hasMany(SocialAccount::class);
     }
 
     public function station(): BelongsTo

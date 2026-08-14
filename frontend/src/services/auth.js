@@ -6,6 +6,14 @@ function storeSession({ token, user }) {
   return { token, user };
 }
 
+function backendBaseUrl() {
+  const configured = import.meta.env.VITE_BACKEND_URL;
+  if (configured) return configured.replace(/\/$/, "");
+
+  const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+  return apiUrl.replace(/\/api\/?$/, "");
+}
+
 export const AuthService = {
   async register(data) {
     const response = await api.post("/auth/register", data);
@@ -19,6 +27,21 @@ export const AuthService = {
 
   async bfpLogin(email, password) {
     const response = await api.post("/auth/bfp-login", { email, password });
+    return storeSession(response.data);
+  },
+
+  socialRedirectUrl(provider, intent, termsAccepted = false) {
+    const allowedProviders = ["google", "facebook"];
+    if (!allowedProviders.includes(provider)) throw new Error("Unsupported social provider.");
+    if (!["login", "register"].includes(intent)) throw new Error("Unsupported social authentication intent.");
+
+    const query = new URLSearchParams({ intent });
+    if (intent === "register") query.set("terms_accepted", termsAccepted ? "1" : "0");
+    return `${backendBaseUrl()}/auth/social/${provider}/redirect?${query.toString()}`;
+  },
+
+  async exchangeSocialCode(code) {
+    const response = await api.post("/auth/social/exchange", { code });
     return storeSession(response.data);
   },
 

@@ -129,7 +129,18 @@
               </RouterLink>
             </div>
 
-            <button type="submit" class="submit-btn" :disabled="loading">
+            <div class="divider social-divider"><span>{{ t("orSocial") }}</span></div>
+            <div class="social-auth" aria-label="Social registration options">
+              <button type="button" class="social-btn google" :disabled="loading || socialLoading || !form.agree" @click="startSocialRegister('google')">
+                <LoaderCircle v-if="socialLoading === 'google'" :size="17" class="spin" /><b v-else>G</b>{{ t("registerGoogle") }}
+              </button>
+              <button type="button" class="social-btn facebook" :disabled="loading || socialLoading || !form.agree" @click="startSocialRegister('facebook')">
+                <LoaderCircle v-if="socialLoading === 'facebook'" :size="17" class="spin" /><b v-else>f</b>{{ t("registerFacebook") }}
+              </button>
+            </div>
+            <p class="social-help">{{ form.agree ? t("socialPrivacy") : t("socialTerms") }}</p>
+
+            <button type="submit" class="submit-btn" :disabled="loading || socialLoading">
               <LoaderCircle v-if="loading" :size="17" class="spin" />
               <UserPlus v-else :size="17" />
               {{ loading ? t("creating") : t("createAccount") }}
@@ -181,7 +192,7 @@ const messages = {
     createCitizen:"Create Citizen account", createAccount:"Create account", headingHelp:"Enter your information below. After successful registration, BFP-Alert signs you in and opens the Citizen dashboard.",
     fullName:"Full name", email:"Email address", phone:"Phone number", address:"Address", password:"Password", confirmPassword:"Confirm password", required:"Required", namePlaceholder:"Juan Dela Cruz", emailPlaceholder:"your@email.com", phonePlaceholder:"09XX XXX XXXX", addressPlaceholder:"House, street, barangay, city", passwordPlaceholder:"Create a password", confirmPlaceholder:"Repeat your password",
     showPassword:"Show password", hidePassword:"Hide password", showConfirmation:"Show password confirmation", hideConfirmation:"Hide password confirmation", minimumEight:"At least 8 characters", passwordsMatch:"Passwords match",
-    agreePrefix:"I agree to the Terms & Privacy Policy.", termsPrivacy:"View Terms & Privacy Policy", viewPolicyHelp:"Read the full policy before creating your account.", creating:"Creating account...", alreadyAccount:"Already have an account?", signIn:"Sign in instead", backHome:"Back to home",
+    agreePrefix:"I agree to the Terms & Privacy Policy.", termsPrivacy:"View Terms & Privacy Policy", viewPolicyHelp:"Read the full policy before creating your account.", orSocial:"or register securely with", registerGoogle:"Register with Google", registerFacebook:"Register with Facebook", socialTerms:"Accept the Terms and Privacy Policy above to enable social registration.", socialPrivacy:"Only your name, email, provider ID, and optional profile image are requested.", creating:"Creating account...", alreadyAccount:"Already have an account?", signIn:"Sign in instead", backHome:"Back to home",
     termsTitle:"Terms required", termsHelp:"Please agree to the terms and privacy policy before creating your account.", successTitle:"Registration successful", successHelp:"Your Citizen account was created. Opening your dashboard...", failedTitle:"Registration failed", failedHelp:"Unable to create account. Please review the information and try again."
   },
   fil: {
@@ -191,7 +202,7 @@ const messages = {
     createCitizen:"Gumawa ng Citizen account", createAccount:"Gumawa ng account", headingHelp:"Ilagay ang impormasyon sa ibaba. Pagkatapos ng successful registration, awtomatikong magsa-sign in at bubuksan ang Citizen dashboard.",
     fullName:"Buong pangalan", email:"Email address", phone:"Phone number", address:"Address", password:"Password", confirmPassword:"Kumpirmahin ang password", required:"Required", namePlaceholder:"Juan Dela Cruz", emailPlaceholder:"your@email.com", phonePlaceholder:"09XX XXX XXXX", addressPlaceholder:"House, street, barangay, city", passwordPlaceholder:"Gumawa ng password", confirmPlaceholder:"Ulitin ang password",
     showPassword:"Ipakita ang password", hidePassword:"Itago ang password", showConfirmation:"Ipakita ang password confirmation", hideConfirmation:"Itago ang password confirmation", minimumEight:"Hindi bababa sa 8 characters", passwordsMatch:"Magkapareho ang passwords",
-    agreePrefix:"Sumasang-ayon ako sa Terms & Privacy Policy.", termsPrivacy:"Tingnan ang Terms & Privacy Policy", viewPolicyHelp:"Basahin ang buong policy bago gumawa ng account.", creating:"Gumagawa ng account...", alreadyAccount:"May account ka na?", signIn:"Mag-sign in sa halip", backHome:"Bumalik sa home",
+    agreePrefix:"Sumasang-ayon ako sa Terms & Privacy Policy.", termsPrivacy:"Tingnan ang Terms & Privacy Policy", viewPolicyHelp:"Basahin ang buong policy bago gumawa ng account.", orSocial:"o ligtas na mag-register gamit ang", registerGoogle:"Mag-register gamit ang Google", registerFacebook:"Mag-register gamit ang Facebook", socialTerms:"Sumang-ayon sa Terms at Privacy Policy sa itaas upang magamit ang social registration.", socialPrivacy:"Pangalan, email, provider ID, at optional profile image lamang ang hinihingi.", creating:"Gumagawa ng account...", alreadyAccount:"May account ka na?", signIn:"Mag-sign in sa halip", backHome:"Bumalik sa home",
     termsTitle:"Kailangan ang terms", termsHelp:"Sumang-ayon muna sa terms at privacy policy bago gumawa ng account.", successTitle:"Matagumpay ang registration", successHelp:"Nagawa ang Citizen account. Binubuksan ang dashboard...", failedTitle:"Hindi nagtagumpay ang registration", failedHelp:"Hindi magawa ang account. Suriin ang impormasyon at subukan muli."
   }
 };
@@ -204,6 +215,7 @@ const { t }=useI18n(messages);
 const form=reactive({name:"",email:"",phone:"",address:"",password:"",password_confirmation:"",agree:false});
 const errors=reactive({});
 const loading=ref(false);
+const socialLoading=ref("");
 const showPassword=ref(false);
 const showConfirm=ref(false);
 let redirectTimer=null;
@@ -216,6 +228,11 @@ const checks=computed(()=>({
 function notify(variant,title,message){Object.assign(notification,{show:true,variant,title,message});}
 function clearError(field){if(errors[field]) errors[field]=null;}
 function validateField(field){const result=validateRegisterForm(form);errors[field]=result.errors[field]??null;}
+function startSocialRegister(provider){
+  if(!form.agree){notify("warning",t("termsTitle"),t("termsHelp"));return;}
+  socialLoading.value=provider;
+  window.location.assign(AuthService.socialRedirectUrl(provider,"register",true));
+}
 
 async function handleRegister(){
   const validation=validateRegisterForm(form);
@@ -258,8 +275,9 @@ onBeforeUnmount(()=>{if(redirectTimer) window.clearTimeout(redirectTimer);});
 .password-rules{display:flex;gap:.5rem;flex-wrap:wrap;padding:.48rem .54rem;border:1px solid var(--border-light);border-radius:.58rem;background:var(--bg-primary)}.password-rules span{display:inline-flex;align-items:center;gap:.25rem;color:var(--text-tertiary);font-size:var(--bfp-font-small)}.password-rules span.valid{color:#16a34a}
 .terms-row{display:grid;gap:.42rem;padding:.52rem;border:1px solid var(--border-light);border-radius:.6rem;background:var(--bg-primary);color:var(--text-secondary);font-size:var(--bfp-font-meta);line-height:1.38}.terms-consent{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:.34rem;align-items:flex-start;cursor:pointer}.terms-consent input{position:absolute;opacity:0;pointer-events:none}.terms-check{display:grid;width:1.2rem;height:1.2rem;place-items:center;margin-top:.03rem;border:1px solid var(--border-light);border-radius:.32rem;color:transparent}.terms-check.checked{border-color:#ff4444;background:#ff4444;color:#fff}.terms-policy-link{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.38rem;align-items:center;min-width:0;padding:.48rem .52rem;border:1px solid rgba(255,68,68,.18);border-radius:.55rem;background:rgba(255,68,68,.045);color:#ff4444;text-decoration:none}.terms-policy-link>svg{flex-shrink:0}.terms-policy-link span{min-width:0}.terms-policy-link strong,.terms-policy-link small{display:block;overflow-wrap:anywhere}.terms-policy-link strong{font-size:var(--bfp-font-meta)}.terms-policy-link small{margin-top:.04rem;color:var(--text-secondary);font-size:var(--bfp-font-small);line-height:1.32}.terms-policy-link:hover{border-color:rgba(255,68,68,.34);background:rgba(255,68,68,.075)}
 .submit-btn,.secondary-link{display:inline-flex;width:100%;min-height:2.45rem;align-items:center;justify-content:center;gap:.32rem;padding:.48rem .65rem;border-radius:.58rem;font:inherit;font-size:var(--bfp-font-label);font-weight:800;text-decoration:none}.submit-btn{border:1px solid #ff4444;background:#ff4444;color:#fff;cursor:pointer}.submit-btn:disabled{opacity:.5;cursor:not-allowed}.secondary-link{border:1px solid var(--border-light);background:var(--bg-primary);color:var(--text-primary)}
+.social-auth{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.social-btn{display:inline-flex;align-items:center;justify-content:center;gap:.42rem;min-height:2.45rem;padding:.48rem;border:1px solid var(--border-light);border-radius:.58rem;background:var(--bg-primary);color:var(--text-primary);font:inherit;font-size:var(--bfp-font-label);font-weight:780;cursor:pointer}.social-btn:hover{border-color:rgba(255,68,68,.35)}.social-btn:disabled{opacity:.5;cursor:not-allowed}.social-btn b{display:grid;width:1.2rem;height:1.2rem;place-items:center;font-size:.95rem}.social-btn.google b{color:#4285f4}.social-btn.facebook b{border-radius:50%;background:#1877f2;color:#fff;font-family:Arial,sans-serif}.social-divider{margin:.1rem 0}.social-help{margin:-.18rem 0 0;text-align:center;color:var(--text-tertiary);font-size:var(--bfp-font-small);line-height:1.35}
 .divider{display:flex;align-items:center;gap:.48rem;margin:.68rem 0;color:var(--text-tertiary);font-size:var(--bfp-font-small)}.divider:before,.divider:after{content:"";height:1px;flex:1;background:var(--border-light)}.auth-footer{display:flex;justify-content:center;margin-top:.68rem;padding-top:.62rem;border-top:1px solid var(--border-light);font-size:var(--bfp-font-small)}.auth-footer a{display:inline-flex;align-items:center;gap:.22rem;color:var(--text-secondary);font-weight:720;text-decoration:none}.auth-footer a:hover{color:#ff4444}
 .spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.compact.auth-page{padding-top:1rem;padding-bottom:1rem}.compact .auth-aside,.compact .auth-card{padding:.82rem}.compact .auth-form,.compact .form-grid{gap:.42rem}.reduce-motion *,.reduce-motion *::before,.reduce-motion *::after{transition-duration:0s!important;animation-duration:0s!important}
 @media(max-width:850px){.auth-shell{grid-template-columns:1fr;max-width:690px}.auth-aside{border-right:0;border-bottom:1px solid var(--border-light)}.benefits{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}.guest-link{margin-top:.7rem}}
-@media(max-width:560px){.auth-page{padding:.75rem}.form-grid{grid-template-columns:1fr}.benefits{display:none}}
+@media(max-width:560px){.auth-page{padding:.75rem}.form-grid,.social-auth{grid-template-columns:1fr}.benefits{display:none}}
 </style>

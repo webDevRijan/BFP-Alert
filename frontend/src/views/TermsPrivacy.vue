@@ -279,6 +279,13 @@
                 <strong>Usage Information:</strong> Pages visited, time spent on
                 pages, and links clicked
               </li>
+              <li>
+                <strong>Social Sign-In Data:</strong> If you register or sign in
+                with Google or Facebook, we receive your provider account ID,
+                name, email address, and an optional profile image. BFP-Alert
+                does not receive or store your Google or Facebook password or
+                provider access token.
+              </li>
             </ul>
 
             <h3 id="privacy-use">3. Use of Your Information</h3>
@@ -309,6 +316,10 @@
                 with the site
               </li>
               <li>Notify you of updates to the site</li>
+              <li>
+                Create and authenticate a Citizen account when you choose
+                Google or Facebook registration
+              </li>
             </ul>
 
             <h3 id="privacy-security">4. Data Security</h3>
@@ -333,7 +344,9 @@
               information to others. We may share information with the Bureau of
               Fire Protection and other authorized emergency response agencies
               as necessary to fulfill incident reports and facilitate emergency
-              services.
+              services. When you choose social registration, Google or Facebook
+              processes the authorization request under its own privacy terms;
+              BFP-Alert requests only the account information described above.
             </p>
 
             <h3 id="privacy-rights">7. Your Privacy Rights</h3>
@@ -353,7 +366,9 @@
               Our website may contain links to external websites. We are not
               responsible for the privacy practices of those websites. We
               encourage you to review the privacy policies of any website before
-              providing personal information.
+              providing personal information. Google and Facebook sign-in are
+              optional. You may instead create and use a BFP-Alert account with
+              an email address and password.
             </p>
 
             <h3 id="privacy-contact">9. Contact Us</h3>
@@ -439,13 +454,13 @@ const messages = {
     "legal.pageTitle": "Terms & Privacy Policy",
     "legal.heroHelp":
       "Review the rules for using BFP-Alert and the privacy information that explains how account, report, location, device, and usage data may be handled.",
-    "legal.lastUpdated": "Last updated: February 15, 2026",
+    "legal.lastUpdated": "Last updated: August 12, 2026",
     "legal.publicPage": "Available without signing in",
     "legal.print": "Print",
     "legal.backHome": "Back to home",
     "legal.backRegister": "Back to registration",
     "legal.sourceLanguageNote":
-      "The legal policy text below is preserved in its source English wording. Interface labels follow your BFP-Alert language preference.",
+      "The legal policy is written in English. Interface labels follow your BFP-Alert language preference.",
     "legal.documentTabs": "Terms and privacy documents",
     "legal.termsTab": "Terms of Service",
     "legal.termsTabHelp": "Rules and conditions for using BFP-Alert",
@@ -460,7 +475,7 @@ const messages = {
     "legal.termsIntro":
       "The Terms of Service below are the same terms contained in the source page you provided.",
     "legal.privacyIntro":
-      "The Privacy Policy below is the same privacy text contained in the source page you provided.",
+      "This Privacy Policy includes the information used for optional Google and Facebook Citizen registration.",
     "legal.reviewCarefully": "Review before creating an account",
     "legal.reviewCarefullyHelp":
       "Registration requires acceptance of the Terms & Privacy Policy.",
@@ -475,7 +490,7 @@ const messages = {
       "The source Terms state that the agreement is governed by the laws of the Republic of the Philippines.",
     "summary.data": "Information collected",
     "summary.dataHelp":
-      "The Privacy Policy lists personal, location, device, and usage information.",
+      "The Privacy Policy lists personal, social sign-in, location, device, and usage information.",
     "summary.location": "Emergency-response use",
     "summary.locationHelp":
       "Location and report information may be used to facilitate emergency response.",
@@ -489,13 +504,13 @@ const messages = {
     "legal.pageTitle": "Terms & Privacy Policy",
     "legal.heroHelp":
       "Suriin ang rules sa paggamit ng BFP-Alert at ang privacy information tungkol sa account, report, location, device, at usage data.",
-    "legal.lastUpdated": "Huling update: February 15, 2026",
+    "legal.lastUpdated": "Huling update: August 12, 2026",
     "legal.publicPage": "Available kahit hindi naka-sign in",
     "legal.print": "I-print",
     "legal.backHome": "Bumalik sa home",
     "legal.backRegister": "Bumalik sa registration",
     "legal.sourceLanguageNote":
-      "Pinanatili sa source English wording ang legal policy text sa ibaba upang hindi baguhin ang legal na nilalaman. Ang interface labels ay sumusunod sa BFP-Alert language preference.",
+      "Nakasulat sa English ang legal policy. Ang interface labels ay sumusunod sa BFP-Alert language preference.",
     "legal.documentTabs": "Terms at privacy documents",
     "legal.termsTab": "Terms of Service",
     "legal.termsTabHelp": "Rules at conditions sa paggamit ng BFP-Alert",
@@ -510,7 +525,7 @@ const messages = {
     "legal.termsIntro":
       "Ang Terms of Service sa ibaba ay kaparehong terms mula sa source page na ibinigay mo.",
     "legal.privacyIntro":
-      "Ang Privacy Policy sa ibaba ay kaparehong privacy text mula sa source page na ibinigay mo.",
+      "Kasama sa Privacy Policy ang impormasyong ginagamit para sa optional Google at Facebook Citizen registration.",
     "legal.reviewCarefully": "Suriin bago gumawa ng account",
     "legal.reviewCarefullyHelp":
       "Kailangan sa registration ang pagsang-ayon sa Terms & Privacy Policy.",
@@ -525,7 +540,7 @@ const messages = {
       "Nakasaad sa source Terms na ang agreement ay governed by the laws of the Republic of the Philippines.",
     "summary.data": "Kinokolektang impormasyon",
     "summary.dataHelp":
-      "Nakalista sa Privacy Policy ang personal, location, device, at usage information.",
+      "Nakalista sa Privacy Policy ang personal, social sign-in, location, device, at usage information.",
     "summary.location": "Emergency-response use",
     "summary.locationHelp":
       "Maaaring gamitin ang location at report information upang makatulong sa emergency response.",

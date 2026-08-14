@@ -34,6 +34,16 @@
             <p>{{ t("headingHelp") }}</p>
           </div>
 
+          <div class="social-auth" aria-label="Social sign in options">
+            <button type="button" class="social-btn google" :disabled="loading || socialLoading" @click="startSocialLogin('google')">
+              <LoaderCircle v-if="socialLoading === 'google'" :size="17" class="spin" /><b v-else>G</b>{{ t("continueGoogle") }}
+            </button>
+            <button type="button" class="social-btn facebook" :disabled="loading || socialLoading" @click="startSocialLogin('facebook')">
+              <LoaderCircle v-if="socialLoading === 'facebook'" :size="17" class="spin" /><b v-else>f</b>{{ t("continueFacebook") }}
+            </button>
+          </div>
+          <div class="divider social-divider"><span>{{ t("orEmail") }}</span></div>
+
           <form class="auth-form" novalidate @submit.prevent="handleLogin">
             <label class="field">
               <span class="field-label"><span><Mail :size="14" />{{ t("email") }}</span><small>{{ t("required") }}</small></span>
@@ -135,7 +145,7 @@ const messages = {
     trackReports:"Track your reports", trackReportsHelp:"Review reports, information requests, and linked official incidents.", receiveUpdates:"Receive account updates", receiveUpdatesHelp:"See notifications, announcements, and response progress relevant to your account.", safetyTools:"Use Citizen safety tools", safetyToolsHelp:"Access preparedness guides, nearby verified incidents, history, and security tools.",
     reportWithoutAccount:"Need to report without signing in?", openGuestReport:"Open Guest Emergency Report",
     accountAccess:"Citizen account", welcomeBack:"Welcome back", headingHelp:"Enter your BFP-Alert credentials to continue.", email:"Email address", password:"Password", required:"Required", emailPlaceholder:"your@email.com", passwordPlaceholder:"Enter your password", showPassword:"Show password", hidePassword:"Hide password",
-    securityNote:"Only enter your password on a BFP-Alert page you trust. Do not share it with another person.", signingIn:"Signing in...", signIn:"Sign in", newHere:"New to BFP-Alert?", createAccount:"Create a Citizen account", backHome:"Back to home", termsPrivacy:"Terms & privacy",
+    securityNote:"Only enter your password on a BFP-Alert page you trust. Do not share it with another person.", signingIn:"Signing in...", signIn:"Sign in", continueGoogle:"Continue with Google", continueFacebook:"Continue with Facebook", orEmail:"or sign in with email", newHere:"New to BFP-Alert?", createAccount:"Create a Citizen account", backHome:"Back to home", termsPrivacy:"Terms & privacy",
     successTitle:"Login successful", successMessage:"Signed in as {role}.", defaultRole:"user", failedTitle:"Login failed", failedMessage:"Invalid email or password. Please try again."
   },
   fil: {
@@ -143,7 +153,7 @@ const messages = {
     trackReports:"Subaybayan ang reports", trackReportsHelp:"Suriin ang reports, information requests, at linked official incidents.", receiveUpdates:"Tumanggap ng account updates", receiveUpdatesHelp:"Tingnan ang notifications, announcements, at response progress ng account.", safetyTools:"Gamitin ang Citizen safety tools", safetyToolsHelp:"Buksan ang preparedness guides, nearby verified incidents, history, at security tools.",
     reportWithoutAccount:"Kailangang mag-report nang hindi nag-sign in?", openGuestReport:"Buksan ang Guest Emergency Report",
     accountAccess:"Citizen account", welcomeBack:"Maligayang pagbabalik", headingHelp:"Ilagay ang BFP-Alert credentials upang magpatuloy.", email:"Email address", password:"Password", required:"Required", emailPlaceholder:"your@email.com", passwordPlaceholder:"Ilagay ang password", showPassword:"Ipakita ang password", hidePassword:"Itago ang password",
-    securityNote:"Ilagay lamang ang password sa BFP-Alert page na pinagkakatiwalaan mo. Huwag itong ibahagi sa ibang tao.", signingIn:"Nagsa-sign in...", signIn:"Mag-sign in", newHere:"Bago sa BFP-Alert?", createAccount:"Gumawa ng Citizen account", backHome:"Bumalik sa home", termsPrivacy:"Terms at privacy",
+    securityNote:"Ilagay lamang ang password sa BFP-Alert page na pinagkakatiwalaan mo. Huwag itong ibahagi sa ibang tao.", signingIn:"Nagsa-sign in...", signIn:"Mag-sign in", continueGoogle:"Magpatuloy gamit ang Google", continueFacebook:"Magpatuloy gamit ang Facebook", orEmail:"o mag-sign in gamit ang email", newHere:"Bago sa BFP-Alert?", createAccount:"Gumawa ng Citizen account", backHome:"Bumalik sa home", termsPrivacy:"Terms at privacy",
     successTitle:"Matagumpay ang login", successMessage:"Naka-sign in bilang {role}.", defaultRole:"user", failedTitle:"Hindi nagtagumpay ang login", failedMessage:"Mali ang email o password. Subukan muli."
   }
 };
@@ -157,6 +167,7 @@ const { t }=useI18n(messages);
 const form=reactive({email:"",password:""});
 const errors=reactive({});
 const loading=ref(false);
+const socialLoading=ref("");
 const showPassword=ref(false);
 let redirectTimer=null;
 const notification=reactive({show:false,variant:"info",title:"",message:""});
@@ -164,6 +175,10 @@ const notification=reactive({show:false,variant:"info",title:"",message:""});
 function notify(variant,title,message){Object.assign(notification,{show:true,variant,title,message});}
 function clearError(field){if(errors[field]) errors[field]=null;}
 function validateField(field){const result=validateLoginForm(form);errors[field]=result.errors[field]??null;}
+function startSocialLogin(provider){
+  socialLoading.value=provider;
+  window.location.assign(AuthService.socialRedirectUrl(provider,"login"));
+}
 
 async function handleLogin(){
   const validation=validateLoginForm(form);
@@ -207,8 +222,9 @@ onBeforeUnmount(()=>{if(redirectTimer) window.clearTimeout(redirectTimer);});
 .input-shell{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;border:1px solid var(--border-light);border-radius:.62rem;background:var(--bg-primary);color:var(--text-tertiary)}.input-shell.invalid{border-color:rgba(220,38,38,.52)}.input-shell:focus-within{border-color:rgba(255,68,68,.55);box-shadow:0 0 0 3px rgba(255,68,68,.07)}.input-shell>svg:first-child{margin-left:.64rem}.input-shell input{box-sizing:border-box;width:100%;min-width:0;min-height:2.65rem;padding:.56rem .5rem;border:0;outline:0;background:transparent;color:var(--text-primary);font:inherit;font-size:var(--bfp-font-label)}.eye-btn{display:grid;width:2.25rem;height:2.25rem;place-items:center;margin-right:.12rem;border:0;border-radius:.5rem;background:transparent;color:var(--text-secondary);cursor:pointer}.eye-btn:hover{background:var(--bg-secondary)}
 .error-text{display:inline-flex;align-items:flex-start;gap:.25rem;color:#dc2626;font-size:var(--bfp-font-small);line-height:1.34}.error-text svg{flex-shrink:0}.security-note{display:flex;align-items:flex-start;gap:.35rem;padding:.5rem .55rem;border:1px solid rgba(37,99,235,.17);border-radius:.6rem;background:rgba(37,99,235,.045);color:var(--text-secondary);font-size:var(--bfp-font-small);line-height:1.4}.security-note svg{flex-shrink:0;color:#2563eb}
 .submit-btn,.secondary-link{display:inline-flex;width:100%;min-height:2.5rem;align-items:center;justify-content:center;gap:.34rem;padding:.5rem .68rem;border-radius:.6rem;font:inherit;font-size:var(--bfp-font-label);font-weight:800;text-decoration:none}.submit-btn{border:1px solid #ff4444;background:#ff4444;color:#fff;cursor:pointer}.submit-btn:disabled{opacity:.5;cursor:not-allowed}.secondary-link{border:1px solid var(--border-light);background:var(--bg-primary);color:var(--text-primary)}
+.social-auth{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.social-btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:2.55rem;padding:.5rem;border:1px solid var(--border-light);border-radius:.6rem;background:var(--bg-primary);color:var(--text-primary);font:inherit;font-size:var(--bfp-font-label);font-weight:780;cursor:pointer}.social-btn:hover{border-color:rgba(255,68,68,.35)}.social-btn:disabled{opacity:.55;cursor:not-allowed}.social-btn b{display:grid;width:1.25rem;height:1.25rem;place-items:center;font-size:1rem}.social-btn.google b{color:#4285f4}.social-btn.facebook b{border-radius:50%;background:#1877f2;color:#fff;font-family:Arial,sans-serif}.social-divider{margin:.55rem 0}
 .divider{display:flex;align-items:center;gap:.5rem;margin:.75rem 0;color:var(--text-tertiary);font-size:var(--bfp-font-small)}.divider:before,.divider:after{content:"";height:1px;flex:1;background:var(--border-light)}.auth-footer{display:flex;justify-content:center;gap:.4rem;flex-wrap:wrap;margin-top:.8rem;padding-top:.7rem;border-top:1px solid var(--border-light);color:var(--text-tertiary);font-size:var(--bfp-font-small)}.auth-footer a{display:inline-flex;align-items:center;gap:.22rem;color:var(--text-secondary);font-weight:720;text-decoration:none}.auth-footer a:hover{color:#ff4444}
 .spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.compact.auth-page{padding-top:1rem;padding-bottom:1rem}.compact .auth-aside,.compact .auth-card{padding:.85rem}.reduce-motion *,.reduce-motion *::before,.reduce-motion *::after{transition-duration:0s!important;animation-duration:0s!important}
 @media(max-width:760px){.auth-shell{grid-template-columns:1fr;max-width:560px}.auth-aside{border-right:0;border-bottom:1px solid var(--border-light)}.benefits{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}.guest-link{margin-top:.75rem}}
-@media(max-width:480px){.auth-page{padding:.75rem}.benefits{display:none}}
+@media(max-width:480px){.auth-page{padding:.75rem}.benefits{display:none}.social-auth{grid-template-columns:1fr}}
 </style>

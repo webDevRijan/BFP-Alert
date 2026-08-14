@@ -23,12 +23,15 @@ use App\Http\Controllers\DispatchController;
 use App\Http\Controllers\StationOperationsController;
 use App\Http\Controllers\BfpCommunicationController;
 use App\Http\Controllers\AnalyticsController;
+use App\Http\Controllers\SocialAuthController;
 use Illuminate\Support\Facades\Route;
 
 // Public routes
 Route::post('/auth/register', [AuthController::class, 'register']);
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::post('/auth/bfp-login', [AuthController::class, 'bfpLogin']);
+Route::post('/auth/social/exchange', [SocialAuthController::class, 'exchange'])
+    ->middleware('throttle:10,1');
 
 Route::post('/chatbot/message', [ChatbotController::class, 'message'])
     ->middleware('throttle:20,1');

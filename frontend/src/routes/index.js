@@ -22,6 +22,7 @@ import AdminSettings from "../views/AdminSettings.vue";
 import ReportView from "../views/Report.vue";
 import LoginView from "../views/Login.vue";
 import RegisterView from "../views/Register.vue";
+import OAuthCallback from "../views/OAuthCallback.vue";
 import TermsPrivacy from "../views/TermsPrivacy.vue";
 import NotFoundView from "../views/NotFound.vue";
 import CitizenDashboard from "../views/CitizenDashboard.vue";
@@ -60,6 +61,7 @@ const routes = [
   { path: "/", name: "Home", component: HomeView },
   { path: "/login", name: "Login", component: LoginView, meta: { guestOnly: true } },
   { path: "/register", name: "Register", component: RegisterView, meta: { guestOnly: true } },
+  { path: "/oauth/callback", name: "OAuthCallback", component: OAuthCallback, meta: { guestOnly: true } },
   { path: "/report", name: "Report", component: ReportView },
   { path: "/terms-privacy", name: "TermsPrivacy", component: TermsPrivacy },
 
