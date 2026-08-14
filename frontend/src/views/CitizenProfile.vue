@@ -1,469 +1,2121 @@
 <template>
   <CitizenLayout v-slot="{ toggleSidebar }">
-    <div class="citizen-page">
+    <div
+      class="profile-page"
+      :class="{
+        'compact-ui': compactLayout,
+        'reduce-motion-ui': reducedMotion,
+      }"
+    >
       <PageHeaderBar
-        title="Profile"
+        :title="t('profile.pageTitle')"
         :theme="theme"
-        :toggleSidebar="toggleSidebar"
-        :toggleTheme="toggleTheme"
+        :toggle-sidebar="toggleSidebar"
+        :toggle-theme="toggleTheme"
       />
 
-      <div class="page-content">
-        <div class="profile-container">
-          <!-- Profile Header -->
-          <div class="profile-header">
-            <div class="avatar">
-              <User size="64" />
+      <main class="page-content">
+        <section
+          v-if="loadError && !profileLoading"
+          class="load-error"
+          role="status"
+        >
+          <div class="load-error-icon">
+            <CircleAlert :size="20" />
+          </div>
+
+          <div>
+            <strong>
+              {{
+                usingLocalFallback
+                  ? t("profile.fallbackTitle")
+                  : t("profile.loadErrorTitle")
+              }}
+            </strong>
+            <p>
+              {{
+                usingLocalFallback
+                  ? t("profile.fallbackHelp")
+                  : t("profile.loadErrorHelp")
+              }}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            class="secondary-btn"
+            :disabled="profileLoading"
+            @click="loadProfile(true)"
+          >
+            <RefreshCw :size="16" />
+            {{ t("common.retry") }}
+          </button>
+        </section>
+
+        <section class="identity-card">
+          <div class="identity-main">
+            <div class="avatar-wrap">
+              <div class="identity-avatar">
+                <span v-if="profileLoading" class="skeleton avatar-skeleton"></span>
+                <span v-else>{{ initials }}</span>
+              </div>
+
+              <span class="verified-dot" :title="t('profile.citizenAccount')">
+                <ShieldCheck :size="14" />
+              </span>
             </div>
-            <div class="profile-info">
-              <h2>{{ profile.name }}</h2>
-              <p class="role">Citizen</p>
-              <p class="email">{{ profile.email }}</p>
+
+            <div class="identity-copy">
+              <span class="eyebrow">
+                {{ t("profile.citizenAccount") }}
+              </span>
+
+              <span
+                v-if="profileLoading"
+                class="skeleton name-skeleton"
+              ></span>
+              <h1 v-else>
+                {{ profile.name || t("profile.citizen") }}
+              </h1>
+
+              <div class="identity-meta">
+                <span>
+                  <Mail :size="14" />
+                  <span
+                    v-if="profileLoading"
+                    class="skeleton meta-skeleton"
+                  ></span>
+                  <template v-else>
+                    {{
+                      profile.email ||
+                      t("profile.noEmail")
+                    }}
+                  </template>
+                </span>
+
+                <span
+                  v-if="!profileLoading && profile.phone"
+                >
+                  <Phone :size="14" />
+                  {{ profile.phone }}
+                </span>
+              </div>
             </div>
           </div>
 
-          <!-- Profile Form -->
-          <div class="profile-form">
-            <h3>Personal Information</h3>
+          <div class="identity-side">
+            <span class="role-chip">
+              <UserRoundCheck :size="15" />
+              {{ t("profile.citizenRole") }}
+            </span>
 
-            <div class="form-group">
-              <label>Full Name</label>
-              <input type="text" v-model="profile.name" class="input-field" />
-            </div>
+            <div class="completion-block">
+              <div class="completion-copy">
+                <span>{{ t("profile.completion") }}</span>
 
-            <div class="form-group">
-              <label>Email</label>
-              <input type="email" v-model="profile.email" class="input-field" />
-            </div>
-
-            <div class="form-group">
-              <label>Phone Number</label>
-              <input type="tel" v-model="profile.phone" class="input-field" />
-            </div>
-
-            <div class="form-group">
-              <label>Address</label>
-              <input
-                type="text"
-                v-model="profile.address"
-                class="input-field"
-              />
-            </div>
-
-            <h3 style="margin-top: 2rem">Change Password</h3>
-
-            <div class="form-group password-group">
-              <label>Current Password</label>
-              <div class="password-input-wrap">
-                <input
-                  v-model="passwordForm.currentPassword"
-                  :type="showCurrent ? 'text' : 'password'"
-                  class="input-field"
-                  placeholder="Enter current password"
-                />
-                <button
-                  type="button"
-                  class="eye-btn"
-                  @click="toggleShowCurrent"
-                >
-                  <component :is="showCurrent ? EyeOff : Eye" />
-                </button>
+                <strong v-if="!profileLoading">
+                  {{ profileCompletion }}%
+                </strong>
+                <span
+                  v-else
+                  class="skeleton completion-number-skeleton"
+                ></span>
               </div>
-            </div>
 
-            <div class="form-group password-group">
-              <label>New Password</label>
-              <div class="password-input-wrap">
-                <input
-                  v-model="passwordForm.newPassword"
-                  :type="showNew ? 'text' : 'password'"
-                  class="input-field"
-                  placeholder="Enter new password"
-                />
-                <button type="button" class="eye-btn" @click="toggleShowNew">
-                  <component :is="showNew ? EyeOff : Eye" />
-                </button>
+              <div
+                class="completion-track"
+                :aria-label="t('profile.completion')"
+                :aria-valuenow="profileLoading ? 0 : profileCompletion"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                role="progressbar"
+              >
+                <span
+                  :style="{
+                    width: profileLoading
+                      ? '0%'
+                      : `${profileCompletion}%`,
+                  }"
+                ></span>
               </div>
-            </div>
 
-            <div class="form-group password-group">
-              <label>Confirm Password</label>
-              <div class="password-input-wrap">
-                <input
-                  v-model="passwordForm.confirmPassword"
-                  :type="showConfirm ? 'text' : 'password'"
-                  class="input-field"
-                  placeholder="Confirm new password"
-                />
-                <button
-                  type="button"
-                  class="eye-btn"
-                  @click="toggleShowConfirm"
-                >
-                  <component :is="showConfirm ? EyeOff : Eye" />
-                </button>
-              </div>
-            </div>
-
-            <div class="form-actions">
-              <button class="btn btn-primary" @click="saveProfile">
-                <Save size="18" />
-                Save Changes
-              </button>
-              <button class="btn btn-secondary" @click="resetForm">
-                <X size="18" />
-                Cancel
-              </button>
+              <small>
+                {{
+                  profileLoading
+                    ? t("profile.checkingProfile")
+                    : profileCompletion === 100
+                      ? t("profile.completeHelp")
+                      : t("profile.incompleteHelp")
+                }}
+              </small>
             </div>
           </div>
+        </section>
+
+        <div class="profile-layout">
+          <section class="card personal-card">
+            <div class="section-heading">
+              <div class="section-icon tone-blue">
+                <ContactRound :size="19" />
+              </div>
+
+              <div>
+                <span class="section-eyebrow">
+                  {{ t("profile.detailsEyebrow") }}
+                </span>
+                <h2>{{ t("profile.personalInfo") }}</h2>
+                <p>{{ t("profile.personalInfoHelp") }}</p>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">
+                <span class="field-label">
+                  <span>
+                    <UserRound :size="14" />
+                    {{ t("profile.fullName") }}
+                  </span>
+                  <small>{{ t("profile.required") }}</small>
+                </span>
+
+                <span
+                  v-if="profileLoading"
+                  class="skeleton input-skeleton"
+                ></span>
+
+                <input
+                  v-else
+                  v-model.trim="profile.name"
+                  type="text"
+                  autocomplete="name"
+                  :placeholder="t('profile.namePlaceholder')"
+                  :disabled="savingProfile"
+                />
+              </label>
+
+              <label class="field">
+                <span class="field-label">
+                  <span>
+                    <Mail :size="14" />
+                    {{ t("profile.email") }}
+                  </span>
+                  <small>{{ t("profile.readOnly") }}</small>
+                </span>
+
+                <span
+                  v-if="profileLoading"
+                  class="skeleton input-skeleton"
+                ></span>
+
+                <input
+                  v-else
+                  v-model="profile.email"
+                  type="email"
+                  autocomplete="email"
+                  readonly
+                  class="readonly"
+                />
+              </label>
+
+              <label class="field">
+                <span class="field-label">
+                  <span>
+                    <Phone :size="14" />
+                    {{ t("profile.phone") }}
+                  </span>
+                  <small>{{ t("profile.optional") }}</small>
+                </span>
+
+                <span
+                  v-if="profileLoading"
+                  class="skeleton input-skeleton"
+                ></span>
+
+                <input
+                  v-else
+                  v-model.trim="profile.phone"
+                  type="tel"
+                  autocomplete="tel"
+                  :placeholder="t('profile.phonePlaceholder')"
+                  :disabled="savingProfile"
+                />
+              </label>
+
+              <label class="field full-width">
+                <span class="field-label">
+                  <span>
+                    <MapPin :size="14" />
+                    {{ t("profile.address") }}
+                  </span>
+                  <small>{{ t("profile.optional") }}</small>
+                </span>
+
+                <span
+                  v-if="profileLoading"
+                  class="skeleton input-skeleton"
+                ></span>
+
+                <input
+                  v-else
+                  v-model.trim="profile.address"
+                  type="text"
+                  autocomplete="street-address"
+                  :placeholder="t('profile.addressPlaceholder')"
+                  :disabled="savingProfile"
+                />
+              </label>
+            </div>
+
+            <div class="profile-guidance">
+              <div class="guidance-icon tone-green">
+                <BadgeCheck :size="18" />
+              </div>
+
+              <div>
+                <strong>{{ t("profile.accurateDetails") }}</strong>
+                <p>{{ t("profile.accurateDetailsHelp") }}</p>
+              </div>
+            </div>
+
+            <div class="card-actions">
+              <span
+                class="change-state"
+                :class="{ changed: profileDirty }"
+              >
+                <CircleDot :size="14" />
+                {{
+                  profileDirty
+                    ? t("profile.unsavedChanges")
+                    : t("profile.noUnsavedChanges")
+                }}
+              </span>
+
+              <div class="action-buttons">
+                <button
+                  class="secondary-btn"
+                  type="button"
+                  :disabled="
+                    profileLoading ||
+                    savingProfile ||
+                    !profileDirty
+                  "
+                  @click="askResetProfile"
+                >
+                  <RotateCcw :size="16" />
+                  {{ t("profile.reset") }}
+                </button>
+
+                <button
+                  class="primary-btn"
+                  type="button"
+                  :disabled="
+                    profileLoading ||
+                    savingProfile ||
+                    !profileDirty
+                  "
+                  @click="saveProfile"
+                >
+                  <LoaderCircle
+                    v-if="savingProfile"
+                    :size="16"
+                    class="spinning"
+                  />
+                  <Save v-else :size="16" />
+
+                  {{
+                    savingProfile
+                      ? t("profile.saving")
+                      : t("profile.saveProfile")
+                  }}
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <aside class="profile-aside">
+            <section class="card security-card">
+              <div class="section-heading">
+                <div class="section-icon tone-purple">
+                  <KeyRound :size="19" />
+                </div>
+
+                <div>
+                  <span class="section-eyebrow">
+                    {{ t("profile.securityEyebrow") }}
+                  </span>
+                  <h2>{{ t("profile.changePassword") }}</h2>
+                  <p>{{ t("profile.changePasswordHelp") }}</p>
+                </div>
+              </div>
+
+              <div class="security-note">
+                <ShieldCheck :size="18" />
+
+                <div>
+                  <strong>{{ t("profile.sessionSecurity") }}</strong>
+                  <p>{{ t("profile.sessionSecurityHelp") }}</p>
+                </div>
+              </div>
+
+              <label class="field">
+                <span class="field-label">
+                  <span>
+                    <LockKeyhole :size="14" />
+                    {{ t("profile.currentPassword") }}
+                  </span>
+                </span>
+
+                <div class="password-control">
+                  <input
+                    v-model="passwordForm.currentPassword"
+                    :type="showCurrent ? 'text' : 'password'"
+                    autocomplete="current-password"
+                    :placeholder="t('profile.currentPasswordPlaceholder')"
+                    :disabled="changingPassword"
+                  />
+
+                  <button
+                    type="button"
+                    :aria-label="
+                      showCurrent
+                        ? t('profile.hideCurrentPassword')
+                        : t('profile.showCurrentPassword')
+                    "
+                    @click="showCurrent = !showCurrent"
+                  >
+                    <component
+                      :is="showCurrent ? EyeOff : Eye"
+                      :size="17"
+                    />
+                  </button>
+                </div>
+              </label>
+
+              <label class="field">
+                <span class="field-label">
+                  <span>
+                    <KeyRound :size="14" />
+                    {{ t("profile.newPassword") }}
+                  </span>
+                </span>
+
+                <div class="password-control">
+                  <input
+                    v-model="passwordForm.newPassword"
+                    :type="showNew ? 'text' : 'password'"
+                    autocomplete="new-password"
+                    :placeholder="t('profile.newPasswordPlaceholder')"
+                    :disabled="changingPassword"
+                  />
+
+                  <button
+                    type="button"
+                    :aria-label="
+                      showNew
+                        ? t('profile.hideNewPassword')
+                        : t('profile.showNewPassword')
+                    "
+                    @click="showNew = !showNew"
+                  >
+                    <component
+                      :is="showNew ? EyeOff : Eye"
+                      :size="17"
+                    />
+                  </button>
+                </div>
+              </label>
+
+              <label class="field">
+                <span class="field-label">
+                  <span>
+                    <CheckCircle2 :size="14" />
+                    {{ t("profile.confirmPassword") }}
+                  </span>
+                </span>
+
+                <div class="password-control">
+                  <input
+                    v-model="passwordForm.confirmPassword"
+                    :type="showConfirm ? 'text' : 'password'"
+                    autocomplete="new-password"
+                    :placeholder="t('profile.confirmPasswordPlaceholder')"
+                    :disabled="changingPassword"
+                  />
+
+                  <button
+                    type="button"
+                    :aria-label="
+                      showConfirm
+                        ? t('profile.hideConfirmPassword')
+                        : t('profile.showConfirmPassword')
+                    "
+                    @click="showConfirm = !showConfirm"
+                  >
+                    <component
+                      :is="showConfirm ? EyeOff : Eye"
+                      :size="17"
+                    />
+                  </button>
+                </div>
+              </label>
+
+              <div class="password-rules">
+                <div
+                  class="password-rule"
+                  :class="{
+                    valid: passwordChecks.hasMinimum,
+                  }"
+                >
+                  <component
+                    :is="
+                      passwordChecks.hasMinimum
+                        ? CheckCircle2
+                        : Circle
+                    "
+                    :size="15"
+                  />
+                  <span>{{ t("profile.minimumEight") }}</span>
+                </div>
+
+                <div
+                  class="password-rule"
+                  :class="{
+                    valid: passwordChecks.matches,
+                  }"
+                >
+                  <component
+                    :is="
+                      passwordChecks.matches
+                        ? CheckCircle2
+                        : Circle
+                    "
+                    :size="15"
+                  />
+                  <span>{{ t("profile.passwordsMatch") }}</span>
+                </div>
+
+                <div
+                  class="password-rule"
+                  :class="{
+                    valid: passwordChecks.different,
+                  }"
+                >
+                  <component
+                    :is="
+                      passwordChecks.different
+                        ? CheckCircle2
+                        : Circle
+                    "
+                    :size="15"
+                  />
+                  <span>{{ t("profile.differentPassword") }}</span>
+                </div>
+              </div>
+
+              <div class="card-actions security-actions">
+                <div class="action-buttons">
+                  <button
+                    class="secondary-btn"
+                    type="button"
+                    :disabled="
+                      changingPassword ||
+                      !passwordDirty
+                    "
+                    @click="clearPassword"
+                  >
+                    <X :size="16" />
+                    {{ t("profile.clear") }}
+                  </button>
+
+                  <button
+                    class="primary-btn"
+                    type="button"
+                    :disabled="
+                      changingPassword ||
+                      !passwordReady
+                    "
+                    @click="askChangePassword"
+                  >
+                    <LoaderCircle
+                      v-if="changingPassword"
+                      :size="16"
+                      class="spinning"
+                    />
+                    <KeyRound v-else :size="16" />
+
+                    {{
+                      changingPassword
+                        ? t("profile.updating")
+                        : t("profile.changePassword")
+                    }}
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section class="account-tips card">
+              <div class="section-heading compact-heading">
+                <div class="section-icon tone-orange">
+                  <ShieldAlert :size="19" />
+                </div>
+
+                <div>
+                  <span class="section-eyebrow">
+                    {{ t("profile.accountTipsEyebrow") }}
+                  </span>
+                  <h2>{{ t("profile.accountTips") }}</h2>
+                </div>
+              </div>
+
+              <ul>
+                <li>
+                  <LockKeyhole :size="16" />
+                  <span>{{ t("profile.tipPassword") }}</span>
+                </li>
+
+                <li>
+                  <Phone :size="16" />
+                  <span>{{ t("profile.tipPhone") }}</span>
+                </li>
+
+                <li>
+                  <MapPin :size="16" />
+                  <span>{{ t("profile.tipAddress") }}</span>
+                </li>
+
+                <li>
+                  <ShieldCheck :size="16" />
+                  <span>{{ t("profile.tipPrivacy") }}</span>
+                </li>
+              </ul>
+            </section>
+          </aside>
         </div>
-      </div>
+      </main>
+
+      <ConfirmationModal
+        v-model="resetConfirmation"
+        variant="warning"
+        :title="t('profile.resetConfirmTitle')"
+        :description="t('profile.resetConfirmDescription')"
+        :confirm-text="t('profile.resetConfirmButton')"
+        @confirm="resetProfile"
+      />
+
+      <ConfirmationModal
+        v-model="passwordConfirmation"
+        variant="warning"
+        :title="t('profile.passwordConfirmTitle')"
+        :description="t('profile.passwordConfirmDescription')"
+        :confirm-text="t('profile.passwordConfirmButton')"
+        @confirm="performPasswordChange"
+      />
+
+      <NotificationModal
+        v-model="notice.open"
+        :variant="notice.variant"
+        :title="notice.title"
+        :message="notice.message"
+      />
     </div>
   </CitizenLayout>
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
+import {
+  computed,
+  onMounted,
+  reactive,
+  ref,
+} from "vue";
+import {
+  BadgeCheck,
+  CheckCircle2,
+  Circle,
+  CircleAlert,
+  CircleDot,
+  ContactRound,
+  Eye,
+  EyeOff,
+  KeyRound,
+  LoaderCircle,
+  LockKeyhole,
+  Mail,
+  MapPin,
+  Phone,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  ShieldAlert,
+  ShieldCheck,
+  UserRound,
+  UserRoundCheck,
+  X,
+} from "lucide-vue-next";
 import CitizenLayout from "../layouts/CitizenLayout.vue";
 import PageHeaderBar from "../components/PageHeaderBar.vue";
-import { User, Save, X, Eye, EyeOff } from "lucide-vue-next";
+import ConfirmationModal from "../components/ConfirmationModal.vue";
+import NotificationModal from "../components/NotificationModal.vue";
+import { useTheme } from "../composables/useTheme";
+import { useI18n } from "../composables/useI18n";
+import { useAuth } from "../composables/useAuth";
+import { AuthService } from "../services/auth";
+import "../styles/bfpTypography.css";
 
-const theme = ref("light");
-const profile = ref({
-  name: "Juan Dela Cruz",
-  email: "juan@example.com",
-  phone: "+63 9123456789",
-  address: "123 Main Street, Barangay San Isidro",
-});
+const messages = {
+  en: {
+    "profile.pageTitle": "Profile",
+    "profile.fallbackTitle": "Using your saved profile",
+    "profile.fallbackHelp":
+      "BFP-Alert could not reach the server, so your last locally saved account details are being shown. Retry when your connection is available.",
+    "profile.loadErrorTitle": "Profile unavailable",
+    "profile.loadErrorHelp":
+      "Your account details could not be loaded. Retry to request the latest profile information.",
+    "profile.citizenAccount": "Citizen account",
+    "profile.citizen": "Citizen",
+    "profile.noEmail": "No email available",
+    "profile.citizenRole": "Citizen",
+    "profile.completion": "Profile completion",
+    "profile.checkingProfile": "Checking profile details",
+    "profile.completeHelp": "Your available profile details are complete.",
+    "profile.incompleteHelp":
+      "Add optional contact details to make your Citizen profile more complete.",
+    "profile.detailsEyebrow": "Account details",
+    "profile.personalInfo": "Personal information",
+    "profile.personalInfoHelp":
+      "Keep your contact details accurate so BFP-Alert can display current information when report follow-up requires it.",
+    "profile.fullName": "Full name",
+    "profile.required": "Required",
+    "profile.email": "Email",
+    "profile.readOnly": "Read-only",
+    "profile.phone": "Phone number",
+    "profile.optional": "Optional",
+    "profile.address": "Address",
+    "profile.namePlaceholder": "Enter your full name",
+    "profile.phonePlaceholder": "Add your phone number",
+    "profile.addressPlaceholder": "Add your address",
+    "profile.accurateDetails": "Keep profile details current",
+    "profile.accurateDetailsHelp":
+      "Your email is read-only on this page. Name, phone number, and address can be updated using the existing account service.",
+    "profile.unsavedChanges": "Unsaved profile changes",
+    "profile.noUnsavedChanges": "Profile is up to date",
+    "profile.reset": "Reset",
+    "profile.saving": "Saving...",
+    "profile.saveProfile": "Save profile",
+    "profile.securityEyebrow": "Account security",
+    "profile.changePassword": "Change password",
+    "profile.changePasswordHelp":
+      "Use a password that is at least 8 characters long and keep it private.",
+    "profile.sessionSecurity": "Other sessions are protected",
+    "profile.sessionSecurityHelp":
+      "After a successful password change, the current authentication policy signs out your other active sessions.",
+    "profile.currentPassword": "Current password",
+    "profile.newPassword": "New password",
+    "profile.confirmPassword": "Confirm new password",
+    "profile.currentPasswordPlaceholder": "Enter current password",
+    "profile.newPasswordPlaceholder": "Enter new password",
+    "profile.confirmPasswordPlaceholder": "Confirm new password",
+    "profile.showCurrentPassword": "Show current password",
+    "profile.hideCurrentPassword": "Hide current password",
+    "profile.showNewPassword": "Show new password",
+    "profile.hideNewPassword": "Hide new password",
+    "profile.showConfirmPassword": "Show password confirmation",
+    "profile.hideConfirmPassword": "Hide password confirmation",
+    "profile.minimumEight": "At least 8 characters",
+    "profile.passwordsMatch": "New passwords match",
+    "profile.differentPassword":
+      "New password differs from the current password",
+    "profile.clear": "Clear",
+    "profile.updating": "Updating...",
+    "profile.accountTipsEyebrow": "Account reminders",
+    "profile.accountTips": "Profile & security tips",
+    "profile.tipPassword":
+      "Do not share your BFP-Alert password with other people.",
+    "profile.tipPhone":
+      "Keep your phone number current if you choose to provide one.",
+    "profile.tipAddress":
+      "Review your saved address when you move or your details change.",
+    "profile.tipPrivacy":
+      "Use your own account and sign out when using a shared device.",
+    "profile.nameRequiredTitle": "Name required",
+    "profile.nameRequiredMessage":
+      "Enter your full name before saving your profile.",
+    "profile.saveSuccessTitle": "Profile updated",
+    "profile.saveSuccessMessage":
+      "Your personal information was saved successfully.",
+    "profile.saveErrorTitle": "Unable to save profile",
+    "profile.saveErrorMessage":
+      "Your profile changes could not be saved.",
+    "profile.currentRequiredTitle": "Current password required",
+    "profile.currentRequiredMessage":
+      "Enter your current password first.",
+    "profile.newRequiredTitle": "New password required",
+    "profile.newRequiredMessage": "Enter a new password.",
+    "profile.passwordShortTitle": "Password too short",
+    "profile.passwordShortMessage":
+      "Your new password must be at least 8 characters long.",
+    "profile.passwordMatchTitle": "Passwords do not match",
+    "profile.passwordMatchMessage":
+      "Confirm your new password using the same value.",
+    "profile.passwordSameTitle": "Choose a different password",
+    "profile.passwordSameMessage":
+      "Your new password must be different from your current password.",
+    "profile.passwordSuccessTitle": "Password changed",
+    "profile.passwordSuccessMessage":
+      "Your password was updated successfully.",
+    "profile.passwordErrorTitle": "Unable to change password",
+    "profile.passwordErrorMessage":
+      "Your password could not be changed.",
+    "profile.loadErrorNoticeTitle": "Unable to load profile",
+    "profile.loadErrorNoticeMessage":
+      "Your profile could not be loaded.",
+    "profile.resetConfirmTitle": "Discard profile changes?",
+    "profile.resetConfirmDescription":
+      "Your unsaved name, phone number, and address changes will be restored to the last profile loaded or successfully saved.",
+    "profile.resetConfirmButton": "Discard changes",
+    "profile.passwordConfirmTitle": "Change your password?",
+    "profile.passwordConfirmDescription":
+      "After the password is changed, your other active sessions will be signed out according to the current authentication policy.",
+    "profile.passwordConfirmButton": "Change password",
+  },
 
-const passwordForm = ref({
-  currentPassword: "",
-  newPassword: "",
-  confirmPassword: "",
-});
+  fil: {
+    "profile.pageTitle": "Profile",
+    "profile.fallbackTitle": "Ginagamit ang naka-save mong profile",
+    "profile.fallbackHelp":
+      "Hindi maabot ng BFP-Alert ang server kaya ipinapakita ang huling locally saved account details. Subukan muli kapag available ang iyong connection.",
+    "profile.loadErrorTitle": "Hindi available ang profile",
+    "profile.loadErrorHelp":
+      "Hindi ma-load ang account details. Subukan muli upang makuha ang pinakabagong profile information.",
+    "profile.citizenAccount": "Citizen account",
+    "profile.citizen": "Mamamayan",
+    "profile.noEmail": "Walang available na email",
+    "profile.citizenRole": "Citizen",
+    "profile.completion": "Profile completion",
+    "profile.checkingProfile": "Sinusuri ang profile details",
+    "profile.completeHelp": "Kumpleto ang available mong profile details.",
+    "profile.incompleteHelp":
+      "Magdagdag ng optional contact details upang maging mas kumpleto ang iyong Citizen profile.",
+    "profile.detailsEyebrow": "Account details",
+    "profile.personalInfo": "Personal na impormasyon",
+    "profile.personalInfoHelp":
+      "Panatilihing tama ang iyong contact details upang maipakita ng BFP-Alert ang current information kapag kailangan sa report follow-up.",
+    "profile.fullName": "Buong pangalan",
+    "profile.required": "Required",
+    "profile.email": "Email",
+    "profile.readOnly": "Read-only",
+    "profile.phone": "Numero ng telepono",
+    "profile.optional": "Optional",
+    "profile.address": "Address",
+    "profile.namePlaceholder": "Ilagay ang buong pangalan",
+    "profile.phonePlaceholder": "Idagdag ang phone number",
+    "profile.addressPlaceholder": "Idagdag ang address",
+    "profile.accurateDetails": "Panatilihing updated ang profile details",
+    "profile.accurateDetailsHelp":
+      "Read-only ang email sa page na ito. Maaaring i-update ang pangalan, phone number, at address gamit ang existing account service.",
+    "profile.unsavedChanges": "May hindi pa nase-save na pagbabago",
+    "profile.noUnsavedChanges": "Updated ang profile",
+    "profile.reset": "I-reset",
+    "profile.saving": "Sine-save...",
+    "profile.saveProfile": "I-save ang profile",
+    "profile.securityEyebrow": "Account security",
+    "profile.changePassword": "Palitan ang password",
+    "profile.changePasswordHelp":
+      "Gumamit ng password na hindi bababa sa 8 characters at panatilihin itong pribado.",
+    "profile.sessionSecurity": "Protektado ang ibang sessions",
+    "profile.sessionSecurityHelp":
+      "Pagkatapos ng successful password change, isi-sign out ng current authentication policy ang iba mong active sessions.",
+    "profile.currentPassword": "Kasalukuyang password",
+    "profile.newPassword": "Bagong password",
+    "profile.confirmPassword": "Kumpirmahin ang bagong password",
+    "profile.currentPasswordPlaceholder": "Ilagay ang kasalukuyang password",
+    "profile.newPasswordPlaceholder": "Ilagay ang bagong password",
+    "profile.confirmPasswordPlaceholder": "Kumpirmahin ang bagong password",
+    "profile.showCurrentPassword": "Ipakita ang kasalukuyang password",
+    "profile.hideCurrentPassword": "Itago ang kasalukuyang password",
+    "profile.showNewPassword": "Ipakita ang bagong password",
+    "profile.hideNewPassword": "Itago ang bagong password",
+    "profile.showConfirmPassword": "Ipakita ang password confirmation",
+    "profile.hideConfirmPassword": "Itago ang password confirmation",
+    "profile.minimumEight": "Hindi bababa sa 8 characters",
+    "profile.passwordsMatch": "Magkapareho ang bagong passwords",
+    "profile.differentPassword":
+      "Iba ang bagong password sa kasalukuyang password",
+    "profile.clear": "I-clear",
+    "profile.updating": "Ina-update...",
+    "profile.accountTipsEyebrow": "Account reminders",
+    "profile.accountTips": "Profile at security tips",
+    "profile.tipPassword":
+      "Huwag ibahagi sa ibang tao ang iyong BFP-Alert password.",
+    "profile.tipPhone":
+      "Panatilihing current ang phone number kung pinili mong maglagay nito.",
+    "profile.tipAddress":
+      "Suriin ang naka-save na address kapag lumipat o nagbago ang iyong detalye.",
+    "profile.tipPrivacy":
+      "Gamitin ang sarili mong account at mag-sign out kapag gumagamit ng shared device.",
+    "profile.nameRequiredTitle": "Kailangan ang pangalan",
+    "profile.nameRequiredMessage":
+      "Ilagay ang buong pangalan bago i-save ang profile.",
+    "profile.saveSuccessTitle": "Na-update ang profile",
+    "profile.saveSuccessMessage":
+      "Matagumpay na na-save ang personal information.",
+    "profile.saveErrorTitle": "Hindi ma-save ang profile",
+    "profile.saveErrorMessage":
+      "Hindi ma-save ang mga pagbabago sa profile.",
+    "profile.currentRequiredTitle": "Kailangan ang kasalukuyang password",
+    "profile.currentRequiredMessage":
+      "Ilagay muna ang kasalukuyang password.",
+    "profile.newRequiredTitle": "Kailangan ang bagong password",
+    "profile.newRequiredMessage": "Maglagay ng bagong password.",
+    "profile.passwordShortTitle": "Masyadong maikli ang password",
+    "profile.passwordShortMessage":
+      "Dapat hindi bababa sa 8 characters ang bagong password.",
+    "profile.passwordMatchTitle": "Hindi magkapareho ang passwords",
+    "profile.passwordMatchMessage":
+      "Kumpirmahin ang bagong password gamit ang parehong value.",
+    "profile.passwordSameTitle": "Pumili ng ibang password",
+    "profile.passwordSameMessage":
+      "Dapat iba ang bagong password sa kasalukuyang password.",
+    "profile.passwordSuccessTitle": "Napalitan ang password",
+    "profile.passwordSuccessMessage":
+      "Matagumpay na na-update ang password.",
+    "profile.passwordErrorTitle": "Hindi mapalitan ang password",
+    "profile.passwordErrorMessage":
+      "Hindi ma-update ang iyong password.",
+    "profile.loadErrorNoticeTitle": "Hindi ma-load ang profile",
+    "profile.loadErrorNoticeMessage":
+      "Hindi ma-load ang iyong profile.",
+    "profile.resetConfirmTitle": "I-discard ang profile changes?",
+    "profile.resetConfirmDescription":
+      "Ibabalik ang hindi pa nase-save na name, phone number, at address sa huling profile na na-load o matagumpay na na-save.",
+    "profile.resetConfirmButton": "I-discard ang changes",
+    "profile.passwordConfirmTitle": "Palitan ang iyong password?",
+    "profile.passwordConfirmDescription":
+      "Pagkatapos mapalitan ang password, isi-sign out ang iba mong active sessions ayon sa current authentication policy.",
+    "profile.passwordConfirmButton": "Palitan ang password",
+  },
+};
+
+const {
+  theme,
+  toggleTheme,
+  compactLayout,
+  reducedMotion,
+} = useTheme();
+
+const { t } = useI18n(messages);
+const { setUser } = useAuth();
+
+const profileLoading = ref(true);
+const savingProfile = ref(false);
+const changingPassword = ref(false);
+const loadError = ref(false);
+const usingLocalFallback = ref(false);
 
 const showCurrent = ref(false);
 const showNew = ref(false);
 const showConfirm = ref(false);
 
-const toggleShowCurrent = () => (showCurrent.value = !showCurrent.value);
-const toggleShowNew = () => (showNew.value = !showNew.value);
-const toggleShowConfirm = () => (showConfirm.value = !showConfirm.value);
+const resetConfirmation = ref(false);
+const passwordConfirmation = ref(false);
 
-const toggleTheme = () => {
-  const newTheme = theme.value === "light" ? "dark" : "light";
-  theme.value = newTheme;
-  localStorage.setItem("theme", newTheme);
-  document.documentElement.setAttribute("data-theme", newTheme);
-};
+const profile = reactive({
+  name: "",
+  email: "",
+  phone: "",
+  address: "",
+});
 
-const saveProfile = () => {
-  // Validate passwords if they are being changed
+const originalProfile = reactive({
+  name: "",
+  email: "",
+  phone: "",
+  address: "",
+});
+
+const passwordForm = reactive({
+  currentPassword: "",
+  newPassword: "",
+  confirmPassword: "",
+});
+
+const notice = reactive({
+  open: false,
+  variant: "info",
+  title: "",
+  message: "",
+});
+
+const initials = computed(() => {
+  const name = String(
+    profile.name || t("profile.citizen"),
+  ).trim();
+
+  const parts = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2);
+
+  return (
+    parts
+      .map((part) => part[0]?.toUpperCase())
+      .join("") || "C"
+  );
+});
+
+const profileCompletion = computed(() => {
+  const fields = [
+    profile.name,
+    profile.email,
+    profile.phone,
+    profile.address,
+  ];
+
+  const complete = fields.filter(
+    (value) => String(value || "").trim(),
+  ).length;
+
+  return Math.round(
+    (complete / fields.length) * 100,
+  );
+});
+
+const profileDirty = computed(() =>
+  ["name", "phone", "address"].some(
+    (key) =>
+      String(profile[key] || "").trim() !==
+      String(originalProfile[key] || "").trim(),
+  ),
+);
+
+const passwordDirty = computed(() =>
+  Boolean(
+    passwordForm.currentPassword ||
+      passwordForm.newPassword ||
+      passwordForm.confirmPassword,
+  ),
+);
+
+const passwordChecks = computed(() => ({
+  hasMinimum:
+    passwordForm.newPassword.length >= 8,
+  matches:
+    Boolean(passwordForm.newPassword) &&
+    passwordForm.newPassword ===
+      passwordForm.confirmPassword,
+  different:
+    Boolean(passwordForm.newPassword) &&
+    passwordForm.newPassword !==
+      passwordForm.currentPassword,
+}));
+
+const passwordReady = computed(
+  () =>
+    Boolean(passwordForm.currentPassword) &&
+    passwordChecks.value.hasMinimum &&
+    passwordChecks.value.matches &&
+    passwordChecks.value.different,
+);
+
+function notify(variant, title, message) {
+  Object.assign(notice, {
+    open: true,
+    variant,
+    title,
+    message,
+  });
+}
+
+function apiError(error, fallback) {
+  const errors =
+    error?.response?.data?.errors;
+
   if (
-    passwordForm.value.newPassword ||
-    passwordForm.value.confirmPassword ||
-    passwordForm.value.currentPassword
+    errors &&
+    typeof errors === "object"
   ) {
-    if (!passwordForm.value.currentPassword) {
-      alert("Please enter your current password.");
-      return;
-    }
-    if (!passwordForm.value.newPassword) {
-      alert("Please enter a new password.");
-      return;
-    }
-    if (passwordForm.value.newPassword.length < 8) {
-      alert("New password must be at least 8 characters long.");
-      return;
-    }
-    if (passwordForm.value.newPassword !== passwordForm.value.confirmPassword) {
-      alert("Passwords do not match. Please try again.");
-      return;
-    }
+    const first = Object.values(errors)
+      .flat()
+      .find(Boolean);
+
+    if (first) return String(first);
   }
 
-  // TODO: Implement profile update API call
-  alert("Profile updated! (This would save in production)");
+  return (
+    error?.response?.data?.message ||
+    error?.message ||
+    fallback
+  );
+}
 
-  // Clear password fields after save
-  passwordForm.value = {
-    currentPassword: "",
-    newPassword: "",
-    confirmPassword: "",
+function profilePayload(source) {
+  return {
+    name: source?.name || "",
+    email: source?.email || "",
+    phone: source?.phone || "",
+    address: source?.address || "",
   };
-};
+}
 
-const resetForm = () => {
-  // Reset password fields only
-  passwordForm.value = {
-    currentPassword: "",
-    newPassword: "",
-    confirmPassword: "",
-  };
-};
+function applyProfile(userData, { snapshot = true } = {}) {
+  const next = profilePayload(userData);
 
-onMounted(() => {
-  const savedTheme = localStorage.getItem("theme") || "light";
-  theme.value = savedTheme;
-  document.documentElement.setAttribute("data-theme", savedTheme);
-});
+  Object.assign(profile, next);
+
+  if (snapshot) {
+    Object.assign(originalProfile, next);
+  }
+}
+
+async function loadProfile(showNotice = true) {
+  profileLoading.value = true;
+  loadError.value = false;
+  usingLocalFallback.value = false;
+
+  try {
+    const userData =
+      await AuthService.getCurrentUser();
+
+    applyProfile(userData);
+    setUser(userData);
+  } catch (error) {
+    loadError.value = true;
+
+    const savedUser =
+      localStorage.getItem("user");
+
+    let fallbackLoaded = false;
+
+    if (savedUser) {
+      try {
+        const parsed = JSON.parse(savedUser);
+        applyProfile(parsed);
+        fallbackLoaded = true;
+        usingLocalFallback.value = true;
+      } catch {
+        // Ignore an invalid local fallback.
+      }
+    }
+
+    if (showNotice) {
+      notify(
+        fallbackLoaded ? "warning" : "error",
+        fallbackLoaded
+          ? t("profile.fallbackTitle")
+          : t("profile.loadErrorNoticeTitle"),
+        fallbackLoaded
+          ? t("profile.fallbackHelp")
+          : apiError(
+              error,
+              t("profile.loadErrorNoticeMessage"),
+            ),
+      );
+    }
+  } finally {
+    profileLoading.value = false;
+  }
+}
+
+async function saveProfile() {
+  if (!profile.name.trim()) {
+    notify(
+      "warning",
+      t("profile.nameRequiredTitle"),
+      t("profile.nameRequiredMessage"),
+    );
+    return;
+  }
+
+  if (!profileDirty.value) {
+    return;
+  }
+
+  savingProfile.value = true;
+
+  try {
+    const result =
+      await AuthService.updateProfile({
+        name: profile.name.trim(),
+        phone: profile.phone.trim(),
+        address: profile.address.trim(),
+      });
+
+    if (result?.user) {
+      applyProfile(result.user);
+      setUser(result.user);
+    } else {
+      Object.assign(
+        originalProfile,
+        profilePayload(profile),
+      );
+    }
+
+    loadError.value = false;
+    usingLocalFallback.value = false;
+
+    notify(
+      "success",
+      t("profile.saveSuccessTitle"),
+      t("profile.saveSuccessMessage"),
+    );
+  } catch (error) {
+    notify(
+      "error",
+      t("profile.saveErrorTitle"),
+      apiError(
+        error,
+        t("profile.saveErrorMessage"),
+      ),
+    );
+  } finally {
+    savingProfile.value = false;
+  }
+}
+
+function askResetProfile() {
+  if (!profileDirty.value) return;
+  resetConfirmation.value = true;
+}
+
+function resetProfile({ close } = {}) {
+  Object.assign(
+    profile,
+    profilePayload(originalProfile),
+  );
+
+  close?.();
+  resetConfirmation.value = false;
+}
+
+function clearPassword() {
+  passwordForm.currentPassword = "";
+  passwordForm.newPassword = "";
+  passwordForm.confirmPassword = "";
+  showCurrent.value = false;
+  showNew.value = false;
+  showConfirm.value = false;
+}
+
+function validatePassword() {
+  if (!passwordForm.currentPassword) {
+    notify(
+      "warning",
+      t("profile.currentRequiredTitle"),
+      t("profile.currentRequiredMessage"),
+    );
+    return false;
+  }
+
+  if (!passwordForm.newPassword) {
+    notify(
+      "warning",
+      t("profile.newRequiredTitle"),
+      t("profile.newRequiredMessage"),
+    );
+    return false;
+  }
+
+  if (passwordForm.newPassword.length < 8) {
+    notify(
+      "warning",
+      t("profile.passwordShortTitle"),
+      t("profile.passwordShortMessage"),
+    );
+    return false;
+  }
+
+  if (
+    passwordForm.newPassword !==
+    passwordForm.confirmPassword
+  ) {
+    notify(
+      "warning",
+      t("profile.passwordMatchTitle"),
+      t("profile.passwordMatchMessage"),
+    );
+    return false;
+  }
+
+  if (
+    passwordForm.newPassword ===
+    passwordForm.currentPassword
+  ) {
+    notify(
+      "warning",
+      t("profile.passwordSameTitle"),
+      t("profile.passwordSameMessage"),
+    );
+    return false;
+  }
+
+  return true;
+}
+
+function askChangePassword() {
+  if (!validatePassword()) {
+    return;
+  }
+
+  passwordConfirmation.value = true;
+}
+
+async function performPasswordChange(
+  { close } = {},
+) {
+  if (!validatePassword()) {
+    close?.();
+    passwordConfirmation.value = false;
+    return;
+  }
+
+  changingPassword.value = true;
+
+  try {
+    await AuthService.changePassword({
+      current_password:
+        passwordForm.currentPassword,
+      password:
+        passwordForm.newPassword,
+      password_confirmation:
+        passwordForm.confirmPassword,
+    });
+
+    clearPassword();
+
+    close?.();
+    passwordConfirmation.value = false;
+
+    notify(
+      "success",
+      t("profile.passwordSuccessTitle"),
+      t("profile.passwordSuccessMessage"),
+    );
+  } catch (error) {
+    close?.();
+    passwordConfirmation.value = false;
+
+    notify(
+      "error",
+      t("profile.passwordErrorTitle"),
+      apiError(
+        error,
+        t("profile.passwordErrorMessage"),
+      ),
+    );
+  } finally {
+    changingPassword.value = false;
+  }
+}
+
+onMounted(() => loadProfile(true));
 </script>
 
 <style scoped>
-.citizen-page {
+.profile-page {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background-color: var(--bg-primary);
   overflow-y: auto;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: var(--bfp-font-body);
 }
 
 .page-content {
-  flex: 1;
-  padding: 2rem;
-}
-
-.profile-container {
-  max-width: 600px;
+  box-sizing: border-box;
+  width: min(1160px, 100%);
+  min-width: 0;
+  flex: 0 0 auto;
   margin: 0 auto;
+  padding: 1.35rem clamp(1rem, 2.4vw, 1.65rem) 2.4rem;
 }
 
-.profile-header {
-  display: flex;
-  align-items: center;
-  gap: 2rem;
-  padding: 2rem;
-  background-color: var(--bg-secondary);
+.load-error,
+.identity-card,
+.card {
+  min-width: 0;
   border: 1px solid var(--border-light);
-  border-radius: 8px;
-  margin-bottom: 2rem;
+  background: var(--bg-secondary);
+  box-shadow: var(--shadow-sm);
 }
 
-.avatar {
-  display: flex;
+.load-error {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.65rem;
+  align-items: center;
+  margin-bottom: 0.85rem;
+  padding: 0.72rem 0.8rem;
+  border-color: rgba(220, 38, 38, 0.22);
+  border-radius: 0.82rem;
+  background: rgba(220, 38, 38, 0.045);
+}
+
+.load-error-icon {
+  display: inline-flex;
+  width: 2.3rem;
+  height: 2.3rem;
   align-items: center;
   justify-content: center;
-  width: 100px;
-  height: 100px;
-  background-color: var(--bg-primary);
-  border-radius: 50%;
-  color: #ff4444;
+  border-radius: 0.72rem;
+  background: rgba(220, 38, 38, 0.09);
+  color: #dc2626;
+}
+
+.load-error strong {
+  display: block;
+  font-size: var(--bfp-font-label);
+}
+
+.load-error p {
+  margin: 0.12rem 0 0;
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-meta);
+  line-height: 1.45;
+}
+
+.identity-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 1rem;
+}
+
+.identity-main {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1 1 420px;
+}
+
+.avatar-wrap {
+  position: relative;
   flex-shrink: 0;
 }
 
-.profile-info h2 {
-  margin: 0 0 0.5rem 0;
-  color: var(--text-primary);
-  font-size: 1.5rem;
+.identity-avatar {
+  display: grid;
+  width: 4rem;
+  height: 4rem;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(220, 38, 38, 0.2);
+  border-radius: 1.2rem;
+  background:
+    linear-gradient(
+      145deg,
+      rgba(220, 38, 38, 0.12),
+      rgba(220, 38, 38, 0.04)
+    );
+  color: #dc2626;
+  font-size: var(--bfp-font-subtitle);
+  font-weight: 900;
+  letter-spacing: 0.03em;
 }
 
-.profile-info .role {
-  margin: 0.25rem 0;
-  color: #ff4444;
-  font-weight: 600;
-}
-
-.profile-info .email {
-  margin: 0.25rem 0;
-  color: var(--text-secondary);
-}
-
-.profile-form {
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--border-light);
-  border-radius: 8px;
-  padding: 2rem;
-}
-
-.profile-form h3 {
-  margin: 0 0 1.5rem 0;
-  color: var(--text-primary);
-  font-size: 1.2rem;
-}
-
-.form-group {
-  margin-bottom: 1.5rem;
-}
-
-.form-group label {
-  display: block;
-  margin-bottom: 0.5rem;
-  color: var(--text-primary);
-  font-weight: 600;
-  font-size: 0.9rem;
-}
-
-.input-field {
-  width: 100%;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--border-light);
-  border-radius: 6px;
-  background-color: var(--bg-primary);
-  color: var(--text-primary);
-  font-size: 0.9rem;
-  box-sizing: border-box;
-}
-
-.input-field:focus {
-  outline: none;
-  border-color: #ff4444;
-  box-shadow: 0 0 0 2px rgba(255, 68, 68, 0.1);
-}
-
-/* 🔐 Password + eye icon layout */
-.password-input-wrap {
-  position: relative;
-  width: 100%;
-}
-
-.password-input-wrap .input-field {
-  padding-right: 2.5rem; /* space for the eye icon on the right */
-}
-
-.eye-btn {
+.verified-dot {
   position: absolute;
-  right: 0.75rem;
-  top: 50%;
-  transform: translateY(-50%);
-  border: none;
-  background: transparent;
-  padding: 0;
-  width: 24px;
-  height: 24px;
+  right: -0.25rem;
+  bottom: -0.25rem;
+  display: grid;
+  width: 1.65rem;
+  height: 1.65rem;
+  place-items: center;
+  border: 3px solid var(--bg-secondary);
+  border-radius: 50%;
+  background: #16a34a;
+  color: #fff;
+}
+
+.identity-copy {
+  min-width: 0;
+}
+
+.eyebrow,
+.section-eyebrow {
+  display: block;
+  color: #ff4444;
+  font-size: var(--bfp-font-small);
+  font-weight: 850;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+}
+
+.identity-copy h1 {
+  margin: 0.16rem 0 0.28rem;
+  font-size: var(--bfp-font-hero);
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+
+.identity-meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-meta);
+}
+
+.identity-meta > span {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.28rem;
+  overflow-wrap: anywhere;
+}
+
+.identity-meta svg {
+  flex-shrink: 0;
+}
+
+.identity-side {
+  display: flex;
+  min-width: min(100%, 250px);
+  flex: 0 1 280px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55rem;
+}
+
+.role-chip {
+  display: inline-flex;
+  align-self: flex-end;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.34rem 0.55rem;
+  border: 1px solid rgba(22, 163, 74, 0.22);
+  border-radius: 999px;
+  background: rgba(22, 163, 74, 0.08);
+  color: #16a34a;
+  font-size: var(--bfp-font-meta);
+  font-weight: 820;
+}
+
+.completion-block {
+  min-width: 0;
+}
+
+.completion-copy {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.completion-copy span,
+.completion-block small {
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-meta);
+}
+
+.completion-copy strong {
+  color: var(--text-primary);
+  font-size: var(--bfp-font-label);
+}
+
+.completion-track {
+  height: 0.42rem;
+  overflow: hidden;
+  margin-top: 0.3rem;
+  border-radius: 999px;
+  background: var(--bg-tertiary);
+}
+
+.completion-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #16a34a;
+  transition: width 0.2s ease;
+}
+
+.completion-block small {
+  display: block;
+  margin-top: 0.3rem;
+  line-height: 1.4;
+}
+
+.profile-layout {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.3fr)
+    minmax(min(100%, 360px), 0.7fr);
+  gap: 0.85rem;
+  min-width: 0;
+  margin-top: 0.85rem;
+  align-items: start;
+}
+
+.card {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 1rem;
+  border-radius: 1rem;
+}
+
+.profile-aside {
+  display: grid;
+  min-width: 0;
+  gap: 0.85rem;
+}
+
+.section-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.58rem;
+  min-width: 0;
+  margin-bottom: 0.85rem;
+}
+
+.section-heading > div:last-child {
+  min-width: 0;
+}
+
+.compact-heading {
+  margin-bottom: 0.65rem;
+}
+
+.section-icon,
+.guidance-icon {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+}
+
+.section-icon {
+  width: 2.45rem;
+  height: 2.45rem;
+  border-radius: 0.75rem;
+}
+
+.guidance-icon {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.7rem;
+}
+
+.section-heading h2 {
+  margin: 0.08rem 0 0.14rem;
+  font-size: var(--bfp-font-section);
+  overflow-wrap: anywhere;
+}
+
+.section-heading p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-secondary);
+  line-height: 1.45;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(
+      auto-fit,
+      minmax(min(100%, 230px), 1fr)
+    );
+  gap: 0.68rem;
+  min-width: 0;
+}
+
+.field {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-direction: column;
+  gap: 0.32rem;
+}
+
+.field.full-width {
+  grid-column: 1 / -1;
+}
+
+.field-label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-label);
+  font-weight: 760;
+}
+
+.field-label > span {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.field-label small {
+  color: var(--text-tertiary);
+  font-size: var(--bfp-font-small);
+  font-weight: 650;
+}
+
+.field input,
+.password-control {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--border-light);
+  border-radius: 0.62rem;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.field input {
+  min-height: 2.65rem;
+  padding: 0.58rem 0.66rem;
+  font-size: var(--bfp-font-label);
+}
+
+.field input:focus,
+.password-control:focus-within {
+  outline: none;
+  border-color: rgba(255, 68, 68, 0.6);
+  box-shadow: 0 0 0 3px rgba(255, 68, 68, 0.08);
+}
+
+.field input:disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+
+.field input.readonly {
+  color: var(--text-secondary);
+  cursor: not-allowed;
+}
+
+.password-control {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  overflow: hidden;
+}
+
+.password-control input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.password-control input:focus {
+  box-shadow: none;
+}
+
+.password-control button {
+  display: inline-flex;
+  width: 2.4rem;
+  height: 2.4rem;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 2.4rem;
+  margin-right: 0.12rem;
+  border: 0;
+  border-radius: 0.55rem;
+  background: transparent;
+  color: var(--text-secondary);
   cursor: pointer;
 }
 
-/* size the lucide icon */
-.eye-btn svg {
-  width: 18px;
-  height: 18px;
+.password-control button:hover {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
-.form-actions {
+.profile-guidance,
+.security-note {
   display: flex;
-  gap: 1rem;
-  margin-top: 2rem;
-  padding-top: 2rem;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 0.78rem;
+  padding: 0.68rem;
+  border-radius: 0.7rem;
+}
+
+.profile-guidance {
+  border: 1px solid rgba(22, 163, 74, 0.2);
+  background: rgba(22, 163, 74, 0.05);
+}
+
+.profile-guidance > div:last-child,
+.security-note > div {
+  min-width: 0;
+}
+
+.profile-guidance strong,
+.security-note strong {
+  display: block;
+  font-size: var(--bfp-font-label);
+}
+
+.profile-guidance p,
+.security-note p {
+  margin: 0.12rem 0 0;
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-meta);
+  line-height: 1.45;
+}
+
+.security-note {
+  margin: 0 0 0.75rem;
+  border: 1px solid rgba(37, 99, 235, 0.18);
+  background: rgba(37, 99, 235, 0.055);
+}
+
+.security-note > svg {
+  flex-shrink: 0;
+  margin-top: 0.05rem;
+  color: #2563eb;
+}
+
+.security-card .field + .field {
+  margin-top: 0.62rem;
+}
+
+.password-rules {
+  display: grid;
+  gap: 0.38rem;
+  margin-top: 0.7rem;
+  padding: 0.65rem;
+  border: 1px solid var(--border-light);
+  border-radius: 0.68rem;
+  background: var(--bg-primary);
+}
+
+.password-rule {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  color: var(--text-tertiary);
+  font-size: var(--bfp-font-meta);
+  line-height: 1.4;
+}
+
+.password-rule > svg {
+  flex-shrink: 0;
+}
+
+.password-rule.valid {
+  color: #16a34a;
+}
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-top: 0.8rem;
+  padding-top: 0.75rem;
   border-top: 1px solid var(--border-light);
 }
 
-.btn {
+.security-actions {
+  justify-content: flex-end;
+}
+
+.change-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--text-tertiary);
+  font-size: var(--bfp-font-meta);
+  font-weight: 720;
+}
+
+.change-state.changed {
+  color: #d97706;
+}
+
+.action-buttons {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.primary-btn,
+.secondary-btn {
+  display: inline-flex;
+  min-height: 2.4rem;
+  align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.5rem;
-  border: none;
-  border-radius: 6px;
+  gap: 0.34rem;
+  padding: 0.5rem 0.68rem;
+  border-radius: 0.6rem;
+  font: inherit;
+  font-size: var(--bfp-font-label);
+  font-weight: 780;
   cursor: pointer;
-  font-weight: 600;
-  transition: all 0.2s ease;
-  font-size: 0.9rem;
 }
 
-.btn-primary {
-  background-color: #ff4444;
-  color: white;
+.primary-btn {
+  border: 1px solid #ff4444;
+  background: #ff4444;
+  color: #fff;
 }
 
-.btn-primary:hover {
-  background-color: #ff2222;
-  transform: translateY(-1px);
-}
-
-.btn-secondary {
-  background-color: transparent;
+.secondary-btn {
   border: 1px solid var(--border-light);
+  background: var(--bg-primary);
   color: var(--text-primary);
 }
 
-.btn-secondary:hover {
-  background-color: var(--bg-primary);
-  border-color: #ff4444;
-  color: #ff4444;
+.primary-btn:disabled,
+.secondary-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
 }
 
-@media (max-width: 768px) {
-  .page-content {
-    padding: 1rem;
+.account-tips ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account-tips li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.42rem;
+  min-width: 0;
+  padding: 0.55rem 0.6rem;
+  border: 1px solid var(--border-light);
+  border-radius: 0.62rem;
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-meta);
+  line-height: 1.45;
+}
+
+.account-tips li > svg {
+  flex-shrink: 0;
+  margin-top: 0.05rem;
+  color: #ea580c;
+}
+
+.tone-red {
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.09);
+}
+
+.tone-blue {
+  color: #2563eb;
+  background: rgba(37, 99, 235, 0.09);
+}
+
+.tone-purple {
+  color: #7c3aed;
+  background: rgba(124, 58, 237, 0.09);
+}
+
+.tone-green {
+  color: #16a34a;
+  background: rgba(22, 163, 74, 0.09);
+}
+
+.tone-orange {
+  color: #ea580c;
+  background: rgba(234, 88, 12, 0.09);
+}
+
+.skeleton {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 0.42rem;
+  background: var(--bg-tertiary);
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background:
+    linear-gradient(
+      90deg,
+      transparent,
+      rgba(148, 163, 184, 0.16),
+      transparent
+    );
+  animation: shimmer 1.2s infinite;
+}
+
+.avatar-skeleton {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.name-skeleton {
+  width: min(16rem, 78%);
+  height: 1.35rem;
+  margin-top: 0.2rem;
+}
+
+.meta-skeleton {
+  width: min(13rem, 68%);
+  height: 0.62rem;
+}
+
+.completion-number-skeleton {
+  width: 2.4rem;
+  height: 0.75rem;
+}
+
+.input-skeleton {
+  width: 100%;
+  height: 2.65rem;
+  border-radius: 0.62rem;
+}
+
+.spinning {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.compact-ui .page-content {
+  padding-top: 1rem;
+}
+
+.compact-ui .identity-card,
+.compact-ui .card {
+  padding: 0.75rem;
+}
+
+.compact-ui .profile-layout {
+  gap: 0.65rem;
+}
+
+.compact-ui .profile-aside {
+  gap: 0.65rem;
+}
+
+.reduce-motion-ui *,
+.reduce-motion-ui *::before,
+.reduce-motion-ui *::after {
+  scroll-behavior: auto !important;
+  transition-duration: 0s !important;
+  animation-duration: 0s !important;
+  animation-iteration-count: 1 !important;
+}
+
+@media (max-width: 980px) {
+  .profile-layout {
+    grid-template-columns: 1fr;
   }
 
-  .profile-container {
-    max-width: 100%;
+  .profile-aside {
+    grid-template-columns:
+      repeat(
+        auto-fit,
+        minmax(min(100%, 320px), 1fr)
+      );
   }
+}
 
-  .profile-header {
+@media (max-width: 760px) {
+  .identity-card {
+    align-items: flex-start;
     flex-direction: column;
-    text-align: center;
-    padding: 1rem;
-    gap: 1rem;
   }
 
-  .profile-form {
-    padding: 1rem;
-  }
-
-  .profile-form h3 {
-    font-size: 1.1rem;
-  }
-
-  .form-group {
-    margin-bottom: 1rem;
-  }
-
-  .form-group label {
-    font-size: 0.85rem;
-  }
-
-  .input-field {
-    font-size: 0.9rem;
-    padding: 0.6rem 0.8rem;
-  }
-
-  .password-input-wrap .input-field {
-    padding-right: 2.2rem;
-  }
-
-  .form-actions {
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-
-  .btn {
+  .identity-side {
     width: 100%;
-    font-size: 0.9rem;
-    padding: 0.6rem 1.2rem;
+    max-width: none;
+    flex-basis: auto;
+  }
+
+  .role-chip {
+    align-self: flex-start;
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 620px) {
   .page-content {
-    padding: 0.75rem;
+    padding: 1rem 1rem 2rem;
   }
 
-  .profile-header {
-    padding: 0.75rem;
+  .form-grid {
+    grid-template-columns: 1fr;
   }
 
-  .avatar {
-    width: 80px;
-    height: 80px;
+  .field.full-width {
+    grid-column: auto;
   }
 
-  .profile-form {
-    padding: 0.75rem;
+  .card-actions {
+    align-items: stretch;
+    flex-direction: column;
   }
 
-  .profile-form h3 {
-    font-size: 1rem;
+  .change-state {
+    align-self: flex-start;
   }
 
-  .btn {
-    font-size: 0.8rem;
-    padding: 0.5rem 1rem;
+  .action-buttons {
+    width: 100%;
+    flex-direction: column-reverse;
+  }
+
+  .primary-btn,
+  .secondary-btn {
+    width: 100%;
+  }
+
+  .load-error {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .load-error .secondary-btn {
+    grid-column: 2;
+    justify-self: start;
+    width: auto;
+  }
+}
+
+@media (max-width: 440px) {
+  .identity-main {
+    align-items: flex-start;
+  }
+
+  .identity-avatar {
+    width: 3.45rem;
+    height: 3.45rem;
+    border-radius: 1rem;
+  }
+
+  .verified-dot {
+    right: -0.3rem;
+    bottom: -0.3rem;
   }
 }
 </style>

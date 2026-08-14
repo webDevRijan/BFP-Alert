@@ -1,276 +1,214 @@
 <template>
   <MainLayout>
-    <div class="auth-container">
-      <div class="auth-card">
-        <div class="auth-header">
-          <h1>Welcome Back</h1>
-          <p>Login to your BFP-Alert account</p>
-        </div>
+    <main
+      class="auth-page"
+      :class="{ compact: compactLayout, 'reduce-motion': reducedMotion }"
+    >
+      <section class="auth-shell">
+        <aside class="auth-aside">
+          <span class="brand-chip"><ShieldCheck :size="15" />{{ t("secureAccess") }}</span>
 
-        <form @submit.prevent="handleLogin" class="auth-form">
-          <div class="form-group">
-            <label for="email">Email Address</label>
-            <input
-              id="email"
-              v-model="form.email"
-              type="email"
-              placeholder="your@email.com"
-              @blur="validateField('email')"
-            />
-            <span v-if="errors.email" class="form-error">
-              {{ errors.email }}
-            </span>
+          <div class="aside-copy">
+            <span class="aside-icon"><Flame :size="28" /></span>
+            <h1>{{ t("asideTitle") }}</h1>
+            <p>{{ t("asideHelp") }}</p>
           </div>
 
-          <div class="form-group">
-            <label for="password">Password</label>
-            <div class="password-input">
-              <input
-                id="password"
-                v-model="form.password"
-                :type="showPassword ? 'text' : 'password'"
-                placeholder="••••••••"
-                @blur="validateField('password')"
-              />
-              <button
-                type="button"
-                class="icon-button"
-                @click="showPassword = !showPassword"
-              >
-                <Eye v-if="!showPassword" class="icon" />
-                <EyeOff v-else class="icon" />
-              </button>
-            </div>
-            <span v-if="errors.password" class="form-error">
-              {{ errors.password }}
-            </span>
+          <div class="benefits">
+            <article><span class="benefit-icon red"><ClipboardList :size="17" /></span><div><strong>{{ t("trackReports") }}</strong><p>{{ t("trackReportsHelp") }}</p></div></article>
+            <article><span class="benefit-icon blue"><BellRing :size="17" /></span><div><strong>{{ t("receiveUpdates") }}</strong><p>{{ t("receiveUpdatesHelp") }}</p></div></article>
+            <article><span class="benefit-icon green"><ShieldCheck :size="17" /></span><div><strong>{{ t("safetyTools") }}</strong><p>{{ t("safetyToolsHelp") }}</p></div></article>
           </div>
 
-          <button
-            type="submit"
-            class="btn btn-primary btn-block"
-            :disabled="loading"
-          >
-            {{ loading ? "Logging in..." : "Login" }}
-          </button>
-        </form>
+          <RouterLink to="/report" class="guest-link">
+            <Siren :size="17" />
+            <span><strong>{{ t("reportWithoutAccount") }}</strong><small>{{ t("openGuestReport") }}</small></span>
+            <ArrowRight :size="16" />
+          </RouterLink>
+        </aside>
 
-        <div class="auth-footer">
-          <p>
-            Don't have an account?
-            <router-link to="/register">Register here</router-link>
-          </p>
-          <p><router-link to="/">Back to home</router-link></p>
-        </div>
-      </div>
-    </div>
+        <section class="auth-card">
+          <div class="auth-heading">
+            <span class="eyebrow">{{ t("accountAccess") }}</span>
+            <h2>{{ t("welcomeBack") }}</h2>
+            <p>{{ t("headingHelp") }}</p>
+          </div>
+
+          <form class="auth-form" novalidate @submit.prevent="handleLogin">
+            <label class="field">
+              <span class="field-label"><span><Mail :size="14" />{{ t("email") }}</span><small>{{ t("required") }}</small></span>
+              <div class="input-shell" :class="{ invalid: errors.email }">
+                <Mail :size="16" />
+                <input
+                  v-model.trim="form.email"
+                  type="email"
+                  autocomplete="email"
+                  :placeholder="t('emailPlaceholder')"
+                  :aria-invalid="Boolean(errors.email)"
+                  :disabled="loading"
+                  @input="clearError('email')"
+                  @blur="validateField('email')"
+                />
+              </div>
+              <span v-if="errors.email" class="error-text"><CircleAlert :size="14" />{{ errors.email }}</span>
+            </label>
+
+            <label class="field">
+              <span class="field-label"><span><LockKeyhole :size="14" />{{ t("password") }}</span><small>{{ t("required") }}</small></span>
+              <div class="input-shell" :class="{ invalid: errors.password }">
+                <LockKeyhole :size="16" />
+                <input
+                  v-model="form.password"
+                  :type="showPassword ? 'text' : 'password'"
+                  autocomplete="current-password"
+                  :placeholder="t('passwordPlaceholder')"
+                  :aria-invalid="Boolean(errors.password)"
+                  :disabled="loading"
+                  @input="clearError('password')"
+                  @blur="validateField('password')"
+                />
+                <button
+                  type="button"
+                  class="eye-btn"
+                  :aria-label="showPassword ? t('hidePassword') : t('showPassword')"
+                  :disabled="loading"
+                  @click="showPassword = !showPassword"
+                >
+                  <EyeOff v-if="showPassword" :size="17" />
+                  <Eye v-else :size="17" />
+                </button>
+              </div>
+              <span v-if="errors.password" class="error-text"><CircleAlert :size="14" />{{ errors.password }}</span>
+            </label>
+
+            <div class="security-note"><LockKeyhole :size="16" /><span>{{ t("securityNote") }}</span></div>
+
+            <button type="submit" class="submit-btn" :disabled="loading">
+              <LoaderCircle v-if="loading" :size="17" class="spin" />
+              <LogIn v-else :size="17" />
+              {{ loading ? t("signingIn") : t("signIn") }}
+            </button>
+          </form>
+
+          <div class="divider"><span>{{ t("newHere") }}</span></div>
+
+          <RouterLink to="/register" class="secondary-link"><UserPlus :size="17" />{{ t("createAccount") }}</RouterLink>
+
+          <footer class="auth-footer">
+            <RouterLink to="/"><ArrowLeft :size="15" />{{ t("backHome") }}</RouterLink>
+            <span>•</span>
+            <RouterLink to="/terms-privacy">{{ t("termsPrivacy") }}</RouterLink>
+          </footer>
+        </section>
+      </section>
+
+      <NotificationModal
+        v-model="notification.show"
+        :variant="notification.variant"
+        :title="notification.title"
+        :message="notification.message"
+      />
+    </main>
   </MainLayout>
-
-  <!-- Notification Modal -->
-  <NotificationModal
-    v-model="notification.show"
-    :variant="notification.variant"
-    :title="notification.title"
-    :message="notification.message"
-    :autoCloseMs="3000"
-  />
 </template>
 
 <script setup>
-import { ref, reactive } from "vue";
-import { useRouter } from "vue-router";
+import { onBeforeUnmount, reactive, ref } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
+import {
+  ArrowLeft, ArrowRight, BellRing, CircleAlert, ClipboardList, Eye, EyeOff,
+  Flame, LoaderCircle, LockKeyhole, LogIn, Mail, ShieldCheck, Siren, UserPlus,
+} from "lucide-vue-next";
 import { useAuth } from "../composables/useAuth";
+import { dashboardForRole } from "../constants/roles";
 import { validateLoginForm } from "../utils/validators";
 import { AuthService } from "../services/auth";
 import MainLayout from "../layouts/MainLayout.vue";
 import NotificationModal from "../components/NotificationModal.vue";
+import { useTheme } from "../composables/useTheme";
+import { useI18n } from "../composables/useI18n";
+import "../styles/bfpTypography.css";
 
-// adjust this depending on your install: "lucide-vue-next" or "lucide-vue"
-import { Eye, EyeOff } from "lucide-vue-next";
-
-const router = useRouter();
-const { login } = useAuth();
-
-const form = reactive({
-  email: "",
-  password: "",
-});
-
-const errors = reactive({});
-const loading = ref(false);
-const showPassword = ref(false);
-
-// Notification state
-const notification = reactive({
-  show: false,
-  variant: "info",
-  title: "",
-  message: "",
-});
-
-const showNotification = (variant, title, message) => {
-  notification.variant = variant;
-  notification.title = title;
-  notification.message = message;
-  notification.show = true;
-};
-
-const validateField = (field) => {
-  const result = validateLoginForm(form);
-  if (result.errors[field]) {
-    errors[field] = result.errors[field];
-  } else {
-    errors[field] = null;
+const messages = {
+  en: {
+    secureAccess:"Secure account access", asideTitle:"Your BFP-Alert account keeps response information together", asideHelp:"Sign in to review your reports, follow verified incident updates, and use Citizen account tools.",
+    trackReports:"Track your reports", trackReportsHelp:"Review reports, information requests, and linked official incidents.", receiveUpdates:"Receive account updates", receiveUpdatesHelp:"See notifications, announcements, and response progress relevant to your account.", safetyTools:"Use Citizen safety tools", safetyToolsHelp:"Access preparedness guides, nearby verified incidents, history, and security tools.",
+    reportWithoutAccount:"Need to report without signing in?", openGuestReport:"Open Guest Emergency Report",
+    accountAccess:"Citizen account", welcomeBack:"Welcome back", headingHelp:"Enter your BFP-Alert credentials to continue.", email:"Email address", password:"Password", required:"Required", emailPlaceholder:"your@email.com", passwordPlaceholder:"Enter your password", showPassword:"Show password", hidePassword:"Hide password",
+    securityNote:"Only enter your password on a BFP-Alert page you trust. Do not share it with another person.", signingIn:"Signing in...", signIn:"Sign in", newHere:"New to BFP-Alert?", createAccount:"Create a Citizen account", backHome:"Back to home", termsPrivacy:"Terms & privacy",
+    successTitle:"Login successful", successMessage:"Signed in as {role}.", defaultRole:"user", failedTitle:"Login failed", failedMessage:"Invalid email or password. Please try again."
+  },
+  fil: {
+    secureAccess:"Secure account access", asideTitle:"Pinagsasama ng BFP-Alert account ang mahalagang response information", asideHelp:"Mag-sign in upang suriin ang reports, sundan ang verified incident updates, at gamitin ang Citizen account tools.",
+    trackReports:"Subaybayan ang reports", trackReportsHelp:"Suriin ang reports, information requests, at linked official incidents.", receiveUpdates:"Tumanggap ng account updates", receiveUpdatesHelp:"Tingnan ang notifications, announcements, at response progress ng account.", safetyTools:"Gamitin ang Citizen safety tools", safetyToolsHelp:"Buksan ang preparedness guides, nearby verified incidents, history, at security tools.",
+    reportWithoutAccount:"Kailangang mag-report nang hindi nag-sign in?", openGuestReport:"Buksan ang Guest Emergency Report",
+    accountAccess:"Citizen account", welcomeBack:"Maligayang pagbabalik", headingHelp:"Ilagay ang BFP-Alert credentials upang magpatuloy.", email:"Email address", password:"Password", required:"Required", emailPlaceholder:"your@email.com", passwordPlaceholder:"Ilagay ang password", showPassword:"Ipakita ang password", hidePassword:"Itago ang password",
+    securityNote:"Ilagay lamang ang password sa BFP-Alert page na pinagkakatiwalaan mo. Huwag itong ibahagi sa ibang tao.", signingIn:"Nagsa-sign in...", signIn:"Mag-sign in", newHere:"Bago sa BFP-Alert?", createAccount:"Gumawa ng Citizen account", backHome:"Bumalik sa home", termsPrivacy:"Terms at privacy",
+    successTitle:"Matagumpay ang login", successMessage:"Naka-sign in bilang {role}.", defaultRole:"user", failedTitle:"Hindi nagtagumpay ang login", failedMessage:"Mali ang email o password. Subukan muli."
   }
 };
 
-const useDemoCredentials = () => {
-  form.email = "user@example.com";
-  form.password = "password123";
-};
+const route=useRoute();
+const router=useRouter();
+const { login }=useAuth();
+const { compactLayout, reducedMotion }=useTheme();
+const { t }=useI18n(messages);
 
-const handleLogin = async () => {
-  const validation = validateLoginForm(form);
+const form=reactive({email:"",password:""});
+const errors=reactive({});
+const loading=ref(false);
+const showPassword=ref(false);
+let redirectTimer=null;
+const notification=reactive({show:false,variant:"info",title:"",message:""});
 
-  if (!validation.isValid) {
-    Object.assign(errors, validation.errors);
-    return;
-  }
+function notify(variant,title,message){Object.assign(notification,{show:true,variant,title,message});}
+function clearError(field){if(errors[field]) errors[field]=null;}
+function validateField(field){const result=validateLoginForm(form);errors[field]=result.errors[field]??null;}
 
-  loading.value = true;
-
-  try {
-    const result = await AuthService.login(form.email, form.password);
+async function handleLogin(){
+  const validation=validateLoginForm(form);
+  Object.keys(errors).forEach(key=>errors[key]=null);
+  if(!validation.isValid){Object.assign(errors,validation.errors);return;}
+  loading.value=true;
+  try{
+    const result=await AuthService.login(form.email,form.password);
     login(result.user);
-
-    // Show success notification
-    showNotification("success", "Login Successful", "Redirecting to dashboard...");
-
-    // Redirect based on user role
-    setTimeout(() => {
-      if (result.user.role === "bfp_personnel") {
-        router.push("/admin/dashboard");
-      } else {
-        router.push("/citizen/dashboard");
+    notify("success",t("successTitle"),t("successMessage",{role:result.user.role_label??t("defaultRole")}));
+    const requested=route.query.redirect;
+    const destination=typeof requested==="string" && requested.startsWith("/") && !requested.startsWith("//")
+      ? requested
+      : dashboardForRole(result.user.role);
+    redirectTimer=window.setTimeout(()=>router.push(destination),550);
+  }catch(error){
+    const validationErrors=error.response?.data?.errors;
+    if(validationErrors&&typeof validationErrors==="object"){
+      for(const [key,value] of Object.entries(validationErrors)){
+        if(["email","password"].includes(key)) errors[key]=Array.isArray(value)?value[0]:String(value);
       }
-    }, 1000);
-  } catch (error) {
-    showNotification(
-      "error",
-      "Login Failed",
-      error.response?.data?.message || "Invalid email or password. Please try again."
-    );
-  } finally {
-    loading.value = false;
-  }
-};
+    }
+    const first=validationErrors?Object.values(validationErrors).flat().find(Boolean):null;
+    notify("error",t("failedTitle"),first??error.response?.data?.message??t("failedMessage"));
+  }finally{loading.value=false;}
+}
+
+onBeforeUnmount(()=>{if(redirectTimer) window.clearTimeout(redirectTimer);});
 </script>
 
 <style scoped>
-.auth-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 60vh;
-  padding: 2rem 1rem;
-}
-
-.auth-card {
-  background-color: var(--bg-secondary);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-light);
-  padding: 3rem;
-  max-width: 400px;
-  width: 100%;
-  box-shadow: var(--shadow-lg);
-}
-
-.auth-header {
-  text-align: center;
-  margin-bottom: 2rem;
-}
-
-.auth-header h1 {
-  margin: 0 0 0.5rem 0;
-  font-size: 1.75rem;
-}
-
-.auth-header p {
-  margin: 0;
-  color: var(--text-secondary);
-}
-
-.auth-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  margin-bottom: 2rem;
-}
-
-.auth-footer {
-  text-align: center;
-  border-top: 1px solid var(--border-light);
-  padding-top: 1.5rem;
-}
-
-.auth-footer p {
-  margin: 0.5rem 0;
-  font-size: 0.9rem;
-}
-
-.link-btn {
-  background: none;
-  border: none;
-  color: var(--primary-color);
-  cursor: pointer;
-  font-weight: 500;
-  text-decoration: underline;
-  padding: 0;
-}
-
-.link-btn:hover {
-  color: var(--primary-dark);
-}
-
-/* ✅ Password input with eye icon – same pattern as working register page */
-.password-input {
-  position: relative;
-  width: 100%;
-}
-
-.password-input input {
-  width: 100%;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-light);
-  background-color: var(--bg-primary);
-  padding: 0.5rem 2.5rem 0.5rem 0.75rem; /* extra right padding for icon */
-  outline: none;
-  box-sizing: border-box;
-}
-
-.password-input input:focus {
-  border-color: var(--primary-color);
-}
-
-.icon-button {
-  position: absolute;
-  right: 0.5rem;
-  top: 50%;
-  transform: translateY(-50%);
-  border: none;
-  background: transparent;
-  padding: 0;
-  width: 24px; /* prevent global width:100% from affecting it */
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  z-index: 1;
-}
-
-.icon {
-  width: 18px;
-  height: 18px;
-}
+.auth-page{box-sizing:border-box;min-height:calc(100vh - 4rem);padding:clamp(1rem,3vw,2rem);background:var(--bg-primary);color:var(--text-primary);font-size:var(--bfp-font-body)}
+.auth-shell{display:grid;grid-template-columns:minmax(min(100%,380px),.42fr) minmax(0,.58fr);width:min(940px,100%);min-width:0;margin:0 auto;overflow:hidden;border:1px solid var(--border-light);border-radius:1.05rem;background:var(--bg-secondary);box-shadow:var(--shadow-lg)}
+.auth-aside{display:flex;min-width:0;flex-direction:column;padding:1.1rem;border-right:1px solid var(--border-light);background:radial-gradient(circle at 15% 10%,rgba(220,38,38,.1),transparent 35%),var(--bg-primary)}
+.brand-chip{display:inline-flex;align-self:flex-start;align-items:center;gap:.3rem;padding:.3rem .46rem;border:1px solid rgba(22,163,74,.18);border-radius:999px;background:rgba(22,163,74,.06);color:#16a34a;font-size:var(--bfp-font-small);font-weight:800}
+.aside-copy{margin-top:.9rem}.aside-icon{display:grid;width:3.4rem;height:3.4rem;place-items:center;border-radius:.95rem;background:rgba(220,38,38,.09);color:#dc2626}.aside-copy h1{margin:.62rem 0 .26rem;font-size:var(--bfp-font-subtitle);line-height:1.2;overflow-wrap:anywhere}.aside-copy p{margin:0;color:var(--text-secondary);font-size:var(--bfp-font-secondary);line-height:1.48}
+.benefits{display:grid;gap:.45rem;margin-top:.8rem}.benefits article{display:flex;gap:.42rem;padding:.54rem;border:1px solid var(--border-light);border-radius:.62rem;background:var(--bg-secondary)}.benefit-icon{display:grid;width:2.1rem;height:2.1rem;place-items:center;flex-shrink:0;border-radius:.6rem}.benefits article>div{min-width:0}.benefits strong{display:block;font-size:var(--bfp-font-meta)}.benefits p{margin:.06rem 0 0;color:var(--text-secondary);font-size:var(--bfp-font-small);line-height:1.36}.red{color:#dc2626;background:rgba(220,38,38,.08)}.blue{color:#2563eb;background:rgba(37,99,235,.08)}.green{color:#16a34a;background:rgba(22,163,74,.08)}
+.guest-link{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.42rem;align-items:center;margin-top:auto;padding:.58rem;border:1px solid rgba(220,38,38,.2);border-radius:.65rem;background:rgba(220,38,38,.05);color:#dc2626;text-decoration:none}.guest-link span{min-width:0}.guest-link strong,.guest-link small{display:block}.guest-link strong{font-size:var(--bfp-font-meta)}.guest-link small{margin-top:.04rem;color:var(--text-secondary);font-size:var(--bfp-font-small)}
+.auth-card{box-sizing:border-box;min-width:0;align-self:center;padding:clamp(1rem,3vw,1.55rem)}.auth-heading{margin-bottom:.78rem}.eyebrow{display:block;color:#ff4444;font-size:var(--bfp-font-small);font-weight:850;letter-spacing:.07em;text-transform:uppercase}.auth-heading h2{margin:.1rem 0 .2rem;font-size:var(--bfp-font-hero);line-height:1.18}.auth-heading p{margin:0;color:var(--text-secondary);font-size:var(--bfp-font-secondary);line-height:1.46}
+.auth-form{display:grid;gap:.62rem}.field{display:flex;min-width:0;flex-direction:column;gap:.28rem}.field-label{display:flex;justify-content:space-between;gap:.4rem;flex-wrap:wrap;color:var(--text-secondary);font-size:var(--bfp-font-label);font-weight:760}.field-label>span{display:inline-flex;align-items:center;gap:.27rem}.field-label small{color:var(--text-tertiary);font-size:var(--bfp-font-small);font-weight:650}
+.input-shell{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;border:1px solid var(--border-light);border-radius:.62rem;background:var(--bg-primary);color:var(--text-tertiary)}.input-shell.invalid{border-color:rgba(220,38,38,.52)}.input-shell:focus-within{border-color:rgba(255,68,68,.55);box-shadow:0 0 0 3px rgba(255,68,68,.07)}.input-shell>svg:first-child{margin-left:.64rem}.input-shell input{box-sizing:border-box;width:100%;min-width:0;min-height:2.65rem;padding:.56rem .5rem;border:0;outline:0;background:transparent;color:var(--text-primary);font:inherit;font-size:var(--bfp-font-label)}.eye-btn{display:grid;width:2.25rem;height:2.25rem;place-items:center;margin-right:.12rem;border:0;border-radius:.5rem;background:transparent;color:var(--text-secondary);cursor:pointer}.eye-btn:hover{background:var(--bg-secondary)}
+.error-text{display:inline-flex;align-items:flex-start;gap:.25rem;color:#dc2626;font-size:var(--bfp-font-small);line-height:1.34}.error-text svg{flex-shrink:0}.security-note{display:flex;align-items:flex-start;gap:.35rem;padding:.5rem .55rem;border:1px solid rgba(37,99,235,.17);border-radius:.6rem;background:rgba(37,99,235,.045);color:var(--text-secondary);font-size:var(--bfp-font-small);line-height:1.4}.security-note svg{flex-shrink:0;color:#2563eb}
+.submit-btn,.secondary-link{display:inline-flex;width:100%;min-height:2.5rem;align-items:center;justify-content:center;gap:.34rem;padding:.5rem .68rem;border-radius:.6rem;font:inherit;font-size:var(--bfp-font-label);font-weight:800;text-decoration:none}.submit-btn{border:1px solid #ff4444;background:#ff4444;color:#fff;cursor:pointer}.submit-btn:disabled{opacity:.5;cursor:not-allowed}.secondary-link{border:1px solid var(--border-light);background:var(--bg-primary);color:var(--text-primary)}
+.divider{display:flex;align-items:center;gap:.5rem;margin:.75rem 0;color:var(--text-tertiary);font-size:var(--bfp-font-small)}.divider:before,.divider:after{content:"";height:1px;flex:1;background:var(--border-light)}.auth-footer{display:flex;justify-content:center;gap:.4rem;flex-wrap:wrap;margin-top:.8rem;padding-top:.7rem;border-top:1px solid var(--border-light);color:var(--text-tertiary);font-size:var(--bfp-font-small)}.auth-footer a{display:inline-flex;align-items:center;gap:.22rem;color:var(--text-secondary);font-weight:720;text-decoration:none}.auth-footer a:hover{color:#ff4444}
+.spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.compact.auth-page{padding-top:1rem;padding-bottom:1rem}.compact .auth-aside,.compact .auth-card{padding:.85rem}.reduce-motion *,.reduce-motion *::before,.reduce-motion *::after{transition-duration:0s!important;animation-duration:0s!important}
+@media(max-width:760px){.auth-shell{grid-template-columns:1fr;max-width:560px}.auth-aside{border-right:0;border-bottom:1px solid var(--border-light)}.benefits{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}.guest-link{margin-top:.75rem}}
+@media(max-width:480px){.auth-page{padding:.75rem}.benefits{display:none}}
 </style>

@@ -2,22 +2,19 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Support\Roles;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, Notifiable, HasApiTokens;
+    use HasApiTokens, HasFactory, Notifiable;
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var list<string>
-     */
     protected $fillable = [
         'name',
         'email',
@@ -25,44 +22,207 @@ class User extends Authenticatable
         'role',
         'phone',
         'address',
+        'department',
+        'position',
+        'station_id',
+        'rank',
+        'availability_status',
+        'province',
+        'is_active',
+        'last_login_at',
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var list<string>
-     */
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
+    protected $appends = [
+        'role_label',
+        'permissions',
+    ];
+
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
+            'last_login_at' => 'datetime',
         ];
     }
 
-    /**
-     * Check if user is a BFP personnel (admin)
-     */
-    public function isBfpPersonnel(): bool
+    public function chatConversations(): HasMany
     {
-        return $this->role === 'bfp_personnel';
+        return $this->hasMany(ChatConversation::class);
     }
 
-    /**
-     * Check if user is a citizen
-     */
+
+    public function setting(): HasOne
+    {
+        return $this->hasOne(UserSetting::class);
+    }
+
+    public function accountDeletionRequests(): HasMany
+    {
+        return $this->hasMany(AccountDeletionRequest::class);
+    }
+
+    public function loginLogs(): HasMany
+    {
+        return $this->hasMany(LoginLog::class);
+    }
+
+    public function auditLogs(): HasMany
+    {
+        return $this->hasMany(AuditLog::class);
+    }
+
+    public function station(): BelongsTo
+    {
+        return $this->belongsTo(Station::class);
+    }
+
+    public function reports(): HasMany
+    {
+        return $this->hasMany(Report::class, 'reporter_user_id');
+    }
+
+    public function incidentAssignments(): HasMany
+    {
+        return $this->hasMany(IncidentAssignment::class);
+    }
+
+    public function stationAssignmentsAccepted(): HasMany
+    {
+        return $this->hasMany(IncidentStationAssignment::class, 'accepted_by');
+    }
+
+    public function incidentMessages(): HasMany
+    {
+        return $this->hasMany(IncidentMessage::class, 'sender_id');
+    }
+
+    public function userNotifications(): HasMany
+    {
+        return $this->hasMany(UserNotification::class);
+    }
+
+    public function notificationDevices(): HasMany
+    {
+        return $this->hasMany(NotificationDevice::class);
+    }
+
+    public function hasRole(string $role): bool
+    {
+        return $this->role === $role;
+    }
+
+    public function hasAnyRole(array $roles): bool
+    {
+        return in_array($this->role, $roles, true);
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        return in_array($permission, $this->permissions, true);
+    }
+
     public function isCitizen(): bool
     {
-        return $this->role === 'citizen';
+        return $this->hasRole(Roles::CITIZEN);
+    }
+
+    public function isBfpPersonnel(): bool
+    {
+        return $this->hasRole(Roles::BFP_PERSONNEL);
+    }
+
+    public function isBfpAdministrator(): bool
+    {
+        return $this->hasAnyRole([
+            Roles::MUNICIPAL_BFP_ADMINISTRATOR,
+            Roles::PROVINCIAL_OPERATIONS_ADMIN,
+            Roles::PROVINCIAL_BFP_ADMINISTRATOR,
+            Roles::LEGACY_BFP_ADMINISTRATOR,
+        ]);
+    }
+
+    public function isMunicipalBfpAdministrator(): bool
+    {
+        return $this->hasAnyRole([
+            Roles::MUNICIPAL_BFP_ADMINISTRATOR,
+            Roles::LEGACY_BFP_ADMINISTRATOR,
+        ]);
+    }
+
+    public function isProvincialOperationsAdmin(): bool
+    {
+        return $this->hasRole(Roles::PROVINCIAL_OPERATIONS_ADMIN);
+    }
+
+    public function isProvincialBfpAdministrator(): bool
+    {
+        return $this->hasRole(Roles::PROVINCIAL_BFP_ADMINISTRATOR);
+    }
+
+    public function canVerifyReports(): bool
+    {
+        return $this->hasAnyRole(Roles::reportVerifiers());
+    }
+
+    public function canCoordinateProvincialDispatch(): bool
+    {
+        return $this->hasAnyRole(Roles::provincialDispatchers());
+    }
+
+    public function canManageStation(?int $stationId = null): bool
+    {
+        if ($this->isProvincialBfpAdministrator()) {
+            return true;
+        }
+
+        $targetStation = $stationId ?? ($this->station_id ? (int)$this->station_id : null);
+        return $this->isMunicipalBfpAdministrator()
+            && $targetStation !== null
+            && (int) $this->station_id === (int) $targetStation
+            && Station::query()->whereKey($targetStation)->where('municipal_admin_id',$this->id)->exists();
+    }
+
+    public function isSystemAdministrator(): bool
+    {
+        return $this->hasRole(Roles::SYSTEM_ADMINISTRATOR);
+    }
+
+    public function isBfpOperationalUser(): bool
+    {
+        return $this->hasAnyRole(Roles::operational());
+    }
+
+    public function isAdminSideUser(): bool
+    {
+        return $this->hasAnyRole(Roles::adminSide());
+    }
+
+    public function manageableRoles(): array
+    {
+        $role=$this->getAttribute('role');
+        return is_string($role) && $role !== '' ? Roles::manageableBy($role) : [];
+    }
+
+    public function getRoleLabelAttribute(): string
+    {
+        $role=$this->getAttribute('role');
+        return is_string($role) && $role !== ''
+            ? Roles::label($role)
+            : 'Unknown Role';
+    }
+
+    public function getPermissionsAttribute(): array
+    {
+        $role=$this->getAttribute('role');
+        return is_string($role) && $role !== ''
+            ? Roles::permissions($role)
+            : [];
     }
 }

@@ -1,0 +1,17 @@
+:root {
+  /*
+    BFP-Alert shared readable typography scale.
+    Use these tokens on all pages we improve from this point forward.
+    Values are rem-based so the Larger Text preference scales everything
+    proportionally through useTheme.js.
+  */
+  --bfp-font-small: 0.75rem;        /* ~12px */
+  --bfp-font-meta: 0.8125rem;       /* ~13px */
+  --bfp-font-label: 0.875rem;       /* ~14px */
+  --bfp-font-secondary: 0.875rem;   /* ~14px */
+  --bfp-font-body: 0.9375rem;       /* ~15px */
+  --bfp-font-section: 1.0625rem;    /* ~17px */
+  --bfp-font-subtitle: 1.25rem;     /* ~20px */
+  --bfp-font-hero: clamp(1.45rem, 2.5vw, 1.75rem);
+  --bfp-font-stat: 1.625rem;
+}

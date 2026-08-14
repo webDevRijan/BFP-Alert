@@ -1,151 +1,49 @@
 <template>
   <aside class="sidebar" :class="{ visible: isOpen }">
-    <!-- Sidebar Header with Logo -->
     <div class="sidebar-header">
       <div class="sidebar-logo">
-        <Flame class="logo-icon" size="24" />
-        <span class="logo-text">BFP-Alert Admin</span>
+        <img
+          :src="brandLogo"
+          class="brand-logo"
+          alt="BFP-Alert logo"
+          width="38"
+          height="38"
+        />
+        <div>
+          <span class="logo-text">BFP-Alert</span>
+          <small class="role-text">{{ userRoleLabel }}</small>
+        </div>
       </div>
     </div>
 
-    <!-- Navigation Sections -->
     <nav class="sidebar-nav">
-      <!-- Main Section -->
-      <div class="nav-section">
-        <p class="nav-section-title">Main</p>
-        <router-link
-          to="/admin/dashboard"
-          class="nav-item"
-          :class="{ active: isActive('/admin/dashboard') }"
-          @click="handleNavigate"
-        >
-          <LayoutDashboard size="18" class="nav-icon" />
-          <span>Dashboard</span>
-        </router-link>
-        <router-link
-          to="/admin/incidents"
-          class="nav-item"
-          :class="{ active: isActive('/admin/incidents') }"
-          @click="handleNavigate"
-        >
-          <AlertCircle size="18" class="nav-icon" />
-          <span>Incidents</span>
-        </router-link>
-        <router-link
-          to="/admin/reports"
-          class="nav-item"
-          :class="{ active: isActive('/admin/reports') }"
-          @click="handleNavigate"
-        >
-          <BarChart3 size="18" class="nav-icon" />
-          <span>Reports & Analytics</span>
-        </router-link>
-      </div>
+      <div v-for="section in navigation" :key="section.title" class="nav-section">
+        <p class="nav-section-title">{{ section.title }}</p>
 
-      <!-- Management Section -->
-      <div class="nav-section">
-        <p class="nav-section-title">Management</p>
         <router-link
-          to="/admin/users"
+          v-for="item in section.items"
+          :key="item.to"
+          :to="item.to"
           class="nav-item"
-          :class="{ active: isActive('/admin/users') }"
+          :class="{ active: isActive(item.to) }"
           @click="handleNavigate"
         >
-          <Users size="18" class="nav-icon" />
-          <span>Users</span>
-        </router-link>
-        <router-link
-          to="/admin/stations"
-          class="nav-item"
-          :class="{ active: isActive('/admin/stations') }"
-          @click="handleNavigate"
-        >
-          <Building2 size="18" class="nav-icon" />
-          <span>Fire Stations</span>
-        </router-link>
-        <router-link
-          to="/admin/barangays"
-          class="nav-item"
-          :class="{ active: isActive('/admin/barangays') }"
-          @click="handleNavigate"
-        >
-          <MapPin size="18" class="nav-icon" />
-          <span>Barangays</span>
-        </router-link>
-        <router-link
-          to="/admin/announcements"
-          class="nav-item"
-          :class="{ active: isActive('/admin/announcements') }"
-          @click="handleNavigate"
-        >
-          <Megaphone size="18" class="nav-icon" />
-          <span>Announcements</span>
-        </router-link>
-        <router-link
-          to="/admin/personnel"
-          class="nav-item"
-          :class="{ active: isActive('/admin/personnel') }"
-          @click="handleNavigate"
-        >
-          <Users size="18" class="nav-icon" />
-          <span>Personnel</span>
-        </router-link>
-        <router-link
-          to="/admin/notifications"
-          class="nav-item"
-          :class="{ active: isActive('/admin/notifications') }"
-          @click="handleNavigate"
-        >
-          <Bell size="18" class="nav-icon" />
-          <span>Notifications</span>
-        </router-link>
-        <router-link
-          to="/admin/logs"
-          class="nav-item"
-          :class="{ active: isActive('/admin/logs') }"
-          @click="handleNavigate"
-        >
-          <Server size="18" class="nav-icon" />
-          <span>System Logs</span>
-        </router-link>
-      </div>
-
-      <!-- Account Section -->
-      <div class="nav-section">
-        <p class="nav-section-title">Account</p>
-        <router-link
-          to="/admin/profile"
-          class="nav-item"
-          :class="{ active: isActive('/admin/profile') }"
-          @click="handleNavigate"
-        >
-          <User size="18" class="nav-icon" />
-          <span>Profile</span>
-        </router-link>
-        <router-link
-          to="/admin/settings"
-          class="nav-item"
-          :class="{ active: isActive('/admin/settings') }"
-          @click="handleNavigate"
-        >
-          <Settings size="18" class="nav-icon" />
-          <span>Settings</span>
+          <component :is="item.icon" size="18" class="nav-icon" />
+          <span>{{ item.label }}</span>
         </router-link>
       </div>
     </nav>
 
-    <!-- Logout Button at Bottom -->
-    <button class="logout-btn" type="button" @click="openLogoutConfirm">
+    <button class="logout-btn" type="button" @click="logoutConfirmOpen = true">
       <LogOut size="18" class="nav-icon" />
       <span>Logout</span>
     </button>
 
-    <!-- ✅ Logout Confirmation Modal -->
     <ConfirmationModal
       v-model="logoutConfirmOpen"
       variant="primary"
       title="Log out?"
-      description="You will be returned to the landing page. (No database yet — this is just a UI confirmation.)"
+      description="You will be returned to the landing page."
       confirmText="Log out"
       cancelText="Stay"
       :closeOnOverlay="true"
@@ -156,29 +54,36 @@
 </template>
 
 <script setup>
-import { ref } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { computed, ref } from "vue";
+import { useRoute } from "vue-router";
+import logoDark from "../assets/branding/bfp-alert-logo-dark.png";
+import logoLight from "../assets/branding/bfp-alert-logo-light.png";
 import ConfirmationModal from "./ConfirmationModal.vue";
 import { AuthService } from "../services/auth";
 import { useAuth } from "../composables/useAuth";
-
+import { useTheme } from "../composables/useTheme";
+import { ROLES } from "../constants/roles";
 import {
-  Flame,
-  LayoutDashboard,
   AlertCircle,
   BarChart3,
+  BrainCircuit,
+  Bell,
   Building2,
-  Users,
+  LayoutDashboard,
+  LogOut,
   MapPin,
   Megaphone,
-  Bell,
+  MessagesSquare,
+  RadioTower,
+  Archive,
+  Siren,
   Server,
-  User,
   Settings,
-  LogOut,
+  User,
+  Users,
 } from "lucide-vue-next";
 
-defineProps({
+const props = defineProps({
   isOpen: {
     type: Boolean,
     default: true,
@@ -186,50 +91,100 @@ defineProps({
 });
 
 const emit = defineEmits(["close"]);
-
 const route = useRoute();
-const router = useRouter();
-const { logout } = useAuth();
+const { logout, userRole, userRoleLabel } = useAuth();
+const { theme } = useTheme();
+const brandLogo = computed(() =>
+  theme.value === "dark" ? logoDark : logoLight,
+);
 
 const logoutConfirmOpen = ref(false);
 
-const isActive = (path) => {
-  return route.path === path || route.path.startsWith(path + "/");
-};
+const navigation = computed(() => {
+  if (userRole.value === ROLES.SYSTEM_ADMINISTRATOR) {
+    return [
+      {
+        title: "System",
+        items: [
+          { to: "/admin/users", label: "Users & Roles", icon: Users },
+          { to: "/admin/logs", label: "Security Logs", icon: Server },
+          { to: "/admin/settings", label: "System Settings", icon: Settings },
+        ],
+      },
+      {
+        title: "Account",
+        items: [{ to: "/admin/profile", label: "Profile", icon: User }],
+      },
+    ];
+  }
 
-const handleNavigate = () => {
+  const operations = [
+    { to: "/admin/dashboard", label: "Operational Dashboard", icon: LayoutDashboard },
+    { to: "/admin/analytics", label: "Analytics", icon: BarChart3 },
+    { to: "/admin/records", label: "Incident Records", icon: Archive },
+    { to: "/admin/incidents", label: "Incidents", icon: AlertCircle },
+    { to: "/admin/reports", label: "Report Verification", icon: BarChart3 },
+    { to: "/admin/ai-assessments", label: "AI Assessments", icon: BrainCircuit },
+    { to: "/admin/stations", label: "Station Readiness", icon: Building2 },
+    { to: "/admin/personnel", label: "Personnel", icon: Users },
+    { to: "/admin/communication", label: "BFP Communication", icon: MessagesSquare },
+    { to: "/admin/notifications", label: "Notifications", icon: Bell },
+  ];
+
+  if ([ROLES.PROVINCIAL_OPERATIONS_ADMIN, ROLES.PROVINCIAL_BFP_ADMINISTRATOR].includes(userRole.value)) {
+    operations.splice(3, 0, { to: "/admin/dispatch", label: "Provincial Dispatch", icon: RadioTower });
+  }
+  if (userRole.value === ROLES.MUNICIPAL_BFP_ADMINISTRATOR) {
+    operations.splice(3, 0, { to: "/admin/station-assignments", label: "Station Assignments", icon: Siren });
+  }
+
+  const sections = [{ title: "Operations", items: operations }];
+
+  if (userRole.value === ROLES.PROVINCIAL_BFP_ADMINISTRATOR) {
+    sections.push({
+      title: "Provincial Management",
+      items: [
+        { to: "/admin/users", label: "Operational Accounts", icon: Users },
+        { to: "/admin/barangays", label: "Jurisdictions", icon: MapPin },
+        { to: "/admin/announcements", label: "Announcements", icon: Megaphone },
+        { to: "/admin/logs", label: "Operational Logs", icon: Server },
+      ],
+    });
+  } else if (userRole.value === ROLES.MUNICIPAL_BFP_ADMINISTRATOR) {
+    sections.push({ title: "Station Management", items: [
+      { to: "/admin/users", label: "Station Accounts", icon: Users },
+    ]});
+  }
+
+  sections.push({ title: "Account", items: [
+    { to: "/admin/profile", label: "Profile", icon: User },
+    { to: "/admin/settings", label: "Settings", icon: Settings },
+  ]});
+
+  return sections;
+});
+
+function isActive(path) {
+  return route.path === path || route.path.startsWith(`${path}/`);
+}
+
+function handleNavigate() {
   emit("close");
-};
+}
 
-const openLogoutConfirm = () => {
-  logoutConfirmOpen.value = true;
-};
-
-const confirmLogout = async () => {
+async function confirmLogout() {
   try {
-    // Call the backend logout API
     await AuthService.logout();
   } catch (error) {
-    // Continue with logout even if API call fails
     console.error("Logout API error:", error);
   } finally {
-    // Clear user from local state
     logout();
-
-    // Force clear localStorage to ensure clean state
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-
-    // Close modal
     logoutConfirmOpen.value = false;
     emit("close");
-
-    // Force page reload to clear all state and reinitialize
     window.location.href = "/";
   }
-};
+}
 </script>
-
 <style scoped>
 .sidebar {
   width: 280px;
@@ -264,9 +219,13 @@ const confirmLogout = async () => {
   white-space: nowrap;
 }
 
-.logo-icon {
-  color: #ff4444;
+.brand-logo {
+  display: block;
+  width: 38px;
+  height: 38px;
   flex-shrink: 0;
+  object-fit: contain;
+  object-position: center;
 }
 
 .logo-text {
@@ -429,9 +388,9 @@ const confirmLogout = async () => {
     font-size: 0.85rem;
   }
 
-  .logo-icon {
-    width: 20px;
-    height: 20px;
+  .brand-logo {
+    width: 31px;
+    height: 31px;
   }
 
   .sidebar-nav {
@@ -462,4 +421,13 @@ const confirmLogout = async () => {
     width: calc(100% - 1rem);
   }
 }
+
+.role-text {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
 </style>

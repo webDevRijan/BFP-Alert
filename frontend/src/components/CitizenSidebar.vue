@@ -3,7 +3,13 @@
     <!-- Sidebar Header with Logo -->
     <div class="sidebar-header">
       <div class="sidebar-logo">
-        <Flame class="logo-icon" size="24" />
+        <img
+          :src="brandLogo"
+          class="brand-logo"
+          alt="BFP-Alert logo"
+          width="38"
+          height="38"
+        />
         <span class="logo-text">BFP-Alert</span>
       </div>
     </div>
@@ -30,6 +36,22 @@
         >
           <AlertCircle size="18" class="nav-icon" />
           <span>Report Incident</span>
+        </router-link>
+        <router-link
+          to="/citizen/notifications"
+          class="nav-item"
+          :class="{ active: isActive('/citizen/notifications') }"
+          @click="handleNavigate"
+        >
+          <Bell size="18" class="nav-icon" />
+          <span>Notifications</span>
+          <span
+            v-if="unreadNotifications > 0"
+            class="notification-badge"
+            :aria-label="`${unreadNotifications} unread notifications`"
+          >
+            {{ unreadBadgeText }}
+          </span>
         </router-link>
       </div>
 
@@ -93,7 +115,7 @@
           @click="handleNavigate"
         >
           <HelpCircle size="18" class="nav-icon" />
-          <span>Help / Chatbot</span>
+          <span>System Info/Help</span>
         </router-link>
       </div>
 
@@ -108,6 +130,15 @@
         >
           <User size="18" class="nav-icon" />
           <span>Profile</span>
+        </router-link>
+        <router-link
+          to="/citizen/login-history"
+          class="nav-item"
+          :class="{ active: isActive('/citizen/login-history') }"
+          @click="handleNavigate"
+        >
+          <ShieldCheck size="18" class="nav-icon" />
+          <span>Login &amp; Security</span>
         </router-link>
         <router-link
           to="/citizen/settings"
@@ -143,14 +174,20 @@
 </template>
 
 <script setup>
-import { ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import logoDark from "../assets/branding/bfp-alert-logo-dark.png";
+import logoLight from "../assets/branding/bfp-alert-logo-light.png";
 import ConfirmationModal from "./ConfirmationModal.vue";
 import { AuthService } from "../services/auth";
 import { useAuth } from "../composables/useAuth";
+import { useTheme } from "../composables/useTheme";
+import {
+  fetchUserNotifications,
+  NOTIFICATIONS_CHANGED_EVENT,
+} from "../services/userNotifications";
 
 import {
-  Flame,
   LayoutDashboard,
   AlertCircle,
   FileText,
@@ -161,7 +198,9 @@ import {
   HelpCircle,
   User,
   Settings,
+  ShieldCheck,
   LogOut,
+  Bell,
 } from "lucide-vue-next";
 
 defineProps({
@@ -176,8 +215,34 @@ const emit = defineEmits(["close"]);
 const route = useRoute();
 const router = useRouter();
 const { logout } = useAuth();
+const { theme } = useTheme();
+const brandLogo = computed(() =>
+  theme.value === "dark" ? logoDark : logoLight,
+);
 
 const logoutConfirmOpen = ref(false);
+const unreadNotifications = ref(0);
+let unreadPollTimer = null;
+
+const unreadBadgeText = computed(() =>
+  unreadNotifications.value > 99 ? "99+" : String(unreadNotifications.value),
+);
+
+async function loadUnreadNotifications() {
+  try {
+    const payload = await fetchUserNotifications({
+      page: 1,
+      per_page: 5,
+    });
+    unreadNotifications.value = Number(payload?.unread_count || 0);
+  } catch (error) {
+    console.warn("Unable to load unread notification count:", error);
+  }
+}
+
+function handleNotificationRefresh() {
+  loadUnreadNotifications();
+}
 
 const isActive = (path) => {
   return route.path === path || route.path.startsWith(path + "/");
@@ -190,6 +255,35 @@ const handleNavigate = () => {
 const openLogoutConfirm = () => {
   logoutConfirmOpen.value = true;
 };
+
+onMounted(() => {
+  loadUnreadNotifications();
+
+  window.addEventListener(
+    NOTIFICATIONS_CHANGED_EVENT,
+    handleNotificationRefresh,
+  );
+  window.addEventListener("focus", handleNotificationRefresh);
+
+  unreadPollTimer = window.setInterval(loadUnreadNotifications, 30000);
+});
+
+watch(
+  () => route.fullPath,
+  () => loadUnreadNotifications(),
+);
+
+onBeforeUnmount(() => {
+  window.removeEventListener(
+    NOTIFICATIONS_CHANGED_EVENT,
+    handleNotificationRefresh,
+  );
+  window.removeEventListener("focus", handleNotificationRefresh);
+
+  if (unreadPollTimer) {
+    window.clearInterval(unreadPollTimer);
+  }
+});
 
 const confirmLogout = async () => {
   try {
@@ -250,9 +344,13 @@ const confirmLogout = async () => {
   white-space: nowrap;
 }
 
-.logo-icon {
-  color: #ff4444;
+.brand-logo {
+  display: block;
+  width: 38px;
+  height: 38px;
   flex-shrink: 0;
+  object-fit: contain;
+  object-position: center;
 }
 
 .logo-text {
@@ -316,6 +414,23 @@ const confirmLogout = async () => {
   flex-shrink: 0;
   width: 18px;
   height: 18px;
+}
+
+.notification-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 23px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: #ff4444;
+  color: #ffffff;
+  box-shadow: 0 0 0 2px var(--bg-secondary);
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1;
 }
 
 /* ✅ Fixed: logout button sized to sidebar width, no overflow */
@@ -415,9 +530,9 @@ const confirmLogout = async () => {
     font-size: 0.85rem;
   }
 
-  .logo-icon {
-    width: 20px;
-    height: 20px;
+  .brand-logo {
+    width: 31px;
+    height: 31px;
   }
 
   .sidebar-nav {

@@ -1,638 +1,1666 @@
 <template>
   <CitizenLayout v-slot="{ toggleSidebar }">
-    <div class="citizen-page">
+    <div
+      class="citizen-page"
+      :class="{
+        'compact-ui': compactLayout,
+        'reduce-motion-ui': reducedMotion,
+      }"
+    >
       <PageHeaderBar
-        title="Announcements"
+        :title="t('ann.pageTitle')"
         :theme="theme"
-        :toggleSidebar="toggleSidebar"
-        :toggleTheme="toggleTheme"
-      />
-
-      <div class="page-content">
-        <div class="section-header">
-          <div class="section-left">
-            <h2>Announcement Feed</h2>
-            <p class="section-subtitle">
-              Latest bulletins, safety advisories, and service updates from the
-              Bureau of Fire Protection.
-            </p>
-          </div>
-
-          <div class="section-right">
-            <div class="search-wrap">
-              <Search
-                class="search-icon"
-                :size="16"
-                :stroke-width="2.2"
-                :color="'currentColor'"
-              />
-              <input
-                v-model="searchQuery"
-                class="search-input"
-                type="text"
-                placeholder="Search announcements…"
-                aria-label="Search announcements"
-              />
-            </div>
-
-            <select
-              v-model="statusFilter"
-              class="filter-select"
-              aria-label="Filter announcements"
-            >
-              <option value="all">All</option>
-              <option value="important">Important</option>
-              <option value="general">General</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="feed">
-          <article
-            v-for="a in filteredAnnouncements"
-            :key="a.id"
-            class="post-card"
-            :class="{ important: a.important }"
+        :toggle-sidebar="toggleSidebar"
+        :toggle-theme="toggleTheme"
+      >
+        <template #actions>
+          <button
+            class="action-btn header-action"
+            type="button"
+            :disabled="initialLoading || refreshing"
+            @click="refreshAnnouncements"
           >
-            <!-- Header -->
-            <div class="post-header">
-              <div class="post-left">
-                <div class="avatar">
-                  <Megaphone
-                    class="avatar-icon"
-                    :size="18"
-                    :stroke-width="2.2"
-                    :color="'currentColor'"
-                  />
-                </div>
+            <RefreshCw
+              :size="17"
+              :class="{ spinning: refreshing }"
+            />
+            <span>
+              {{
+                refreshing
+                  ? t("ann.refreshing")
+                  : t("ann.refresh")
+              }}
+            </span>
+          </button>
+        </template>
+      </PageHeaderBar>
 
-                <div class="post-meta">
-                  <div class="post-title-row">
-                    <h3 class="post-title">
-                      {{ a.title || "BFP Announcement" }}
-                    </h3>
-
-                    <span v-if="a.important" class="pill pill-important">
-                      Important
-                    </span>
-
-                    <span v-if="isRecent(a.created_at)" class="pill pill-new">
-                      New
-                    </span>
-                  </div>
-
-                  <p class="post-sub">
-                    <Calendar
-                      class="meta-icon"
-                      :size="14"
-                      :stroke-width="2.2"
-                      :color="'currentColor'"
-                    />
-                    <span>{{ formatDateTime(a.created_at) }}</span>
-                    <span class="dot">•</span>
-                    <Shield
-                      class="meta-icon"
-                      :size="14"
-                      :stroke-width="2.2"
-                      :color="'currentColor'"
-                    />
-                    <span>BFP Official</span>
-                  </p>
-                </div>
-              </div>
-
-              <div class="post-actions">
-                <button
-                  class="icon-btn"
-                  type="button"
-                  title="Share"
-                  aria-label="Share announcement"
-                  @click="openShare(a)"
-                >
-                  <Share2
-                    class="btn-icon"
-                    :size="16"
-                    :stroke-width="2.2"
-                    :color="'currentColor'"
-                  />
-                </button>
-              </div>
+      <main class="page-content">
+        <section class="intro-card">
+          <div class="intro-main">
+            <div class="intro-icon tone-red">
+              <Megaphone :size="22" />
             </div>
 
-            <!-- Caption -->
-            <p class="post-caption">{{ a.content }}</p>
-
-            <!-- Photo -->
-            <div v-if="a.image" class="post-image">
-              <img :src="a.image" :alt="a.title || 'Announcement image'" />
+            <div>
+              <span class="eyebrow">
+                {{ t("ann.officialFeed") }}
+              </span>
+              <h2>{{ t("ann.introTitle") }}</h2>
+              <p>{{ t("ann.introHelp") }}</p>
             </div>
+          </div>
 
-            <!-- Actions (Like / Comment / Share) -->
-            <div class="social-bar">
-              <button
-                class="social-btn"
-                type="button"
-                @click="toggleLike(a.id)"
-              >
-                <Heart
-                  class="btn-icon"
-                  :size="18"
-                  :stroke-width="2.2"
-                  :color="'currentColor'"
-                  :class="{ active: a.liked }"
-                />
-                <span>{{ a.likes }}</span>
-              </button>
+          <div class="official-chip">
+            <ShieldCheck :size="16" />
+            {{ t("ann.verifiedPosts") }}
+          </div>
+        </section>
 
-              <button
-                class="social-btn"
-                type="button"
-                @click="toggleComments(a.id)"
-              >
-                <MessageCircle
-                  class="btn-icon"
-                  :size="18"
-                  :stroke-width="2.2"
-                  :color="'currentColor'"
-                />
-                <span>{{ a.comments.length }}</span>
-              </button>
+        <section
+          v-if="loadError && !initialLoading"
+          class="load-error"
+          role="status"
+        >
+          <div class="load-error-icon">
+            <CircleAlert :size="20" />
+          </div>
 
-              <button class="social-btn" type="button" @click="openShare(a)">
-                <Send
-                  class="btn-icon"
-                  :size="18"
-                  :stroke-width="2.2"
-                  :color="'currentColor'"
-                />
-                <span>Share</span>
-              </button>
-            </div>
+          <div>
+            <strong>{{ t("ann.loadErrorTitle") }}</strong>
+            <p>{{ t("ann.loadErrorHelp") }}</p>
+          </div>
 
-            <!-- Comments panel -->
-            <div v-if="openCommentsId === a.id" class="comments">
-              <div class="comment-input">
-                <div class="mini-avatar">
-                  <User
-                    class="mini-avatar-icon"
-                    :size="16"
-                    :stroke-width="2.2"
-                    :color="'currentColor'"
-                  />
-                </div>
+          <button
+            type="button"
+            class="secondary-btn"
+            @click="refreshAnnouncements"
+          >
+            <RefreshCw :size="16" />
+            {{ t("common.retry") }}
+          </button>
+        </section>
 
-                <input
-                  v-model="commentDraft"
-                  class="comment-field"
-                  type="text"
-                  placeholder="Write a comment…"
-                  aria-label="Write a comment"
-                  @keyup.enter="addComment(a.id)"
-                />
+        <section
+          class="summary-grid"
+          :aria-label="t('ann.summaryAria')"
+        >
+          <article class="summary-card">
+            <span class="summary-icon tone-red">
+              <Megaphone :size="19" />
+            </span>
 
-                <button
-                  class="comment-send"
-                  type="button"
-                  @click="addComment(a.id)"
-                  :disabled="!commentDraft.trim()"
-                >
-                  <Send
-                    class="btn-icon"
-                    :size="16"
-                    :stroke-width="2.2"
-                    :color="'currentColor'"
-                  />
-                </button>
-              </div>
+            <div>
+              <span class="summary-label">
+                {{ t("ann.totalPosts") }}
+              </span>
 
-              <div v-if="a.comments.length === 0" class="comment-empty">
-                No comments yet. Be the first to comment.
-              </div>
+              <span
+                v-if="initialLoading"
+                class="skeleton summary-value-skeleton"
+              ></span>
+              <strong v-else>
+                {{
+                  loadError && !announcements.length
+                    ? "—"
+                    : announcements.length
+                }}
+              </strong>
 
-              <div v-else class="comment-list">
-                <div class="comment-item" v-for="c in a.comments" :key="c.id">
-                  <div class="mini-avatar">
-                    <User
-                      class="mini-avatar-icon"
-                      :size="16"
-                      :stroke-width="2.2"
-                      :color="'currentColor'"
-                    />
-                  </div>
-                  <div class="comment-body">
-                    <div class="comment-top">
-                      <span class="comment-name">{{ c.name }}</span>
-                      <span class="comment-time">{{
-                        formatDateTime(c.created_at)
-                      }}</span>
-                    </div>
-                    <p class="comment-text">{{ c.text }}</p>
-                  </div>
-                </div>
-              </div>
+              <small>{{ t("ann.totalPostsHelp") }}</small>
             </div>
           </article>
 
-          <div v-if="filteredAnnouncements.length === 0" class="empty-state">
-            <div class="empty-icon">
-              <Megaphone
-                :size="28"
-                :stroke-width="2.2"
-                :color="'currentColor'"
+          <article class="summary-card">
+            <span class="summary-icon tone-rose">
+              <Siren :size="19" />
+            </span>
+
+            <div>
+              <span class="summary-label">
+                {{ t("ann.urgentPosts") }}
+              </span>
+
+              <span
+                v-if="initialLoading"
+                class="skeleton summary-value-skeleton"
+              ></span>
+              <strong v-else>
+                {{
+                  loadError && !announcements.length
+                    ? "—"
+                    : urgentCount
+                }}
+              </strong>
+
+              <small>{{ t("ann.urgentPostsHelp") }}</small>
+            </div>
+          </article>
+
+          <article class="summary-card">
+            <span class="summary-icon tone-orange">
+              <TriangleAlert :size="19" />
+            </span>
+
+            <div>
+              <span class="summary-label">
+                {{ t("ann.importantPosts") }}
+              </span>
+
+              <span
+                v-if="initialLoading"
+                class="skeleton summary-value-skeleton"
+              ></span>
+              <strong v-else>
+                {{
+                  loadError && !announcements.length
+                    ? "—"
+                    : importantCount
+                }}
+              </strong>
+
+              <small>{{ t("ann.importantPostsHelp") }}</small>
+            </div>
+          </article>
+
+          <article class="summary-card">
+            <span class="summary-icon tone-blue">
+              <Sparkles :size="19" />
+            </span>
+
+            <div>
+              <span class="summary-label">
+                {{ t("ann.newPosts") }}
+              </span>
+
+              <span
+                v-if="initialLoading"
+                class="skeleton summary-value-skeleton"
+              ></span>
+              <strong v-else>
+                {{
+                  loadError && !announcements.length
+                    ? "—"
+                    : recentCount
+                }}
+              </strong>
+
+              <small>{{ t("ann.newPostsHelp") }}</small>
+            </div>
+          </article>
+        </section>
+
+        <section class="feed-panel">
+          <div class="panel-head">
+            <div class="panel-title">
+              <div class="section-icon tone-blue">
+                <Newspaper :size="19" />
+              </div>
+
+              <div>
+                <span class="section-eyebrow">
+                  {{ t("ann.feedEyebrow") }}
+                </span>
+                <h3>{{ t("ann.feedTitle") }}</h3>
+                <p>{{ t("ann.feedHelp") }}</p>
+              </div>
+            </div>
+
+            <span class="page-size-chip">
+              <Rows3 :size="14" />
+              {{
+                t("ann.perPage", {
+                  count: POSTS_PER_PAGE,
+                })
+              }}
+            </span>
+          </div>
+
+          <div class="filters">
+            <label class="search-box">
+              <Search :size="17" />
+              <input
+                v-model.trim="searchQuery"
+                type="search"
+                :placeholder="t('ann.searchPlaceholder')"
+                :aria-label="t('ann.searchAria')"
               />
-            </div>
-            <h3>No announcements found</h3>
-            <p>Try changing the filter or search keywords.</p>
-          </div>
-        </div>
+            </label>
 
-        <!-- Share modal -->
-        <div v-if="shareOpen" class="modal-overlay" @click.self="closeShare">
-          <div class="modal">
-            <div class="modal-header">
-              <div class="modal-title">
-                <h3>Share Announcement</h3>
-              </div>
-              <button
-                class="icon-btn"
-                type="button"
-                title="Close"
-                aria-label="Close"
-                @click="closeShare"
+            <label class="priority-select">
+              <Filter :size="16" />
+              <select
+                v-model="priorityFilter"
+                :aria-label="t('ann.priorityAria')"
               >
-                <X
-                  class="btn-icon"
-                  :size="16"
-                  :stroke-width="2.2"
-                  :color="'currentColor'"
+                <option value="all">
+                  {{ t("ann.allAnnouncements") }}
+                </option>
+                <option value="urgent">
+                  {{ t("priority.urgent") }}
+                </option>
+                <option value="important">
+                  {{ t("priority.important") }}
+                </option>
+                <option value="general">
+                  {{ t("priority.general") }}
+                </option>
+              </select>
+            </label>
+
+            <button
+              v-if="hasFilters"
+              class="clear-filter"
+              type="button"
+              @click="clearFilters"
+            >
+              <RotateCcw :size="15" />
+              {{ t("ann.clear") }}
+            </button>
+          </div>
+
+          <div class="results-bar">
+            <div>
+              <span
+                v-if="initialLoading"
+                class="skeleton result-count-skeleton"
+              ></span>
+
+              <strong v-else>
+                {{ filteredAnnouncements.length }}
+              </strong>
+
+              <span>{{ postCountLabel }}</span>
+            </div>
+
+            <div class="results-meta">
+              <span
+                v-if="refreshing"
+                class="refreshing-label"
+              >
+                <RefreshCw
+                  :size="14"
+                  class="spinning"
                 />
+                {{ t("ann.updating") }}
+              </span>
+
+              <span
+                v-if="hasFilters"
+                class="filtered-label"
+              >
+                <Filter :size="14" />
+                {{ t("ann.filteredResults") }}
+              </span>
+            </div>
+          </div>
+
+          <div class="feed-shell">
+            <!--
+              Static feed structure remains visible while only unresolved
+              API-owned announcement data receives skeletons.
+            -->
+            <div
+              v-if="initialLoading"
+              class="feed"
+              :aria-label="t('ann.loadingFeed')"
+            >
+              <article
+                v-for="n in POSTS_PER_PAGE"
+                :key="`announcement-skeleton-${n}`"
+                class="post-card skeleton-post"
+              >
+                <header class="post-header">
+                  <div class="post-author">
+                    <div class="post-avatar">
+                      <ShieldCheck :size="19" />
+                    </div>
+
+                    <div class="skeleton-author-copy">
+                      <span
+                        class="skeleton author-name-skeleton"
+                      ></span>
+                      <span
+                        class="skeleton author-meta-skeleton"
+                      ></span>
+                    </div>
+                  </div>
+                </header>
+
+                <div class="post-body">
+                  <div class="title-row">
+                    <span
+                      class="skeleton post-title-skeleton"
+                    ></span>
+                    <span
+                      class="skeleton priority-skeleton"
+                    ></span>
+                  </div>
+
+                  <span class="skeleton content-skeleton"></span>
+                  <span class="skeleton content-skeleton"></span>
+                  <span
+                    class="skeleton content-skeleton short"
+                  ></span>
+                </div>
+
+                <div class="social-bar skeleton-social">
+                  <div class="social-action skeleton-action">
+                    <Heart :size="18" />
+                    <span
+                      class="skeleton social-text-skeleton"
+                    ></span>
+                  </div>
+                  <div class="social-action skeleton-action">
+                    <MessageCircle :size="18" />
+                    <span
+                      class="skeleton social-text-skeleton"
+                    ></span>
+                  </div>
+                  <div class="social-action skeleton-action">
+                    <Share2 :size="18" />
+                    <span
+                      class="skeleton social-text-skeleton"
+                    ></span>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <div
+              v-else-if="
+                loadError &&
+                !announcements.length
+              "
+              class="empty-state error-empty"
+            >
+              <div class="empty-icon tone-red">
+                <CircleAlert :size="31" />
+              </div>
+
+              <h3>{{ t("ann.unavailableTitle") }}</h3>
+              <p>{{ t("ann.unavailableHelp") }}</p>
+
+              <button
+                class="empty-action secondary-empty-action"
+                type="button"
+                @click="refreshAnnouncements"
+              >
+                <RefreshCw :size="16" />
+                {{ t("common.retry") }}
               </button>
             </div>
 
-            <div class="modal-body">
-              <p class="share-preview">
-                <strong>{{ shareItem?.title || "BFP Announcement" }}</strong
-                ><br />
-                {{ shareItem?.content }}
+            <div
+              v-else-if="pagedAnnouncements.length === 0"
+              class="empty-state"
+            >
+              <div class="empty-icon tone-purple">
+                <Megaphone :size="31" />
+              </div>
+
+              <h3>{{ t("ann.noAnnouncements") }}</h3>
+
+              <p>
+                {{
+                  hasFilters
+                    ? t("ann.noFilteredHelp")
+                    : t("ann.noPostsHelp")
+                }}
               </p>
 
-              <div class="share-actions">
-                <button class="share-btn" type="button" @click="copyShareLink">
-                  <Copy
-                    class="btn-icon"
-                    :size="16"
-                    :stroke-width="2.2"
-                    :color="'currentColor'"
-                  />
-                  Copy link
-                </button>
+              <button
+                v-if="hasFilters"
+                class="empty-action"
+                type="button"
+                @click="clearFilters"
+              >
+                <RotateCcw :size="16" />
+                {{ t("ann.clearFilters") }}
+              </button>
+            </div>
 
-                <button class="share-btn" type="button" @click="shareNative">
-                  <Share2
-                    class="btn-icon"
-                    :size="16"
-                    :stroke-width="2.2"
-                    :color="'currentColor'"
-                  />
-                  Share…
-                </button>
+            <div v-else class="feed">
+              <article
+                v-for="announcement in pagedAnnouncements"
+                :id="`announcement-${announcement.id}`"
+                :key="announcement.id"
+                class="post-card"
+                :class="[
+                  `priority-${normalizedPriority(
+                    announcement.priority
+                  )}`,
+                  {
+                    highlighted:
+                      highlightedId === announcement.id,
+                  },
+                ]"
+              >
+                <header class="post-header">
+                  <div class="post-author">
+                    <div class="post-avatar">
+                      <ShieldCheck :size="19" />
+                    </div>
 
+                    <div class="author-copy">
+                      <div class="author-line">
+                        <strong>
+                          {{ t("ann.bfpName") }}
+                        </strong>
+
+                        <span class="official-badge">
+                          <BadgeCheck :size="13" />
+                          {{ t("ann.official") }}
+                        </span>
+                      </div>
+
+                      <p>
+                        <span>
+                          {{
+                            announcement.author?.name ||
+                            t("ann.bfpAdministrator")
+                          }}
+                        </span>
+                        <span aria-hidden="true">•</span>
+                        <time
+                          :datetime="announcement.created_at"
+                          :title="
+                            formatFullDate(
+                              announcement.created_at
+                            )
+                          "
+                        >
+                          {{
+                            formatRelative(
+                              announcement.created_at
+                            )
+                          }}
+                        </time>
+                      </p>
+                    </div>
+                  </div>
+
+                  <span
+                    v-if="isRecent(announcement.created_at)"
+                    class="new-pill desktop-new-pill"
+                  >
+                    <Sparkles :size="12" />
+                    {{ t("ann.new") }}
+                  </span>
+                </header>
+
+                <div class="post-body">
+                  <div class="title-row">
+                    <h3>
+                      {{
+                        announcement.title ||
+                        t("ann.defaultTitle")
+                      }}
+                    </h3>
+
+                    <span
+                      class="priority-pill"
+                      :class="
+                        `priority-${normalizedPriority(
+                          announcement.priority
+                        )}`
+                      "
+                    >
+                      <component
+                        :is="
+                          priorityIcon(
+                            announcement.priority
+                          )
+                        "
+                        :size="13"
+                      />
+                      {{
+                        priorityLabel(
+                          announcement.priority
+                        )
+                      }}
+                    </span>
+
+                    <span
+                      v-if="isRecent(announcement.created_at)"
+                      class="new-pill mobile-new-pill"
+                    >
+                      <Sparkles :size="12" />
+                      {{ t("ann.new") }}
+                    </span>
+                  </div>
+
+                  <p class="post-content">
+                    {{ announcement.content }}
+                  </p>
+
+                  <div
+                    v-if="
+                      announcement.image &&
+                      !brokenImages[announcement.id]
+                    "
+                    class="post-image"
+                    :class="{
+                      'is-loading':
+                        !loadedImages[announcement.id],
+                    }"
+                  >
+                    <img
+                      :src="announcement.image"
+                      :alt="
+                        announcement.title ||
+                        t('ann.imageAlt')
+                      "
+                      loading="lazy"
+                      @load="
+                        loadedImages[announcement.id] = true
+                      "
+                      @error="
+                        handleImageError(announcement.id)
+                      "
+                    />
+
+                    <div
+                      v-if="
+                        !loadedImages[announcement.id]
+                      "
+                      class="image-loading-overlay skeleton"
+                      aria-hidden="true"
+                    ></div>
+                  </div>
+
+                  <div
+                    v-else-if="
+                      announcement.image &&
+                      brokenImages[announcement.id]
+                    "
+                    class="image-error"
+                  >
+                    <ImageOff :size="21" />
+
+                    <div>
+                      <strong>
+                        {{ t("ann.photoUnavailable") }}
+                      </strong>
+                      <span>
+                        {{ t("ann.photoUnavailableHelp") }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="engagement-summary">
+                  <span
+                    v-if="Number(announcement.likes || 0) > 0"
+                  >
+                    <Heart :size="14" fill="currentColor" />
+                    {{
+                      t("ann.likeCount", {
+                        count: Number(
+                          announcement.likes || 0
+                        ),
+                      })
+                    }}
+                  </span>
+
+                  <button
+                    v-if="commentCount(announcement) > 0"
+                    type="button"
+                    @click="openComments(announcement)"
+                  >
+                    <MessageCircle :size="14" />
+                    {{
+                      t(
+                        commentCount(announcement) === 1
+                          ? "ann.commentCount"
+                          : "ann.commentsCount",
+                        {
+                          count: commentCount(announcement),
+                        }
+                      )
+                    }}
+                  </button>
+                </div>
+
+                <div class="social-bar">
+                  <button
+                    class="social-action"
+                    :class="{
+                      active: announcement.liked,
+                    }"
+                    type="button"
+                    :disabled="
+                      Boolean(
+                        likePending[announcement.id]
+                      )
+                    "
+                    @click="toggleLike(announcement)"
+                  >
+                    <LoaderCircle
+                      v-if="
+                        likePending[announcement.id]
+                      "
+                      :size="18"
+                      class="spinning"
+                    />
+                    <Heart
+                      v-else
+                      :size="18"
+                      :fill="
+                        announcement.liked
+                          ? 'currentColor'
+                          : 'none'
+                      "
+                    />
+
+                    <span>
+                      {{
+                        likePending[announcement.id]
+                          ? t("ann.updating")
+                          : announcement.liked
+                            ? t("ann.liked")
+                            : t("ann.like")
+                      }}
+                    </span>
+                  </button>
+
+                  <button
+                    class="social-action"
+                    type="button"
+                    @click="openComments(announcement)"
+                  >
+                    <MessageCircle :size="18" />
+                    <span>{{ t("ann.comment") }}</span>
+                  </button>
+
+                  <button
+                    class="social-action"
+                    type="button"
+                    @click="
+                      shareAnnouncement(announcement)
+                    "
+                  >
+                    <Share2 :size="18" />
+                    <span>{{ t("ann.share") }}</span>
+                  </button>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <div
+            v-if="
+              !initialLoading &&
+              filteredAnnouncements.length > 0
+            "
+            class="pagination"
+            :aria-label="t('ann.paginationAria')"
+          >
+            <div class="page-summary">
+              <span>
+                {{
+                  t("ann.showingRange", {
+                    start: pageStart,
+                    end: pageEnd,
+                    total: filteredAnnouncements.length,
+                  })
+                }}
+              </span>
+
+              <strong>
+                {{
+                  t("ann.pageOf", {
+                    page: currentPage,
+                    total: totalPages,
+                  })
+                }}
+              </strong>
+            </div>
+
+            <div class="page-controls">
+              <button
+                type="button"
+                class="page-btn"
+                :disabled="currentPage <= 1"
+                @click="changePage(currentPage - 1)"
+              >
+                <ChevronLeft :size="17" />
+                <span>{{ t("common.previous") }}</span>
+              </button>
+
+              <div
+                class="page-indicator"
+                aria-hidden="true"
+              >
                 <button
-                  class="share-btn"
+                  v-for="pageNumber in visiblePageNumbers"
+                  :key="pageNumber"
                   type="button"
-                  @click="openMessengerShare"
+                  :class="{
+                    active: pageNumber === currentPage,
+                  }"
+                  @click="changePage(pageNumber)"
                 >
-                  <MessageSquare
-                    class="btn-icon"
-                    :size="16"
-                    :stroke-width="2.2"
-                    :color="'currentColor'"
-                  />
-                  Messenger
-                </button>
-
-                <button
-                  class="share-btn"
-                  type="button"
-                  @click="openFacebookShare"
-                >
-                  <Facebook
-                    class="btn-icon"
-                    :size="16"
-                    :stroke-width="2.2"
-                    :color="'currentColor'"
-                  />
-                  Facebook
-                </button>
-
-                <button
-                  class="share-btn"
-                  type="button"
-                  @click="openTwitterShare"
-                >
-                  <Twitter
-                    class="btn-icon"
-                    :size="16"
-                    :stroke-width="2.2"
-                    :color="'currentColor'"
-                  />
-                  X / Twitter
+                  {{ pageNumber }}
                 </button>
               </div>
 
-              <p class="share-note">
-                Note: “Messenger / Facebook / Twitter” buttons open share pages
-                in a new tab. Native share works on supported devices/browsers.
-              </p>
-            </div>
-
-            <div class="modal-footer">
-              <button class="close-btn" type="button" @click="closeShare">
-                Close
+              <button
+                type="button"
+                class="page-btn"
+                :disabled="currentPage >= totalPages"
+                @click="changePage(currentPage + 1)"
+              >
+                <span>{{ t("common.next") }}</span>
+                <ChevronRight :size="17" />
               </button>
             </div>
           </div>
-        </div>
-        <!-- /share modal -->
-      </div>
+        </section>
+      </main>
+
+      <AnnouncementCommentsModal
+        v-model:open="commentsOpen"
+        :announcement="selectedAnnouncement"
+        mode="citizen"
+        :submitting-comment="submittingComment"
+        @submit-comment="submitModalComment"
+      />
+
+      <NotificationModal
+        v-model="notice.open"
+        :variant="notice.variant"
+        :title="notice.title"
+        :message="notice.message"
+      />
     </div>
   </CitizenLayout>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from "vue";
-import CitizenLayout from "../layouts/CitizenLayout.vue";
-import PageHeaderBar from "../components/PageHeaderBar.vue";
-
 import {
-  Megaphone,
-  Search,
-  Calendar,
-  Shield,
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from "vue";
+import { useRoute } from "vue-router";
+import {
+  BadgeCheck,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  Filter,
   Heart,
+  ImageOff,
+  LoaderCircle,
+  Megaphone,
   MessageCircle,
-  Send,
+  Newspaper,
+  RefreshCw,
+  RotateCcw,
+  Rows3,
+  Search,
   Share2,
-  X,
-  User,
-  Copy,
-  MessageSquare,
-  Facebook,
-  Twitter,
+  ShieldCheck,
+  Siren,
+  Sparkles,
+  TriangleAlert,
 } from "lucide-vue-next";
+import AnnouncementCommentsModal from "../components/AnnouncementCommentsModal.vue";
+import CitizenLayout from "../layouts/CitizenLayout.vue";
+import NotificationModal from "../components/NotificationModal.vue";
+import PageHeaderBar from "../components/PageHeaderBar.vue";
+import { useTheme } from "../composables/useTheme";
+import { useI18n } from "../composables/useI18n";
+import { AnnouncementService } from "../services/announcements.js";
+import "../styles/bfpTypography.css";
 
-const theme = ref("light");
+const POSTS_PER_PAGE = 4;
 
-/**
- * Filters
- * all | important | general
- */
-const statusFilter = ref("all");
+const messages = {
+  en: {
+    "ann.pageTitle": "Announcements",
+    "ann.refresh": "Refresh",
+    "ann.refreshing": "Refreshing...",
+    "ann.officialFeed": "Official BFP feed",
+    "ann.introTitle":
+      "Updates, advisories, and safety information",
+    "ann.introHelp":
+      "Read verified posts from the Bureau of Fire Protection. Urgent and important announcements are clearly highlighted so critical information is easier to identify.",
+    "ann.verifiedPosts": "Verified BFP posts",
+    "ann.loadErrorTitle":
+      "Announcements could not be refreshed",
+    "ann.loadErrorHelp":
+      "Existing posts remain visible when possible. Retry to request the latest official BFP feed.",
+    "ann.summaryAria": "Announcement feed summary",
+    "ann.totalPosts": "Official posts",
+    "ann.totalPostsHelp": "Posts currently in this feed",
+    "ann.urgentPosts": "Urgent",
+    "ann.urgentPostsHelp": "Highest-priority notices",
+    "ann.importantPosts": "Important",
+    "ann.importantPostsHelp": "Priority advisories",
+    "ann.newPosts": "New",
+    "ann.newPostsHelp": "Posted within the last 3 days",
+    "ann.feedEyebrow": "Official announcements",
+    "ann.feedTitle": "BFP announcement feed",
+    "ann.feedHelp":
+      "Search, filter, react, comment, or share an official announcement.",
+    "ann.perPage": "{count} per page",
+    "ann.searchPlaceholder": "Search announcements",
+    "ann.searchAria": "Search announcements",
+    "ann.priorityAria": "Filter announcements by priority",
+    "ann.allAnnouncements": "All announcements",
+    "ann.clear": "Clear",
+    "ann.post": "post",
+    "ann.posts": "posts",
+    "ann.updating": "Updating",
+    "ann.filteredResults": "Filtered results",
+    "ann.loadingFeed": "Loading announcements",
+    "ann.unavailableTitle": "Announcement feed unavailable",
+    "ann.unavailableHelp":
+      "BFP-Alert could not load the official announcement feed.",
+    "ann.noAnnouncements": "No announcements found",
+    "ann.noFilteredHelp":
+      "Try another search or priority filter.",
+    "ann.noPostsHelp":
+      "There are no active BFP announcements right now.",
+    "ann.clearFilters": "Clear filters",
+    "ann.bfpName": "Bureau of Fire Protection",
+    "ann.official": "Official",
+    "ann.bfpAdministrator": "BFP Administrator",
+    "ann.new": "New",
+    "ann.defaultTitle": "BFP Announcement",
+    "ann.imageAlt": "BFP announcement photo",
+    "ann.photoUnavailable": "Photo unavailable",
+    "ann.photoUnavailableHelp":
+      "The text of this official announcement is still available.",
+    "ann.likeCount": "{count} like(s)",
+    "ann.commentCount": "{count} comment",
+    "ann.commentsCount": "{count} comments",
+    "ann.liked": "Liked",
+    "ann.like": "Like",
+    "ann.comment": "Comment",
+    "ann.share": "Share",
+    "ann.paginationAria": "Announcements pagination",
+    "ann.showingRange": "Showing {start}–{end} of {total}",
+    "ann.pageOf": "Page {page} of {total}",
+    "ann.timeUnavailable": "Time unavailable",
+    "ann.justNow": "Just now",
+    "ann.minutesAgo": "{count}m ago",
+    "ann.hoursAgo": "{count}h ago",
+    "ann.daysAgo": "{count}d ago",
+    "ann.loadFailedTitle": "Unable to load announcements",
+    "ann.loadFailedMessage":
+      "The BFP announcement feed could not be loaded.",
+    "ann.likeFailedTitle": "Unable to update like",
+    "ann.likeFailedMessage":
+      "Your reaction could not be saved.",
+    "ann.commentFailedTitle": "Unable to post comment",
+    "ann.commentFailedMessage":
+      "Your comment could not be posted.",
+    "ann.linkCopiedTitle": "Announcement link copied",
+    "ann.linkCopiedMessage":
+      "The link is ready to share.",
+    "ann.shareTitle": "Share this announcement",
+    "priority.urgent": "Urgent",
+    "priority.important": "Important",
+    "priority.general": "General",
+  },
+
+  fil: {
+    "ann.pageTitle": "Mga Anunsyo",
+    "ann.refresh": "I-refresh",
+    "ann.refreshing": "Nire-refresh...",
+    "ann.officialFeed": "Opisyal na BFP feed",
+    "ann.introTitle":
+      "Mga update, advisory, at impormasyong pangkaligtasan",
+    "ann.introHelp":
+      "Basahin ang mga beripikadong post mula sa Bureau of Fire Protection. Malinaw na naka-highlight ang urgent at important announcements upang madaling makita ang kritikal na impormasyon.",
+    "ann.verifiedPosts": "Beripikadong BFP posts",
+    "ann.loadErrorTitle":
+      "Hindi na-refresh ang mga anunsyo",
+    "ann.loadErrorHelp":
+      "Mananatiling nakikita ang kasalukuyang posts kung maaari. Subukan muli upang makuha ang pinakabagong opisyal na BFP feed.",
+    "ann.summaryAria": "Buod ng announcement feed",
+    "ann.totalPosts": "Opisyal na posts",
+    "ann.totalPostsHelp": "Mga post sa kasalukuyang feed",
+    "ann.urgentPosts": "Urgent",
+    "ann.urgentPostsHelp": "Pinakamataas na priority notices",
+    "ann.importantPosts": "Important",
+    "ann.importantPostsHelp": "Mga priority advisory",
+    "ann.newPosts": "Bago",
+    "ann.newPostsHelp": "Na-post sa nakaraang 3 araw",
+    "ann.feedEyebrow": "Mga opisyal na anunsyo",
+    "ann.feedTitle": "BFP announcement feed",
+    "ann.feedHelp":
+      "Maghanap, mag-filter, mag-react, mag-comment, o mag-share ng opisyal na anunsyo.",
+    "ann.perPage": "{count} bawat pahina",
+    "ann.searchPlaceholder": "Maghanap ng anunsyo",
+    "ann.searchAria": "Maghanap ng mga anunsyo",
+    "ann.priorityAria":
+      "I-filter ang mga anunsyo ayon sa priority",
+    "ann.allAnnouncements": "Lahat ng anunsyo",
+    "ann.clear": "I-clear",
+    "ann.post": "post",
+    "ann.posts": "posts",
+    "ann.updating": "Ina-update",
+    "ann.filteredResults": "Na-filter na resulta",
+    "ann.loadingFeed": "Naglo-load ng mga anunsyo",
+    "ann.unavailableTitle":
+      "Hindi available ang announcement feed",
+    "ann.unavailableHelp":
+      "Hindi ma-load ng BFP-Alert ang opisyal na announcement feed.",
+    "ann.noAnnouncements": "Walang nahanap na anunsyo",
+    "ann.noFilteredHelp":
+      "Subukan ang ibang search o priority filter.",
+    "ann.noPostsHelp":
+      "Walang aktibong BFP announcement sa ngayon.",
+    "ann.clearFilters": "I-clear ang filters",
+    "ann.bfpName": "Bureau of Fire Protection",
+    "ann.official": "Opisyal",
+    "ann.bfpAdministrator": "BFP Administrator",
+    "ann.new": "Bago",
+    "ann.defaultTitle": "BFP Announcement",
+    "ann.imageAlt": "Larawan ng BFP announcement",
+    "ann.photoUnavailable": "Hindi available ang larawan",
+    "ann.photoUnavailableHelp":
+      "Available pa rin ang teksto ng opisyal na anunsyo.",
+    "ann.likeCount": "{count} like",
+    "ann.commentCount": "{count} comment",
+    "ann.commentsCount": "{count} comments",
+    "ann.liked": "Nagustuhan",
+    "ann.like": "Like",
+    "ann.comment": "Mag-comment",
+    "ann.share": "I-share",
+    "ann.paginationAria":
+      "Paglipat ng pahina ng mga anunsyo",
+    "ann.showingRange":
+      "Ipinapakita ang {start}–{end} sa {total}",
+    "ann.pageOf": "Pahina {page} ng {total}",
+    "ann.timeUnavailable": "Hindi available ang oras",
+    "ann.justNow": "Ngayon lang",
+    "ann.minutesAgo": "{count}m ang nakalipas",
+    "ann.hoursAgo": "{count} oras ang nakalipas",
+    "ann.daysAgo": "{count} araw ang nakalipas",
+    "ann.loadFailedTitle": "Hindi ma-load ang mga anunsyo",
+    "ann.loadFailedMessage":
+      "Hindi ma-load ang BFP announcement feed.",
+    "ann.likeFailedTitle": "Hindi ma-update ang like",
+    "ann.likeFailedMessage":
+      "Hindi ma-save ang iyong reaction.",
+    "ann.commentFailedTitle":
+      "Hindi ma-post ang comment",
+    "ann.commentFailedMessage":
+      "Hindi ma-post ang iyong comment.",
+    "ann.linkCopiedTitle":
+      "Nakopya ang announcement link",
+    "ann.linkCopiedMessage":
+      "Handa nang i-share ang link.",
+    "ann.shareTitle": "I-share ang anunsyong ito",
+    "priority.urgent": "Urgent",
+    "priority.important": "Important",
+    "priority.general": "General",
+  },
+};
+
+const route = useRoute();
+
+const {
+  theme,
+  toggleTheme,
+  compactLayout,
+  reducedMotion,
+} = useTheme();
+
+const { t, locale } = useI18n(messages);
+
+const announcements = ref([]);
+const initialLoading = ref(true);
+const refreshing = ref(false);
+const loadError = ref(false);
+const priorityFilter = ref("all");
 const searchQuery = ref("");
+const highlightedId = ref(null);
+const commentsOpen = ref(false);
+const selectedAnnouncementId = ref(null);
+const submittingComment = ref(false);
+const currentPage = ref(1);
 
-/**
- * Comments UI state
- */
-const openCommentsId = ref(null);
-const commentDraft = ref("");
+const likePending = reactive({});
+const brokenImages = reactive({});
+const loadedImages = reactive({});
 
-/**
- * Share modal state
- */
-const shareOpen = ref(false);
-const shareItem = ref(null);
-
-/**
- * ✅ Hard-coded demo announcements to MATCH admin feed style (caption + photo)
- * In real app: fetch from API and only show active ones.
- */
-const announcements = ref([
-  {
-    id: 301,
-    title: "Fire Safety Advisory",
-    content:
-      "Reminder: Don’t overload extension cords. Unplug appliances when not in use. Report smoke immediately via the app or hotline.",
-    created_at: "2026-02-16T09:05:00",
-    important: true,
-    image:
-      "https://images.unsplash.com/photo-1519682577862-22b62b24e493?auto=format&fit=crop&w=1200&q=70",
-    liked: false,
-    likes: 24,
-    comments: [
-      {
-        id: 1,
-        name: "Juan Dela Cruz",
-        text: "Thanks BFP! Very helpful reminder.",
-        created_at: "2026-02-16T10:10:00",
-      },
-    ],
-  },
-  {
-    id: 302,
-    title: "Controlled Burn Notice",
-    content:
-      "A controlled vegetation burn will be conducted today 2:00–4:00 PM near the highway. Expect smoke; avoid the area if you have respiratory conditions.",
-    created_at: "2026-02-15T15:20:00",
-    important: false,
-    image:
-      "https://images.unsplash.com/photo-1520975958225-0b161f8b6fb4?auto=format&fit=crop&w=1200&q=70",
-    liked: true,
-    likes: 31,
-    comments: [],
-  },
-  {
-    id: 303,
-    title: "Community Drill Announcement",
-    content:
-      "Barangay-wide fire drill on Friday, 9:00 AM. Please cooperate with marshals and follow evacuation routes. This helps improve response time.",
-    created_at: "2026-02-13T08:10:00",
-    important: true,
-    image:
-      "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=1200&q=70",
-    liked: false,
-    likes: 12,
-    comments: [],
-  },
-]);
-
-const toggleTheme = () => {
-  const newTheme = theme.value === "light" ? "dark" : "light";
-  theme.value = newTheme;
-  localStorage.setItem("theme", newTheme);
-  document.documentElement.setAttribute("data-theme", newTheme);
-};
-
-const formatDateTime = (date) => {
-  const d = new Date(date);
-  return d.toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-};
-
-// Mark announcements from the last 3 days as "New"
-const isRecent = (dateString) => {
-  const now = new Date();
-  const date = new Date(dateString);
-  const diffMs = now - date;
-  const diffDays = diffMs / (1000 * 60 * 60 * 24);
-  return diffDays <= 3;
-};
-
-const filteredAnnouncements = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase();
-
-  return announcements.value
-    .filter((a) => {
-      if (statusFilter.value === "important") return a.important;
-      if (statusFilter.value === "general") return !a.important;
-      return true;
-    })
-    .filter((a) => {
-      if (!q) return true;
-      return (
-        (a.title || "").toLowerCase().includes(q) ||
-        (a.content || "").toLowerCase().includes(q)
-      );
-    })
-    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+const notice = reactive({
+  open: false,
+  variant: "info",
+  title: "",
+  message: "",
 });
 
-/* Reactions */
-const toggleLike = (id) => {
-  const idx = announcements.value.findIndex((a) => a.id === id);
-  if (idx === -1) return;
+let highlightTimer = null;
 
-  const a = announcements.value[idx];
-  const nextLiked = !a.liked;
-  announcements.value[idx] = {
-    ...a,
-    liked: nextLiked,
-    likes: Math.max(0, a.likes + (nextLiked ? 1 : -1)),
-  };
-};
+const filteredAnnouncements = computed(() => {
+  const query = searchQuery.value
+    .trim()
+    .toLowerCase();
 
-/* Comments */
-const toggleComments = (id) => {
-  if (openCommentsId.value === id) {
-    openCommentsId.value = null;
-    commentDraft.value = "";
-  } else {
-    openCommentsId.value = id;
-    commentDraft.value = "";
+  return [...announcements.value]
+    .filter((item) => {
+      if (
+        priorityFilter.value !== "all" &&
+        normalizedPriority(item.priority) !==
+          priorityFilter.value
+      ) {
+        return false;
+      }
+
+      if (query) {
+        const haystack = [
+          item.title,
+          item.content,
+          item.author?.name,
+          priorityLabel(item.priority),
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+
+        if (!haystack.includes(query)) {
+          return false;
+        }
+      }
+
+      return true;
+    })
+    .sort(
+      (a, b) =>
+        timestamp(b.created_at) -
+        timestamp(a.created_at),
+    );
+});
+
+const selectedAnnouncement = computed(
+  () =>
+    announcements.value.find(
+      (announcement) =>
+        announcement.id ===
+        selectedAnnouncementId.value,
+    ) || null,
+);
+
+const urgentCount = computed(
+  () =>
+    announcements.value.filter(
+      (item) =>
+        normalizedPriority(item.priority) ===
+        "urgent",
+    ).length,
+);
+
+const importantCount = computed(
+  () =>
+    announcements.value.filter(
+      (item) =>
+        normalizedPriority(item.priority) ===
+        "important",
+    ).length,
+);
+
+const recentCount = computed(
+  () =>
+    announcements.value.filter((item) =>
+      isRecent(item.created_at),
+    ).length,
+);
+
+const hasFilters = computed(
+  () =>
+    Boolean(searchQuery.value.trim()) ||
+    priorityFilter.value !== "all",
+);
+
+const postCountLabel = computed(
+  () =>
+    filteredAnnouncements.value.length === 1
+      ? t("ann.post")
+      : t("ann.posts"),
+);
+
+const totalPages = computed(() =>
+  Math.max(
+    1,
+    Math.ceil(
+      filteredAnnouncements.value.length /
+        POSTS_PER_PAGE,
+    ),
+  ),
+);
+
+const pagedAnnouncements = computed(() => {
+  const start =
+    (currentPage.value - 1) *
+    POSTS_PER_PAGE;
+
+  return filteredAnnouncements.value.slice(
+    start,
+    start + POSTS_PER_PAGE,
+  );
+});
+
+const pageStart = computed(() =>
+  filteredAnnouncements.value.length
+    ? (currentPage.value - 1) *
+        POSTS_PER_PAGE +
+      1
+    : 0,
+);
+
+const pageEnd = computed(() =>
+  Math.min(
+    currentPage.value * POSTS_PER_PAGE,
+    filteredAnnouncements.value.length,
+  ),
+);
+
+const visiblePageNumbers = computed(() => {
+  if (totalPages.value <= 5) {
+    return Array.from(
+      { length: totalPages.value },
+      (_, index) => index + 1,
+    );
   }
-};
 
-const addComment = (announcementId) => {
-  const text = commentDraft.value.trim();
-  if (!text) return;
+  const start = Math.max(
+    1,
+    Math.min(
+      currentPage.value - 2,
+      totalPages.value - 4,
+    ),
+  );
 
-  const idx = announcements.value.findIndex((a) => a.id === announcementId);
-  if (idx === -1) return;
+  return Array.from(
+    { length: 5 },
+    (_, index) => start + index,
+  );
+});
 
-  const a = announcements.value[idx];
+watch(
+  () => [
+    searchQuery.value,
+    priorityFilter.value,
+  ],
+  () => {
+    currentPage.value = 1;
+  },
+);
 
-  const newComment = {
-    id: Math.floor(100000 + Math.random() * 900000),
-    name: "You", // replace with actual citizen name later
-    text,
-    created_at: new Date().toISOString(),
-  };
+watch(totalPages, (total) => {
+  if (currentPage.value > total) {
+    currentPage.value = total;
+  }
+});
 
-  announcements.value[idx] = {
-    ...a,
-    comments: [newComment, ...a.comments],
-  };
+function notify(variant, title, message) {
+  Object.assign(notice, {
+    open: true,
+    variant,
+    title,
+    message,
+  });
+}
 
-  commentDraft.value = "";
-};
+function apiError(error, fallback) {
+  const errors =
+    error?.response?.data?.errors;
 
-/* Sharing */
-const openShare = (a) => {
-  shareItem.value = a;
-  shareOpen.value = true;
-};
+  if (
+    errors &&
+    typeof errors === "object"
+  ) {
+    const first = Object.values(errors)
+      .flat()
+      .find(Boolean);
 
-const closeShare = () => {
-  shareOpen.value = false;
-  shareItem.value = null;
-};
+    if (first) return String(first);
+  }
 
-const getShareUrl = () => {
-  // Replace later with your real public announcement page URL
-  const base = window.location.origin;
-  const id = shareItem.value?.id || "";
-  return `${base}/citizen/announcements?open=${id}`;
-};
+  return (
+    error?.response?.data?.message ||
+    error?.message ||
+    fallback
+  );
+}
 
-const getShareText = () => {
-  const title = shareItem.value?.title || "BFP Announcement";
-  const content = shareItem.value?.content || "";
-  return `${title}\n\n${content}\n\n${getShareUrl()}`;
-};
+async function loadAnnouncements({
+  initial = false,
+  silent = false,
+} = {}) {
+  if (initial) {
+    initialLoading.value = true;
+  } else if (!silent) {
+    refreshing.value = true;
+  }
 
-const copyShareLink = async () => {
   try {
-    await navigator.clipboard.writeText(getShareUrl());
-    alert("Link copied!");
-  } catch {
-    // Fallback
-    window.prompt("Copy this link:", getShareUrl());
-  }
-};
+    const payload =
+      await AnnouncementService.index();
 
-const shareNative = async () => {
-  const url = getShareUrl();
-  const title = shareItem.value?.title || "BFP Announcement";
-  const text = shareItem.value?.content || "";
+    announcements.value = (
+      payload.announcements || []
+    ).map((announcement) => ({
+      ...announcement,
+      comments: Array.isArray(
+        announcement.comments,
+      )
+        ? announcement.comments
+        : [],
+    }));
+
+    loadError.value = false;
+
+    await nextTick();
+
+    if (!silent) {
+      openRequestedAnnouncement();
+    }
+  } catch (error) {
+    loadError.value = true;
+
+    if (!silent || !announcements.value.length) {
+      notify(
+        "error",
+        t("ann.loadFailedTitle"),
+        apiError(
+          error,
+          t("ann.loadFailedMessage"),
+        ),
+      );
+    }
+  } finally {
+    if (initial) {
+      initialLoading.value = false;
+    }
+
+    if (!silent) {
+      refreshing.value = false;
+    }
+  }
+}
+
+async function refreshAnnouncements() {
+  await loadAnnouncements({
+    initial: false,
+    silent: false,
+  });
+}
+
+async function toggleLike(announcement) {
+  if (likePending[announcement.id]) {
+    return;
+  }
+
+  likePending[announcement.id] = true;
+
+  try {
+    const payload = announcement.liked
+      ? await AnnouncementService.unlike(
+          announcement.id,
+        )
+      : await AnnouncementService.like(
+          announcement.id,
+        );
+
+    announcement.liked =
+      Boolean(payload.liked);
+
+    announcement.likes =
+      Number(payload.likes || 0);
+  } catch (error) {
+    notify(
+      "error",
+      t("ann.likeFailedTitle"),
+      apiError(
+        error,
+        t("ann.likeFailedMessage"),
+      ),
+    );
+  } finally {
+    likePending[announcement.id] = false;
+  }
+}
+
+function openComments(announcement) {
+  selectedAnnouncementId.value =
+    announcement.id;
+  commentsOpen.value = true;
+}
+
+async function submitModalComment({
+  announcement,
+  text,
+  done,
+}) {
+  if (
+    !announcement ||
+    !text ||
+    submittingComment.value
+  ) {
+    return;
+  }
+
+  submittingComment.value = true;
+
+  try {
+    const payload =
+      await AnnouncementService.addComment(
+        announcement.id,
+        { text },
+      );
+
+    if (payload.comment) {
+      if (
+        !Array.isArray(
+          announcement.comments,
+        )
+      ) {
+        announcement.comments = [];
+      }
+
+      announcement.comments.unshift(
+        payload.comment,
+      );
+
+      announcement.comments_count =
+        Number(
+          announcement.comments_count || 0,
+        ) + 1;
+    }
+
+    done?.();
+  } catch (error) {
+    notify(
+      "error",
+      t("ann.commentFailedTitle"),
+      apiError(
+        error,
+        t("ann.commentFailedMessage"),
+      ),
+    );
+  } finally {
+    submittingComment.value = false;
+  }
+}
+
+function commentCount(announcement) {
+  if (
+    Number.isFinite(
+      Number(announcement?.comments_count),
+    )
+  ) {
+    return Number(
+      announcement.comments_count,
+    );
+  }
+
+  return (
+    announcement?.comments || []
+  ).reduce(
+    (total, comment) =>
+      total +
+      1 +
+      (Array.isArray(comment.replies)
+        ? comment.replies.length
+        : 0),
+    0,
+  );
+}
+
+async function shareAnnouncement(
+  announcement,
+) {
+  const url = new URL(
+    window.location.href,
+  );
+
+  url.searchParams.set(
+    "open",
+    String(announcement.id),
+  );
+
+  const shareData = {
+    title:
+      announcement.title ||
+      t("ann.defaultTitle"),
+    text: announcement.content,
+    url: url.toString(),
+  };
 
   if (navigator.share) {
     try {
-      await navigator.share({ title, text, url });
-    } catch {
-      // user cancelled, ignore
+      await navigator.share(shareData);
+      return;
+    } catch (error) {
+      if (error?.name === "AbortError") {
+        return;
+      }
     }
-  } else {
-    // fallback: copy link
-    await copyShareLink();
   }
-};
 
-const openFacebookShare = () => {
-  const url = encodeURIComponent(getShareUrl());
-  window.open(
-    `https://www.facebook.com/sharer/sharer.php?u=${url}`,
-    "_blank",
-    "noopener,noreferrer",
+  try {
+    await navigator.clipboard.writeText(
+      url.toString(),
+    );
+
+    notify(
+      "success",
+      t("ann.linkCopiedTitle"),
+      t("ann.linkCopiedMessage"),
+    );
+  } catch {
+    notify(
+      "info",
+      t("ann.shareTitle"),
+      url.toString(),
+    );
+  }
+}
+
+async function openRequestedAnnouncement() {
+  const requested =
+    Number(route.query.open);
+
+  if (!requested) return;
+
+  const index =
+    filteredAnnouncements.value.findIndex(
+      (item) =>
+        Number(item.id) === requested,
+    );
+
+  if (index < 0) return;
+
+  currentPage.value =
+    Math.floor(index / POSTS_PER_PAGE) + 1;
+
+  await nextTick();
+
+  highlightedId.value = requested;
+
+  document
+    .getElementById(
+      `announcement-${requested}`,
+    )
+    ?.scrollIntoView({
+      behavior: reducedMotion.value
+        ? "auto"
+        : "smooth",
+      block: "center",
+    });
+
+  if (highlightTimer) {
+    window.clearTimeout(highlightTimer);
+  }
+
+  highlightTimer = window.setTimeout(() => {
+    if (
+      highlightedId.value === requested
+    ) {
+      highlightedId.value = null;
+    }
+  }, 3500);
+}
+
+function normalizedPriority(priority) {
+  const value = String(
+    priority || "general",
+  )
+    .trim()
+    .toLowerCase();
+
+  if (
+    ["urgent", "important", "general"].includes(
+      value,
+    )
+  ) {
+    return value;
+  }
+
+  return "general";
+}
+
+function priorityLabel(priority) {
+  return t(
+    `priority.${normalizedPriority(
+      priority,
+    )}`,
   );
-};
+}
 
-const openTwitterShare = () => {
-  const text = encodeURIComponent(getShareText());
-  window.open(
-    `https://twitter.com/intent/tweet?text=${text}`,
-    "_blank",
-    "noopener,noreferrer",
+function priorityIcon(priority) {
+  return normalizedPriority(priority) ===
+    "urgent"
+    ? Siren
+    : normalizedPriority(priority) ===
+        "important"
+      ? TriangleAlert
+      : Megaphone;
+}
+
+function timestamp(value) {
+  if (!value) return 0;
+
+  const parsed =
+    new Date(value).getTime();
+
+  return Number.isFinite(parsed)
+    ? parsed
+    : 0;
+}
+
+function isRecent(value) {
+  const createdAt = timestamp(value);
+
+  if (!createdAt) return false;
+
+  return (
+    Date.now() - createdAt <=
+    3 * 24 * 60 * 60 * 1000
   );
-};
+}
 
-const openMessengerShare = () => {
-  // Messenger share uses a facebook dialog/share link; this works best if your URL is public.
-  const url = encodeURIComponent(getShareUrl());
-  window.open(
-    `https://www.facebook.com/dialog/send?link=${url}`,
-    "_blank",
-    "noopener,noreferrer",
+function formatRelative(value) {
+  const createdAt = timestamp(value);
+
+  if (!createdAt) {
+    return t("ann.timeUnavailable");
+  }
+
+  const diff =
+    Date.now() - createdAt;
+  const minutes =
+    Math.floor(diff / 60000);
+  const hours =
+    Math.floor(diff / 3600000);
+  const days =
+    Math.floor(diff / 86400000);
+
+  if (minutes < 1) {
+    return t("ann.justNow");
+  }
+
+  if (minutes < 60) {
+    return t("ann.minutesAgo", {
+      count: minutes,
+    });
+  }
+
+  if (hours < 24) {
+    return t("ann.hoursAgo", {
+      count: hours,
+    });
+  }
+
+  if (days < 7) {
+    return t("ann.daysAgo", {
+      count: days,
+    });
+  }
+
+  return formatFullDate(value);
+}
+
+function formatFullDate(value) {
+  const createdAt = timestamp(value);
+
+  if (!createdAt) {
+    return t("ann.timeUnavailable");
+  }
+
+  return new Intl.DateTimeFormat(
+    locale.value,
+    {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    },
+  ).format(new Date(createdAt));
+}
+
+function handleImageError(id) {
+  brokenImages[id] = true;
+  loadedImages[id] = true;
+}
+
+function clearFilters() {
+  searchQuery.value = "";
+  priorityFilter.value = "all";
+  currentPage.value = 1;
+}
+
+function changePage(pageNumber) {
+  currentPage.value = Math.min(
+    totalPages.value,
+    Math.max(1, pageNumber),
   );
-};
+}
 
-onMounted(() => {
-  const savedTheme = localStorage.getItem("theme") || "light";
-  theme.value = savedTheme;
-  document.documentElement.setAttribute("data-theme", savedTheme);
+onMounted(() =>
+  loadAnnouncements({
+    initial: true,
+    silent: false,
+  }),
+);
+
+onBeforeUnmount(() => {
+  if (highlightTimer) {
+    window.clearTimeout(highlightTimer);
+  }
 });
 </script>
 
@@ -641,587 +1669,1121 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background-color: var(--bg-primary);
   overflow-y: auto;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: var(--bfp-font-body);
 }
 
 .page-content {
-  flex: 1;
-  padding: 2rem;
-  max-width: 980px;
-  width: 100%;
+  box-sizing: border-box;
+  width: min(1160px, 100%);
+  min-width: 0;
+  flex: 0 0 auto;
   margin: 0 auto;
+  padding: 1.35rem clamp(1rem, 2.4vw, 1.65rem) 2.4rem;
 }
 
-/* Header */
-.section-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1rem;
-  margin-bottom: 1rem;
+.header-action,
+.secondary-btn,
+.clear-filter,
+.empty-action,
+.page-btn,
+.social-action {
+  font: inherit;
 }
 
-.section-left h2 {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: 1.55rem;
-  letter-spacing: -0.02em;
-}
-
-.section-subtitle {
-  margin: 0.4rem 0 0;
-  color: var(--text-secondary);
-  font-size: 0.95rem;
-  line-height: 1.4;
-  max-width: 62ch;
-}
-
-.section-right {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.search-wrap {
-  position: relative;
-  min-width: 280px;
-  flex: 1;
-  max-width: 420px;
-}
-
-.search-icon {
-  position: absolute;
-  left: 0.75rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--text-tertiary);
-  pointer-events: none;
-}
-
-.search-input {
-  width: 100%;
-  padding: 0.6rem 0.9rem 0.6rem 2.2rem;
-  border: 1px solid var(--border-light);
-  border-radius: 10px;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-}
-
-.filter-select {
-  padding: 0.6rem 0.9rem;
-  border: 1px solid var(--border-light);
-  border-radius: 10px;
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
-  cursor: pointer;
-}
-
-/* Feed */
-.feed {
-  display: grid;
-  gap: 1rem;
-}
-
-.post-card {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-light);
-  border-radius: 18px;
-  overflow: hidden;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.06);
-}
-
-.post-card.important {
-  background: linear-gradient(
-    135deg,
-    rgba(255, 68, 68, 0.06),
-    rgba(255, 68, 68, 0)
-  );
-}
-
-.post-header {
-  padding: 0.95rem 1rem;
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  border-bottom: 1px solid var(--border-light);
-}
-
-.post-left {
-  display: flex;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
-.avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 14px;
-  border: 1px solid var(--border-light);
-  background: var(--bg-primary);
+.header-action {
   display: inline-flex;
+  min-height: 2.42rem;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-}
-
-.avatar-icon {
-  color: #ff4444;
-}
-
-.post-meta {
-  min-width: 0;
-}
-
-.post-title-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.post-title {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: 1.05rem;
-  font-weight: 900;
-  letter-spacing: -0.01em;
-}
-
-.post-sub {
-  margin: 0.35rem 0 0;
-  display: flex;
-  align-items: center;
   gap: 0.4rem;
-  flex-wrap: wrap;
-  color: var(--text-secondary);
-  font-size: 0.88rem;
-}
-
-.meta-icon {
-  color: var(--text-tertiary);
-}
-
-.dot {
-  opacity: 0.7;
-}
-
-.pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.15rem 0.55rem;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  padding: 0.52rem 0.7rem;
   border: 1px solid var(--border-light);
+  border-radius: 0.62rem;
   background: var(--bg-primary);
   color: var(--text-primary);
-}
-
-.pill-new {
-  border-color: rgba(52, 211, 153, 0.35);
-  background: rgba(52, 211, 153, 0.12);
-  color: #0f766e;
-}
-
-.pill-important {
-  border-color: rgba(255, 68, 68, 0.35);
-  background: rgba(255, 68, 68, 0.16);
-  color: #b91c1c;
-}
-
-.post-actions {
-  display: flex;
-  gap: 0.5rem;
-  align-items: flex-start;
-}
-
-.post-caption {
-  margin: 0;
-  padding: 0.95rem 1rem 0.7rem;
-  color: var(--text-primary);
-  line-height: 1.55;
-  white-space: pre-wrap;
-}
-
-.post-image img {
-  width: 100%;
-  height: 360px;
-  object-fit: cover;
-  display: block;
-  border-top: 1px solid var(--border-light);
-  border-bottom: 1px solid var(--border-light);
-}
-
-/* Social bar */
-.social-bar {
-  padding: 0.75rem 1rem 0.85rem;
-  display: flex;
-  gap: 0.5rem;
-  border-bottom: 1px solid var(--border-light);
-  flex-wrap: wrap;
-}
-
-.social-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.55rem 0.85rem;
-  border-radius: 999px;
-  border: 1px solid var(--border-light);
-  background: var(--bg-primary);
-  color: var(--text-primary);
+  font-size: var(--bfp-font-label);
+  font-weight: 760;
   cursor: pointer;
-  font-weight: 900;
-  font-size: 0.9rem;
 }
 
-.social-btn:hover {
-  border-color: #ff4444;
+.header-action:hover:not(:disabled) {
+  border-color: rgba(255, 68, 68, 0.42);
   color: #ff4444;
 }
 
-.social-btn .active {
-  color: #ff4444;
-}
-
-/* Comments */
-.comments {
-  padding: 0.85rem 1rem 1rem;
-}
-
-.comment-input {
-  display: flex;
-  gap: 0.6rem;
-  align-items: center;
-}
-
-.mini-avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 12px;
-  border: 1px solid var(--border-light);
-  background: var(--bg-primary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.mini-avatar-icon {
-  color: var(--text-tertiary);
-}
-
-.comment-field {
-  flex: 1;
-  padding: 0.65rem 0.85rem;
-  border-radius: 999px;
-  border: 1px solid var(--border-light);
-  background: var(--bg-primary);
-  color: var(--text-primary);
-}
-
-.comment-send {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  padding: 0.6rem;
-  border: 1px solid var(--border-light);
-  background: var(--bg-primary);
-  cursor: pointer;
-  color: var(--text-primary);
-}
-
-.comment-send:hover {
-  border-color: #ff4444;
-  color: #ff4444;
-}
-
-.comment-send:disabled {
+.header-action:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
 
-.comment-empty {
-  margin-top: 0.75rem;
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-}
-
-.comment-list {
-  margin-top: 0.9rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.comment-item {
-  display: flex;
-  gap: 0.6rem;
-  align-items: flex-start;
-}
-
-.comment-body {
-  flex: 1;
-  background: var(--bg-primary);
+.intro-card,
+.summary-card,
+.feed-panel,
+.load-error {
+  min-width: 0;
   border: 1px solid var(--border-light);
-  border-radius: 14px;
-  padding: 0.65rem 0.8rem;
+  background: var(--bg-secondary);
+  box-shadow: var(--shadow-sm);
 }
 
-.comment-top {
+.intro-card {
   display: flex;
-  justify-content: space-between;
-  gap: 0.6rem;
   align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+  padding: 1rem;
+  border-radius: 1rem;
+}
+
+.intro-main,
+.panel-title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.68rem;
+}
+
+.intro-main > div:last-child,
+.panel-title > div:last-child {
+  min-width: 0;
+}
+
+.intro-icon,
+.section-icon,
+.summary-icon,
+.empty-icon,
+.load-error-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.intro-icon {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.9rem;
+}
+
+.section-icon {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.75rem;
+}
+
+.summary-icon {
+  width: 2.55rem;
+  height: 2.55rem;
+  border-radius: 0.78rem;
+}
+
+.eyebrow,
+.section-eyebrow {
+  display: block;
+  color: #ff4444;
+  font-size: var(--bfp-font-small);
+  font-weight: 850;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+}
+
+.intro-card h2 {
+  margin: 0.15rem 0 0.25rem;
+  font-size: var(--bfp-font-hero);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.intro-card p,
+.panel-head p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-secondary);
+  line-height: 1.5;
+}
+
+.official-chip,
+.page-size-chip,
+.filtered-label,
+.refreshing-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.33rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  font-size: var(--bfp-font-meta);
+  font-weight: 800;
+}
+
+.official-chip {
+  padding: 0.4rem 0.58rem;
+  border: 1px solid rgba(22, 163, 74, 0.22);
+  background: rgba(22, 163, 74, 0.08);
+  color: #16a34a;
+}
+
+.load-error {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.65rem;
+  align-items: center;
+  margin-bottom: 0.9rem;
+  padding: 0.72rem 0.8rem;
+  border-color: rgba(220, 38, 38, 0.22);
+  border-radius: 0.82rem;
+  background: rgba(220, 38, 38, 0.045);
+}
+
+.load-error-icon {
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 0.72rem;
+  background: rgba(220, 38, 38, 0.09);
+  color: #dc2626;
+}
+
+.load-error strong {
+  display: block;
+  font-size: var(--bfp-font-label);
+}
+
+.load-error p {
+  margin: 0.12rem 0 0;
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-meta);
+  line-height: 1.45;
+}
+
+.secondary-btn {
+  display: inline-flex;
+  min-height: 2.3rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.48rem 0.68rem;
+  border: 1px solid var(--border-light);
+  border-radius: 0.6rem;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: var(--bfp-font-label);
+  font-weight: 760;
+  cursor: pointer;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(
+      auto-fit,
+      minmax(min(100%, 220px), 1fr)
+    );
+  gap: 0.65rem;
+  margin-bottom: 0.9rem;
+}
+
+.summary-card {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.8rem;
+  border-radius: 0.82rem;
+}
+
+.summary-card > div {
+  min-width: 0;
+}
+
+.summary-label,
+.summary-card small {
+  display: block;
+  color: var(--text-tertiary);
+}
+
+.summary-label {
+  font-size: var(--bfp-font-label);
+  font-weight: 760;
+}
+
+.summary-card strong {
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--text-primary);
+  font-size: var(--bfp-font-stat);
+  line-height: 1.08;
+}
+
+.summary-card small {
+  margin-top: 0.12rem;
+  font-size: var(--bfp-font-meta);
+  line-height: 1.35;
+}
+
+.feed-panel {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 1rem;
+}
+
+.panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem;
+  min-width: 0;
+  padding: 0.95rem 1rem;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.panel-title h3 {
+  margin: 0.08rem 0 0.14rem;
+  font-size: var(--bfp-font-section);
+}
+
+.page-size-chip {
+  padding: 0.34rem 0.55rem;
+  border: 1px solid var(--border-light);
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+}
+
+.filters {
+  display: flex;
+  align-items: stretch;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  min-width: 0;
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.search-box,
+.priority-select {
+  display: flex;
+  min-width: 0;
+  min-height: 2.6rem;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid var(--border-light);
+  border-radius: 0.68rem;
+  background: var(--bg-primary);
+  color: var(--text-tertiary);
+}
+
+.search-box {
+  flex: 2 1 310px;
+  padding: 0 0.7rem;
+}
+
+.priority-select {
+  flex: 1 1 205px;
+  padding-left: 0.68rem;
+}
+
+.search-box input,
+.priority-select select {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--bfp-font-label);
+}
+
+.search-box input {
+  padding: 0.58rem 0;
+}
+
+.priority-select select {
+  padding: 0.58rem 0.58rem 0.58rem 0;
+}
+
+.search-box:focus-within,
+.priority-select:focus-within {
+  border-color: rgba(255, 68, 68, 0.5);
+  box-shadow: 0 0 0 3px rgba(255, 68, 68, 0.08);
+}
+
+.clear-filter {
+  display: inline-flex;
+  min-height: 2.6rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  flex: 0 1 auto;
+  padding: 0.52rem 0.7rem;
+  border: 1px solid var(--border-light);
+  border-radius: 0.68rem;
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-label);
+  font-weight: 760;
+  cursor: pointer;
+}
+
+.clear-filter:hover {
+  border-color: #ff4444;
+  color: #ff4444;
+}
+
+.results-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--border-light);
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-label);
+}
+
+.results-bar > div:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.results-bar strong {
+  color: var(--text-primary);
+  font-size: var(--bfp-font-section);
+}
+
+.results-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
   flex-wrap: wrap;
 }
 
-.comment-name {
-  font-weight: 900;
-  color: var(--text-primary);
-  font-size: 0.9rem;
-}
-
-.comment-time {
+.filtered-label,
+.refreshing-label {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--border-light);
+  background: var(--bg-primary);
   color: var(--text-secondary);
-  font-size: 0.82rem;
 }
 
-.comment-text {
-  margin: 0.35rem 0 0;
-  color: var(--text-primary);
-  line-height: 1.45;
-  font-size: 0.92rem;
+.refreshing-label {
+  border-color: rgba(37, 99, 235, 0.2);
+  background: rgba(37, 99, 235, 0.07);
+  color: #2563eb;
 }
 
-/* Empty state */
-.empty-state {
-  margin-top: 1rem;
-  text-align: center;
-  padding: 1.25rem 1rem;
-  border-radius: 12px;
-  border: 1px dashed var(--border-light);
+.feed-shell {
+  min-height: 42rem;
+}
+
+.feed {
+  display: flex;
+  flex-direction: column;
+}
+
+.post-card {
+  min-width: 0;
+  border-bottom: 1px solid var(--border-light);
   background: var(--bg-secondary);
+  transition:
+    background 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.post-card:last-child {
+  border-bottom: 0;
+}
+
+.post-card.priority-urgent {
+  box-shadow: inset 4px 0 #dc2626;
+}
+
+.post-card.priority-important {
+  box-shadow: inset 4px 0 #f59e0b;
+}
+
+.post-card.highlighted {
+  animation: highlightPost 3.5s ease;
+}
+
+.post-header,
+.post-author,
+.author-line,
+.post-author p,
+.title-row,
+.engagement-summary {
+  display: flex;
+  align-items: center;
+}
+
+.post-header {
+  justify-content: space-between;
+  gap: 0.8rem;
+  min-width: 0;
+  padding: 0.9rem 1rem 0.65rem;
+}
+
+.post-author {
+  min-width: 0;
+  gap: 0.62rem;
+}
+
+.author-copy {
+  min-width: 0;
+}
+
+.post-avatar {
+  display: inline-flex;
+  width: 2.55rem;
+  height: 2.55rem;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  border-radius: 0.78rem;
+  background: rgba(239, 68, 68, 0.09);
+  color: #ef4444;
+}
+
+.author-line {
+  min-width: 0;
+  gap: 0.38rem;
+  flex-wrap: wrap;
+}
+
+.author-line > strong {
+  min-width: 0;
+  font-size: var(--bfp-font-label);
+  overflow-wrap: anywhere;
+}
+
+.official-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+  color: #2563eb;
+  font-size: var(--bfp-font-small);
+  font-weight: 820;
+}
+
+.post-author p {
+  min-width: 0;
+  gap: 0.32rem;
+  flex-wrap: wrap;
+  margin: 0.22rem 0 0;
+  color: var(--text-tertiary);
+  font-size: var(--bfp-font-meta);
+}
+
+.desktop-new-pill {
+  flex-shrink: 0;
+}
+
+.post-body {
+  min-width: 0;
+  padding: 0 1rem 0.8rem;
+}
+
+.title-row {
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+
+.title-row h3 {
+  min-width: 0;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--bfp-font-section);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.priority-pill,
+.new-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.26rem 0.48rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: var(--bfp-font-small);
+  font-weight: 820;
+  line-height: 1.2;
+}
+
+.priority-pill.priority-general {
+  border-color: rgba(100, 116, 139, 0.2);
+  background: rgba(100, 116, 139, 0.1);
+  color: #475569;
+}
+
+.priority-pill.priority-important {
+  border-color: rgba(245, 158, 11, 0.24);
+  background: rgba(245, 158, 11, 0.11);
+  color: #b45309;
+}
+
+.priority-pill.priority-urgent {
+  border-color: rgba(239, 68, 68, 0.24);
+  background: rgba(239, 68, 68, 0.1);
+  color: #dc2626;
+}
+
+.new-pill {
+  border-color: rgba(37, 99, 235, 0.22);
+  background: rgba(37, 99, 235, 0.09);
+  color: #2563eb;
+}
+
+.mobile-new-pill {
+  display: none;
+}
+
+.post-content {
+  margin: 0;
+  white-space: pre-line;
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-secondary);
+  line-height: 1.58;
+  overflow-wrap: anywhere;
+}
+
+.post-image {
+  position: relative;
+  display: grid;
+  max-height: 32rem;
+  place-items: center;
+  overflow: hidden;
+  margin-top: 0.8rem;
+  border: 1px solid var(--border-light);
+  border-radius: 0.78rem;
+  background: var(--bg-primary);
+}
+
+.post-image img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: 32rem;
+  object-fit: contain;
+}
+
+.post-image.is-loading {
+  min-height: 13rem;
+}
+
+.image-loading-overlay {
+  position: absolute !important;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.image-error {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+  padding: 0.75rem;
+  border: 1px dashed var(--border-light);
+  border-radius: 0.7rem;
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+}
+
+.image-error > svg {
+  flex-shrink: 0;
+  color: #ea580c;
+}
+
+.image-error strong,
+.image-error span {
+  display: block;
+}
+
+.image-error strong {
+  color: var(--text-primary);
+  font-size: var(--bfp-font-label);
+}
+
+.image-error span {
+  margin-top: 0.1rem;
+  color: var(--text-tertiary);
+  font-size: var(--bfp-font-meta);
+}
+
+.engagement-summary {
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-height: 2rem;
+  padding: 0.2rem 1rem 0.5rem;
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-meta);
+}
+
+.engagement-summary > span,
+.engagement-summary button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.engagement-summary button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--bfp-font-meta);
+  cursor: pointer;
+}
+
+.social-bar {
+  display: grid;
+  grid-template-columns:
+    repeat(3, minmax(0, 1fr));
+  gap: 0.2rem;
+  padding: 0.32rem 0.72rem;
+  border-top: 1px solid var(--border-light);
+}
+
+.social-action {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 2.55rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  padding: 0.4rem;
+  border: 0;
+  border-radius: 0.58rem;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-label);
+  font-weight: 760;
+  cursor: pointer;
+}
+
+.social-action:hover {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.social-action.active {
+  color: #ef4444;
+}
+
+.social-action:disabled {
+  opacity: 0.62;
+  cursor: wait;
+}
+
+.skeleton-action {
+  cursor: default;
+}
+
+.empty-state {
+  display: flex;
+  min-height: 34rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: var(--bg-secondary);
+  text-align: center;
 }
 
 .empty-icon {
-  width: 52px;
-  height: 52px;
-  margin: 0 auto 0.5rem;
-  border-radius: 999px;
-  background: rgba(255, 68, 68, 0.08);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #ff4444;
+  width: 3.7rem;
+  height: 3.7rem;
+  border-radius: 1.05rem;
 }
 
-/* ============================================
-   ✅ OPTION B FIX (do NOT change global css)
-   Global style.css defines `.icon-btn` as 16x16
-   so we override ONLY when it is a button.
-   ============================================ */
-button.icon-btn {
-  width: auto !important;
-  height: auto !important;
-  margin-right: 0 !important;
-  background: none;
-  border: 1px solid var(--border-light);
-  border-radius: 12px;
-  padding: 0.45rem;
-  cursor: pointer;
-  color: var(--text-primary);
-  transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 0;
+.empty-state h3 {
+  margin: 0.55rem 0 0.18rem;
+  font-size: var(--bfp-font-section);
 }
 
-button.icon-btn:hover {
-  background-color: var(--bg-primary);
-  border-color: #ff4444;
-  color: #ff4444;
-}
-
-button.icon-btn :deep(svg) {
-  display: block !important;
-  width: 16px !important;
-  height: 16px !important;
-  stroke: currentColor !important;
-  fill: none !important;
-  opacity: 1 !important;
-  visibility: visible !important;
-}
-
-.btn-icon {
-  display: block;
-  color: currentColor;
-}
-
-/* Modal */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1200;
-  padding: 1rem;
-}
-
-.modal {
-  width: 100%;
-  max-width: 680px;
-  background: var(--bg-primary);
-  border-radius: 18px;
-  border: 1px solid var(--border-light);
-  box-shadow: 0 20px 35px rgba(0, 0, 0, 0.25);
-  overflow: hidden;
-}
-
-.modal-header {
-  padding: 1rem;
-  border-bottom: 1px solid var(--border-light);
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  align-items: center;
-}
-
-.modal-title h3 {
+.empty-state p {
+  max-width: 480px;
   margin: 0;
-  color: var(--text-primary);
-  font-weight: 900;
-  font-size: 1.1rem;
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-secondary);
+  line-height: 1.5;
 }
 
-.modal-body {
-  padding: 1rem;
-}
-
-.share-preview {
-  margin: 0 0 0.9rem;
-  color: var(--text-primary);
-  line-height: 1.55;
-  white-space: pre-wrap;
-}
-
-.share-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
-}
-
-.share-btn {
+.empty-action {
   display: inline-flex;
+  min-height: 2.35rem;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  padding: 0.65rem 0.9rem;
-  border-radius: 12px;
-  border: 1px solid var(--border-light);
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  cursor: pointer;
-  font-weight: 900;
-}
-
-.share-btn:hover {
-  border-color: #ff4444;
+  gap: 0.35rem;
+  margin-top: 0.7rem;
+  padding: 0.48rem 0.7rem;
+  border: 1px solid #ff4444;
+  border-radius: 0.6rem;
+  background: rgba(255, 68, 68, 0.08);
   color: #ff4444;
+  font-size: var(--bfp-font-label);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.secondary-empty-action {
+  border-color: var(--border-light);
   background: var(--bg-primary);
+  color: var(--text-primary);
 }
 
-.share-note {
-  margin: 0.85rem 0 0;
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-  line-height: 1.45;
-}
-
-.modal-footer {
-  padding: 1rem;
-  border-top: 1px solid var(--border-light);
+.pagination {
   display: flex;
-  justify-content: flex-end;
-}
-
-.close-btn {
-  padding: 0.6rem 1rem;
-  border-radius: 12px;
-  border: 1px solid var(--border-light);
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border-light);
   background: var(--bg-secondary);
-  color: var(--text-primary);
-  cursor: pointer;
-  font-weight: 900;
 }
 
-.close-btn:hover {
-  border-color: #ff4444;
-  color: #ff4444;
+.page-summary {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  color: var(--text-tertiary);
+  font-size: var(--bfp-font-meta);
+}
+
+.page-summary strong {
+  margin-top: 0.08rem;
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-label);
+}
+
+.page-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+}
+
+.page-btn {
+  display: inline-flex;
+  min-height: 2.2rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32rem;
+  padding: 0.44rem 0.58rem;
+  border: 1px solid var(--border-light);
+  border-radius: 0.56rem;
   background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: var(--bfp-font-label);
+  font-weight: 760;
+  cursor: pointer;
 }
 
-@media (max-width: 768px) {
-  .page-content {
-    padding: 1rem;
+.page-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.page-indicator {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.page-indicator button {
+  display: inline-grid;
+  width: 2.1rem;
+  height: 2.1rem;
+  place-items: center;
+  border: 1px solid var(--border-light);
+  border-radius: 0.54rem;
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--bfp-font-meta);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.page-indicator button.active {
+  border-color: #ff4444;
+  background: #ff4444;
+  color: #fff;
+}
+
+.tone-red {
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.09);
+}
+
+.tone-rose {
+  color: #e11d48;
+  background: rgba(225, 29, 72, 0.09);
+}
+
+.tone-orange {
+  color: #ea580c;
+  background: rgba(234, 88, 12, 0.09);
+}
+
+.tone-blue {
+  color: #2563eb;
+  background: rgba(37, 99, 235, 0.09);
+}
+
+.tone-purple {
+  color: #7c3aed;
+  background: rgba(124, 58, 237, 0.09);
+}
+
+.skeleton {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 0.42rem;
+  background: var(--bg-tertiary);
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background:
+    linear-gradient(
+      90deg,
+      transparent,
+      rgba(148, 163, 184, 0.16),
+      transparent
+    );
+  animation: shimmer 1.2s infinite;
+}
+
+.summary-value-skeleton {
+  width: 2.8rem;
+  height: 1.55rem;
+  margin-top: 0.15rem;
+}
+
+.result-count-skeleton {
+  width: 2rem;
+  height: 1rem;
+}
+
+.skeleton-post {
+  pointer-events: none;
+}
+
+.skeleton-author-copy {
+  display: grid;
+  gap: 0.34rem;
+  min-width: min(100%, 180px);
+}
+
+.author-name-skeleton {
+  width: min(175px, 100%);
+  height: 0.72rem;
+}
+
+.author-meta-skeleton {
+  width: min(125px, 74%);
+  height: 0.56rem;
+}
+
+.post-title-skeleton {
+  width: min(390px, 68%);
+  height: 1rem;
+}
+
+.priority-skeleton {
+  width: 4.8rem;
+  height: 1.45rem;
+  border-radius: 999px;
+}
+
+.content-skeleton {
+  width: 100%;
+  height: 0.62rem;
+  margin-top: 0.45rem;
+}
+
+.content-skeleton.short {
+  width: 64%;
+}
+
+.social-text-skeleton {
+  width: 3.2rem;
+  height: 0.62rem;
+}
+
+.spinning {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes highlightPost {
+  0%,
+  100% {
+    background: var(--bg-secondary);
   }
 
-  .section-header {
-    flex-direction: column;
+  20%,
+  75% {
+    background: rgba(239, 68, 68, 0.1);
+  }
+}
+
+.compact-ui .page-content {
+  padding-top: 1rem;
+}
+
+.compact-ui .intro-card,
+.compact-ui .summary-card {
+  padding: 0.7rem;
+}
+
+.compact-ui .panel-head,
+.compact-ui .filters,
+.compact-ui .results-bar {
+  padding-top: 0.65rem;
+  padding-bottom: 0.65rem;
+}
+
+.compact-ui .feed-shell {
+  min-height: 38rem;
+}
+
+.compact-ui .post-header {
+  padding-top: 0.72rem;
+}
+
+.compact-ui .post-body {
+  padding-bottom: 0.65rem;
+}
+
+.reduce-motion-ui *,
+.reduce-motion-ui *::before,
+.reduce-motion-ui *::after {
+  scroll-behavior: auto !important;
+  transition-duration: 0s !important;
+  animation-duration: 0s !important;
+  animation-iteration-count: 1 !important;
+}
+
+@media (max-width: 820px) {
+  .intro-card,
+  .panel-head,
+  .pagination {
     align-items: flex-start;
+    flex-direction: column;
   }
 
-  .section-right {
+  .official-chip,
+  .page-size-chip {
+    align-self: flex-start;
+  }
+
+  .page-controls {
     width: 100%;
+    justify-content: space-between;
+  }
+
+  .page-indicator {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .page-content {
+    padding: 1rem 1rem 2rem;
+  }
+
+  .search-box,
+  .priority-select {
+    flex-basis: 100%;
+  }
+
+  .clear-filter {
+    width: 100%;
+  }
+
+  .results-bar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .results-meta {
     justify-content: flex-start;
   }
 
-  .search-wrap {
-    width: 100%;
-    min-width: 0;
-    max-width: none;
+  .desktop-new-pill {
+    display: none;
   }
 
-  .filter-select {
-    width: 100%;
+  .mobile-new-pill {
+    display: inline-flex;
   }
 
-  .post-image img {
-    height: 260px;
+  .post-header,
+  .post-body {
+    padding-left: 0.8rem;
+    padding-right: 0.8rem;
+  }
+
+  .engagement-summary {
+    padding-left: 0.8rem;
+    padding-right: 0.8rem;
+  }
+
+  .load-error {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .load-error .secondary-btn {
+    grid-column: 2;
+    justify-self: start;
   }
 }
 
 @media (max-width: 480px) {
-  .page-content {
-    padding: 0.75rem;
-  }
-
-  .post-header {
-    flex-direction: column;
+  .intro-main,
+  .panel-title {
     align-items: flex-start;
   }
 
-  .post-actions {
-    width: 100%;
-    justify-content: flex-end;
+  .social-action {
+    flex-direction: column;
+    gap: 0.18rem;
+    min-height: 3.2rem;
+    font-size: var(--bfp-font-meta);
   }
 
-  .social-btn {
-    width: 100%;
-    justify-content: center;
+  .post-image {
+    max-height: 24rem;
   }
 
-  .share-actions {
-    grid-template-columns: 1fr;
+  .post-image img {
+    max-height: 24rem;
   }
 }
 </style>

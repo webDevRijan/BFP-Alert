@@ -1,1598 +1,1463 @@
 <template>
   <MainLayout>
-    <div class="home-view">
-      <!-- Hero Section -->
-      <section class="hero">
-        <div class="hero-inner">
-          <div class="hero-content">
-            <span class="hero-pill">
-              <Flame size="16" /> Citizen Fire Reporting
-            </span>
+    <main class="bfp-home">
+      <!-- HERO: mirrors the supplied reference design -->
+      <section class="home-hero">
+        <img
+          :src="heroImage"
+          class="home-hero__photo"
+          alt="Bureau of Fire Protection fire truck mockup"
+        />
+        <div class="home-hero__veil"></div>
 
-            <h1 id="title">BFP-Alert</h1>
-            <p class="hero-subtitle">
-              Fire Incident Reporting &amp; Response System
-            </p>
-            <p class="hero-description">
-              Report fire incidents quickly and help responders save lives. No
-              login required to get started.
-            </p>
-
-            <div class="hero-actions">
-              <router-link to="/report" class="btn btn-primary hero-btn">
-                <AlertCircle size="18" class="icon-btn" />
-                Report Incident Now
-              </router-link>
-              <button
-                class="btn btn-outline hero-btn hero-call-btn"
-                @click="callEmergency"
-              >
-                <Zap size="18" class="icon-btn" />
-                Call 911
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Real-Time Map & Incidents Section -->
-      <section class="realtime-section">
-        <div class="section-header section-header-center realtime-header">
-          <span class="realtime-status-pill">
-            <span class="realtime-dot"></span>
-            Live feed
+        <div class="home-hero__content">
+          <span class="home-pill">
+            <span class="home-pill__dot"></span>
+            Real-time fire reporting and response
           </span>
 
-          <h2>
-            <Zap size="22" class="section-icon" />
-            Live Incident Map
-          </h2>
-          <p class="section-subtitle">
-            See active and recently reported fire incidents in real-time.
+          <h1>
+            Sa bawat ulat,<br />
+            may buhay na<br />
+            <span>naililigtas.</span>
+          </h1>
+
+          <p class="home-hero__description">
+            BFP-Alert is a web and mobile platform that helps citizens report
+            fire incidents faster and helps the Bureau of Fire Protection
+            respond with better information.
           </p>
-        </div>
 
-        <div class="realtime-container">
-          <!-- Top stats row -->
-          <div class="realtime-stats-row">
-            <div class="realtime-stat-card">
-              <div class="stat-icon-circle stat-icon-alert">
-                <AlertCircle size="18" />
-              </div>
-              <div class="stat-copy">
-                <span class="stat-label">Active Incidents</span>
-                <span class="stat-value">{{ activeIncidentsCount }}</span>
-              </div>
-            </div>
+          <div class="home-hero__actions">
+            <router-link to="/report" class="home-btn home-btn--primary">
+              <FileWarning :size="17" />
+              Report Incident
+            </router-link>
 
-            <div class="realtime-stat-card">
-              <div class="stat-icon-circle stat-icon-pending">
-                <Clock size="18" />
-              </div>
-              <div class="stat-copy">
-                <span class="stat-label">Pending Response</span>
-                <span class="stat-value">{{ pendingIncidentsCount }}</span>
-              </div>
-            </div>
-
-            <div class="realtime-stat-card">
-              <div class="stat-icon-circle stat-icon-resolved">
-                <CheckCircle size="18" />
-              </div>
-              <div class="stat-copy">
-                <span class="stat-label">Resolved Today</span>
-                <span class="stat-value">{{ resolvedIncidentsCount }}</span>
-              </div>
-            </div>
+            <button
+              type="button"
+              class="home-btn home-btn--outline"
+              @click="openEmergencyCallModal"
+            >
+              <Phone :size="17" />
+              Call 911
+            </button>
           </div>
 
-          <!-- Main grid: map + sidebar -->
-          <div class="realtime-main">
-            <div class="map-panel">
-              <div class="map-wrapper">
-                <MapComponent
-                  :latitude="14.5995"
-                  :longitude="120.9842"
-                  :incidents="realtimeIncidents"
-                />
-              </div>
-
-              <div class="map-legend">
-                <span class="legend-label">Legend</span>
-                <div class="legend-items">
-                  <span class="legend-item">
-                    <span class="legend-dot legend-pending"></span>
-                    Pending
-                  </span>
-                  <span class="legend-item">
-                    <span class="legend-dot legend-responding"></span>
-                    Responding
-                  </span>
-                  <span class="legend-item">
-                    <span class="legend-dot legend-resolved"></span>
-                    Resolved
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <aside class="realtime-sidebar">
-              <div class="recent-incidents">
-                <div class="recent-header">
-                  <h3>Recent Incidents</h3>
-                  <span class="recent-count">
-                    {{ realtimeIncidents.length }} total
-                  </span>
-                </div>
-
-                <div
-                  v-if="realtimeIncidents.length === 0"
-                  class="no-incidents-message"
-                >
-                  <p>No active incidents at this time.</p>
-                </div>
-                <div v-else class="incidents-feed">
-                  <div
-                    v-for="incident in recentIncidents"
-                    :key="incident.id"
-                    class="incident-item"
-                  >
-                    <div
-                      class="incident-badge"
-                      :class="`status-${incident.status}`"
-                    ></div>
-                    <div class="incident-info">
-                      <p class="incident-title">{{ incident.title }}</p>
-                      <p class="incident-location">
-                        {{ incident.location }}
-                      </p>
-                      <p class="incident-time">
-                        {{ formatTimeAgo(incident.created_at) }}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </aside>
+          <div class="home-capabilities">
+            <span><MapPin :size="15" /> GPS Location</span>
+            <span><Camera :size="15" /> Photo or Video</span>
+            <span><MessageCircle :size="15" /> Chatbot Guidance</span>
+            <span><Radio :size="15" /> Live Updates</span>
           </div>
         </div>
       </section>
 
-      <!-- CTA Section -->
-      <section class="cta">
-        <h2>Ready to Help Save Lives?</h2>
-        <p>
-          Join citizens using BFP-Alert to keep their communities safe and
-          informed.
-        </p>
-        <div class="cta-buttons">
-          <router-link to="/report" class="btn btn-primary btn-lg">
-            Report an Incident
-          </router-link>
-          <router-link to="/register" class="btn btn-outline btn-lg">
-            Create an Account
-          </router-link>
-        </div>
+      <!-- STATS -->
+      <section class="home-stats" aria-label="Public incident statistics">
+        <template v-if="loading">
+          <article v-for="n in 4" :key="`stat-${n}`" class="home-stat-card home-skeleton-card">
+            <div class="home-skeleton home-skeleton--icon"></div>
+            <div class="home-skeleton-copy">
+              <div class="home-skeleton home-skeleton--number"></div>
+              <div class="home-skeleton home-skeleton--line"></div>
+            </div>
+          </article>
+        </template>
+
+        <template v-else>
+          <article class="home-stat-card">
+            <span class="home-stat-icon"><Flame :size="20" /></span>
+            <div>
+              <strong>{{ publicStats.active }}</strong>
+              <h2>Active Incidents</h2>
+              <p>Currently being monitored</p>
+            </div>
+          </article>
+
+          <article class="home-stat-card">
+            <span class="home-stat-icon"><ShieldCheck :size="20" /></span>
+            <div>
+              <strong>{{ publicStats.verified }}</strong>
+              <h2>Verified Incidents</h2>
+              <p>Visible on the public feed</p>
+            </div>
+          </article>
+
+          <article class="home-stat-card">
+            <span class="home-stat-icon"><CircleCheck :size="20" /></span>
+            <div>
+              <strong>{{ publicStats.resolved }}</strong>
+              <h2>Resolved Incidents</h2>
+              <p>Successfully closed by BFP</p>
+            </div>
+          </article>
+
+          <article class="home-stat-card">
+            <span class="home-stat-icon"><Clock3 :size="20" /></span>
+            <div>
+              <strong>{{ publicStats.responding }}</strong>
+              <h2>Responding Now</h2>
+              <p>Responder activity in progress</p>
+            </div>
+          </article>
+        </template>
       </section>
 
-      <!-- Features Section -->
-      <section class="features">
-        <div class="section-header section-header-center">
-          <h2>Key Features</h2>
-          <p class="section-subtitle">
-            Built to support citizens and responders before, during, and after
-            fire incidents.
-          </p>
-        </div>
-        <div class="features-grid">
-          <div class="feature-card animate-slide-in-up">
-            <AlertCircle class="feature-icon" size="40" />
-            <h3>Quick Reporting</h3>
-            <p>Report fire incidents in seconds with a simple form.</p>
+      <!-- RECENT + QUICK ACTIONS -->
+      <section class="home-dashboard-grid">
+        <article class="home-panel home-recent-panel">
+          <header class="home-panel__header">
+            <h2>Recent Incidents</h2>
+            <button type="button" class="home-mini-button" @click="scrollToMap">
+              View Map
+              <ArrowRight :size="14" />
+            </button>
+          </header>
+
+          <div v-if="loading" class="home-incident-list">
+            <div v-for="n in 5" :key="`row-${n}`" class="home-incident-row home-incident-row--skeleton">
+              <span class="home-skeleton home-skeleton--round"></span>
+              <div class="home-skeleton-copy">
+                <div class="home-skeleton home-skeleton--wide"></div>
+                <div class="home-skeleton home-skeleton--medium"></div>
+              </div>
+            </div>
           </div>
-          <div class="feature-card animate-slide-in-up">
-            <MapPin class="feature-icon" size="40" />
-            <h3>Location-Based</h3>
-            <p>Use GPS or manual entry for precise locations.</p>
+
+          <div v-else-if="recentIncidents.length" class="home-incident-list">
+            <button
+              v-for="incident in recentIncidents"
+              :key="incident.id"
+              type="button"
+              class="home-incident-row"
+              @click="focusIncidentOnMap(incident)"
+            >
+              <span class="home-incident-flame">
+                <Flame :size="15" />
+              </span>
+
+              <span class="home-incident-main">
+                <strong>{{ incident.title }}</strong>
+                <small>{{ incident.locationText }}</small>
+              </span>
+
+              <span class="home-incident-time">{{ formatTimeAgo(incident.updatedAt) }}</span>
+              <span class="home-status-chip" :class="statusChipClass(incident.status)">
+                {{ statusLabel(incident.status) }}
+              </span>
+            </button>
           </div>
-          <div class="feature-card animate-slide-in-up">
-            <Zap class="feature-icon" size="40" />
-            <h3>Real-Time Updates</h3>
-            <p>Track the status of your reports as they progress.</p>
+
+          <div v-else class="home-empty-state">
+            <ShieldCheck :size="30" />
+            <strong>No verified incidents to display</strong>
+            <p>Public incidents will appear here after BFP verification.</p>
           </div>
-          <div class="feature-card animate-slide-in-up">
-            <Wifi class="feature-icon" size="40" />
-            <h3>Offline Support</h3>
-            <p>
-              Save reports offline and send them when you regain connection.
-            </p>
+        </article>
+
+        <article class="home-panel home-actions-panel">
+          <header class="home-panel__header">
+            <h2>Quick Actions</h2>
+          </header>
+
+          <div class="home-quick-grid">
+            <router-link to="/report" class="home-quick-card">
+              <span class="home-quick-icon"><FileWarning :size="23" /></span>
+              <strong>Report Incident</strong>
+              <p>Submit a new fire incident report</p>
+            </router-link>
+
+            <button type="button" class="home-quick-card" @click="scrollToMap">
+              <span class="home-quick-icon"><MapPinned :size="23" /></span>
+              <strong>View Map</strong>
+              <p>See verified fire incidents on the map</p>
+            </button>
+
+            <button type="button" class="home-quick-card" @click="showSafetyTips">
+              <span class="home-quick-icon"><MessageCircle :size="23" /></span>
+              <strong>Safety Tips</strong>
+              <p>Learn essential fire safety guidance</p>
+            </button>
+
+            <button
+              type="button"
+              class="home-quick-card"
+              @click="openEmergencyCallModal"
+            >
+              <span class="home-quick-icon"><Phone :size="23" /></span>
+              <strong>Emergency</strong>
+              <p>Quick access to emergency 911 calling</p>
+            </button>
           </div>
-          <div class="feature-card animate-slide-in-up">
-            <Map class="feature-icon" size="40" />
-            <h3>Incident Map</h3>
-            <p>Visualize nearby incidents and affected areas.</p>
-          </div>
-          <div class="feature-card animate-slide-in-up">
-            <MessageCircle class="feature-icon" size="40" />
-            <h3>AI Assistant</h3>
-            <p>Get instant answers about fire safety and procedures.</p>
-          </div>
-        </div>
+        </article>
       </section>
 
-      <!-- How It Works -->
-      <section class="how-it-works">
-        <div class="section-header section-header-center">
-          <h2>How It Works</h2>
-          <p class="section-subtitle">
-            Four simple steps from reporting an incident to staying updated.
-          </p>
-        </div>
-
-        <div class="steps-grid">
-          <div class="step-card">
-            <div class="step-badge">
-              <span class="step-index">1</span>
-            </div>
-            <h3 class="step-title">Report</h3>
-            <p class="step-text">
-              Open BFP-Alert and submit basic incident details, location, and
-              optional photos.
-            </p>
-          </div>
-
-          <div class="step-card">
-            <div class="step-badge">
-              <span class="step-index">2</span>
-            </div>
-            <h3 class="step-title">Notify</h3>
-            <p class="step-text">
-              Your report is sent instantly to the BFP system and nearby
-              stations.
-            </p>
-          </div>
-
-          <div class="step-card">
-            <div class="step-badge">
-              <span class="step-index">3</span>
-            </div>
-            <h3 class="step-title">Respond</h3>
-            <p class="step-text">
-              Responders are dispatched to the incident location based on the
-              information you provided.
-            </p>
-          </div>
-
-          <div class="step-card">
-            <div class="step-badge">
-              <span class="step-index">4</span>
-            </div>
-            <h3 class="step-title">Track</h3>
-            <p class="step-text">
-              Follow the status of the incident in real-time from your device.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <!-- Safety Tips -->
-      <section class="safety-tips">
-        <h2 class="safety-title">
-          <Flame size="22" class="section-icon" />
-          Fire Safety Tips
-        </h2>
-        <p class="section-subtitle safety-subtitle">
-          Simple, practical steps to reduce fire risks at home and in your
-          community.
-        </p>
-
-        <div class="tips-grid">
-          <div class="tip">
-            <div class="tip-header">
-              <div class="tip-icon-circle">
-                <CheckCircle class="tip-icon" size="18" />
-              </div>
-              <h4>Install Smoke Detectors</h4>
-            </div>
-            <p>Test them monthly and replace batteries yearly.</p>
-          </div>
-
-          <div class="tip">
-            <div class="tip-header">
-              <div class="tip-icon-circle">
-                <CheckCircle class="tip-icon" size="18" />
-              </div>
-              <h4>Plan Escape Routes</h4>
-            </div>
-            <p>Know at least two ways out of every room and practice them.</p>
-          </div>
-
-          <div class="tip">
-            <div class="tip-header">
-              <div class="tip-icon-circle">
-                <CheckCircle class="tip-icon" size="18" />
-              </div>
-              <h4>Keep Extinguishers Handy</h4>
-            </div>
-            <p>
-              Place them in visible, accessible spots and learn how to use them.
-            </p>
-          </div>
-
-          <div class="tip">
-            <div class="tip-header">
-              <div class="tip-icon-circle">
-                <CheckCircle class="tip-icon" size="18" />
-              </div>
-              <h4>Don&apos;t Block Exits</h4>
-            </div>
-            <p>Keep doors, hallways, and stairways clear of obstructions.</p>
-          </div>
-
-          <div class="tip">
-            <div class="tip-header">
-              <div class="tip-icon-circle">
-                <CheckCircle class="tip-icon" size="18" />
-              </div>
-              <h4>Practice Drills</h4>
-            </div>
-            <p>
-              Run fire drills with family members at least a few times a year.
-            </p>
-          </div>
-
-          <div class="tip">
-            <div class="tip-header">
-              <div class="tip-icon-circle">
-                <CheckCircle class="tip-icon" size="18" />
-              </div>
-              <h4>Unplug Appliances</h4>
-            </div>
-            <p>
-              Turn off and unplug devices when not in use to avoid overloads.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <!-- BFP Personnel Section -->
-      <section class="bfp-personnel">
-        <div class="section-header section-header-center">
-          <h2>Meet Our BFP Team</h2>
-          <p class="section-subtitle">
-            Dedicated officers and firefighters working to keep you safe.
-          </p>
-        </div>
-
-        <!-- Head of BFP - Centered -->
-        <div v-if="chiefPersonnel" class="personnel-head-container">
-          <div class="personnel-card chief">
-            <div class="personnel-avatar chief-avatar">
-              <Flame size="28" class="avatar-icon" />
-            </div>
-
-            <span v-if="chiefPersonnel.position" class="personnel-chip">
-              {{ chiefPersonnel.position }}
+      <!-- PUBLIC FIRE MAP -->
+      <section id="public-fire-map" class="home-map-section">
+        <header class="home-map-heading">
+          <div>
+            <span class="home-section-kicker">
+              <span class="home-live-dot"></span>
+              Guest fire incident map
             </span>
-
-            <h3>{{ chiefPersonnel.name }}</h3>
-            <p class="personnel-title">{{ chiefPersonnel.title }}</p>
-            <p v-if="chiefPersonnel.description" class="personnel-description">
-              {{ chiefPersonnel.description }}
+            <h2>Live Fire Incident Map</h2>
+            <p>
+              Guests can view BFP-verified incidents using approximate public
+              locations. Pin colors show the current response status.
             </p>
           </div>
-        </div>
 
-        <!-- Officers Grid -->
-        <div v-if="otherPersonnel.length > 0" class="personnel-grid">
-          <div
-            v-for="person in otherPersonnel"
-            :key="person.id"
-            class="personnel-card officer"
-          >
-            <div class="personnel-avatar">
-              <AlertCircle size="24" class="avatar-icon" />
+          <span class="home-data-badge" :class="{ 'home-data-badge--demo': usingDemoData }">
+            {{ usingDemoData ? "Demo map data" : "Public verified data" }}
+          </span>
+        </header>
+
+        <div class="home-map-card">
+          <PublicIncidentMap
+            :incidents="mapIncidents"
+            :loading="loading"
+            @select="selectedMapIncident = $event"
+          />
+
+          <aside class="home-map-sidebar">
+            <div class="home-map-sidebar__top">
+              <h3>Incident Status</h3>
+              <p>Only BFP-verified incidents are intended for the public map.</p>
             </div>
-            <h4>{{ person.name }}</h4>
-            <p class="personnel-role">{{ person.position }}</p>
-          </div>
+
+            <div class="home-map-status-list">
+              <div v-for="item in mapLegend" :key="item.label" class="home-map-status-item">
+                <span class="home-map-status-pin" :style="{ '--legend-color': item.color }">
+                  <Flame :size="12" />
+                </span>
+                <div>
+                  <strong>{{ item.label }}</strong>
+                  <small>{{ item.description }}</small>
+                </div>
+              </div>
+            </div>
+
+            <div v-if="selectedMapIncident" class="home-selected-incident">
+              <span>Selected Incident</span>
+              <strong>{{ selectedMapIncident.title }}</strong>
+              <p>{{ selectedMapIncident.locationText }}</p>
+              <span class="home-status-chip" :class="statusChipClass(selectedMapIncident.status)">
+                {{ statusLabel(selectedMapIncident.status) }}
+              </span>
+            </div>
+
+            <div v-else class="home-map-tip">
+              <MousePointerClick :size="18" />
+              <span>Click a fire pin to view the incident summary.</span>
+            </div>
+          </aside>
         </div>
       </section>
-    </div>
+
+      <!-- WHY CHOOSE BFP-ALERT -->
+      <section class="home-benefits">
+        <h2>Why Choose BFP-Alert?</h2>
+
+        <div class="home-benefits-grid">
+          <article>
+            <span class="home-benefit-icon"><Zap :size="21" /></span>
+            <div>
+              <strong>Fast Reporting</strong>
+              <p>Report incidents in seconds with location and supporting evidence.</p>
+            </div>
+          </article>
+
+          <article>
+            <span class="home-benefit-icon"><ShieldCheck :size="21" /></span>
+            <div>
+              <strong>Real-time Updates</strong>
+              <p>Follow verified incident status as BFP response progresses.</p>
+            </div>
+          </article>
+
+          <article>
+            <span class="home-benefit-icon"><Users :size="21" /></span>
+            <div>
+              <strong>Citizen &amp; BFP Collaboration</strong>
+              <p>Connect community reporting with responder coordination.</p>
+            </div>
+          </article>
+
+          <article>
+            <span class="home-benefit-icon"><LockKeyhole :size="21" /></span>
+            <div>
+              <strong>Secure &amp; Reliable</strong>
+              <p>Role-based access and verified public incident information.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <ConfirmationModal
+      v-model="emergencyCallModalOpen"
+      variant="danger"
+      title="Call emergency 911?"
+      description="Use 911 for an immediate emergency. BFP-Alert reporting does not replace an emergency phone call."
+      confirm-text="Call 911"
+      cancel-text="Cancel"
+      :close-on-overlay="false"
+      @confirm="startEmergencyCall"
+    />
+
+    <NotificationModal
+      v-model="notification.open"
+      :variant="notification.variant"
+      :title="notification.title"
+      :message="notification.message"
+      :auto-close-ms="notification.autoCloseMs"
+      @close="notification.open = false"
+    />
   </MainLayout>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from "vue";
-import MainLayout from "../layouts/MainLayout.vue";
-import MapComponent from "../components/Map.vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import {
-  AlertCircle,
-  MapPin,
-  Zap,
-  Wifi,
-  Map,
-  MessageCircle,
-  CheckCircle,
-  Clock,
+  ArrowRight,
+  Camera,
+  CircleCheck,
+  Clock3,
+  FileWarning,
   Flame,
-  Megaphone,
+  LockKeyhole,
+  MapPin,
+  MapPinned,
+  MessageCircle,
+  MousePointerClick,
+  Phone,
+  Radio,
+  ShieldCheck,
+  Users,
+  Zap,
 } from "lucide-vue-next";
-import { IncidentService } from "../services/incidents";
-import { sampleIncidents } from "../data/sampleIncidents";
+import MainLayout from "../layouts/MainLayout.vue";
+import ConfirmationModal from "../components/ConfirmationModal.vue";
+import NotificationModal from "../components/NotificationModal.vue";
+import PublicIncidentMap from "../components/PublicIncidentMap.vue";
+import heroImage from "../assets/bfp-home-mockup.jpg";
+import { fetchPublicIncidents } from "../services/incidents";
 
-const realtimeIncidents = ref([]);
-const personnel = ref([]);
+const loading = ref(true);
+const liveIncidents = ref([]);
+const usingDemoData = ref(false);
+const selectedMapIncident = ref(null);
+const emergencyCallModalOpen = ref(false);
+const serverStats = ref({});
 
-const activeIncidentsCount = computed(() => {
-  return realtimeIncidents.value.filter((i) => i.status === "responding")
-    .length;
+const notification = reactive({
+  open: false,
+  variant: "info",
+  title: "",
+  message: "",
+  autoCloseMs: 3600,
 });
 
-const pendingIncidentsCount = computed(() => {
-  return realtimeIncidents.value.filter((i) => i.status === "pending").length;
-});
+const mapLegend = [
+  { label: "Active", color: "#dc2626", description: "Verified active incident" },
+  { label: "Assigned", color: "#eab308", description: "Responders have been assigned" },
+  { label: "Responding", color: "#f97316", description: "BFP responders are on the way" },
+  { label: "Contained", color: "#2563eb", description: "Incident has been contained" },
+  { label: "Resolved", color: "#16a34a", description: "Response has been completed" },
+];
 
-const resolvedIncidentsCount = computed(() => {
-  return realtimeIncidents.value.filter(
-    (i) => i.status === "resolved" && isToday(i.created_at),
-  ).length;
-});
+const demoIncidents = [
+  {
+    id: "demo-1",
+    incident_number: "INC-DEMO-001",
+    title: "Residential Fire",
+    status: "responding",
+    severity: "high",
+    location: { latitude: 13.3233, longitude: 121.3028, barangay: "Poblacion, Naujan" },
+    verified_at: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
+    updated_at: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
+  },
+  {
+    id: "demo-2",
+    incident_number: "INC-DEMO-002",
+    title: "Grass Fire",
+    status: "assigned",
+    severity: "medium",
+    location: { latitude: 13.3508, longitude: 121.3195, barangay: "Barcenaga, Naujan" },
+    verified_at: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
+    updated_at: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
+  },
+  {
+    id: "demo-3",
+    incident_number: "INC-DEMO-003",
+    title: "Electrical Fire",
+    status: "verified",
+    severity: "high",
+    location: { latitude: 13.3007, longitude: 121.2859, barangay: "San Isidro, Naujan" },
+    verified_at: new Date(Date.now() - 28 * 60 * 1000).toISOString(),
+    updated_at: new Date(Date.now() - 28 * 60 * 1000).toISOString(),
+  },
+  {
+    id: "demo-4",
+    incident_number: "INC-DEMO-004",
+    title: "Vehicle Fire",
+    status: "contained",
+    severity: "medium",
+    location: { latitude: 13.3375, longitude: 121.2728, barangay: "Santiago, Naujan" },
+    verified_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    updated_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+  },
+  {
+    id: "demo-5",
+    incident_number: "INC-DEMO-005",
+    title: "Structure Fire",
+    status: "resolved",
+    severity: "low",
+    location: { latitude: 13.3653, longitude: 121.2917, barangay: "Bancuro, Naujan" },
+    verified_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+    updated_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+  },
+];
 
-const recentIncidents = computed(() => {
-  return realtimeIncidents.value.slice(0, 5);
-});
-
-const chiefPersonnel = computed(() => {
-  return personnel.value.find((p) => p.isChief && p.status === "active");
-});
-
-const otherPersonnel = computed(() => {
-  return personnel.value.filter((p) => !p.isChief && p.status === "active");
-});
-
-onMounted(async () => {
-  await loadRealtimeIncidents();
-  loadPersonnel();
-});
-
-const loadRealtimeIncidents = async () => {
-  try {
-    const data = await IncidentService.getIncidents({ limit: 20 });
-    // Use API data when available otherwise fall back to sample data
-    realtimeIncidents.value =
-      (data && data.length ? data : sampleIncidents) || [];
-  } catch (error) {
-    console.error("Error loading real-time incidents:", error);
-    // Fallback to sample incidents for demo / offline
-    realtimeIncidents.value = sampleIncidents;
-  }
-};
-
-const loadPersonnel = () => {
-  const saved = localStorage.getItem("bfp-personnel");
-  if (saved) {
-    try {
-      personnel.value = JSON.parse(saved);
-    } catch (e) {
-      console.error("Error loading personnel from localStorage:", e);
-      // Use default personnel if load fails
-      loadDefaultPersonnel();
-    }
-  } else {
-    loadDefaultPersonnel();
-  }
-};
-
-const loadDefaultPersonnel = () => {
-  personnel.value = [
-    {
-      id: 1,
-      name: "Chief Fire Marshal",
-      title: "Director of Bureau of Fire Protection",
-      position: "Chief Fire Marshal",
-      description:
-        "Leading the BFP with dedication and expertise in fire prevention and response.",
-      isChief: true,
-      status: "active",
-    },
-    {
-      id: 2,
-      name: "Deputy Chief",
-      title: "Deputy Chief",
-      position: "Operations Commander",
-      description: "",
-      isChief: false,
-      status: "active",
-    },
-    {
-      id: 3,
-      name: "Deputy Chief",
-      title: "Deputy Chief",
-      position: "Training Director",
-      description: "",
-      isChief: false,
-      status: "active",
-    },
-    {
-      id: 4,
-      name: "Fire Chief",
-      title: "Fire Chief",
-      position: "District Commander",
-      description: "",
-      isChief: false,
-      status: "active",
-    },
-    {
-      id: 5,
-      name: "Fire Chief",
-      title: "Fire Chief",
-      position: "Districts Operations",
-      description: "",
-      isChief: false,
-      status: "active",
-    },
-  ];
-};
-
-const isToday = (dateString) => {
-  const date = new Date(dateString);
-  const today = new Date();
-  return date.toDateString() === today.toDateString();
-};
-
-const formatTimeAgo = (dateString) => {
-  const date = new Date(dateString);
-  const now = new Date();
-  const diffMs = now - date;
-  const diffMins = Math.floor(diffMs / 60000);
-  const diffHours = Math.floor(diffMs / 3600000);
-  const diffDays = Math.floor(diffMs / 86400000);
-
-  if (diffMins < 1) return "Just now";
-  if (diffMins < 60) return `${diffMins}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays < 7) return `${diffDays}d ago`;
-
-  return date.toLocaleDateString();
-};
-
-const formatDate = (dateString) => {
-  return new Date(dateString).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-};
-
-const callEmergency = () => {
-  alert(
-    "In a real app, this would dial 911. For demo purposes, this would open the phone dialer.",
+function normalizeIncident(incident) {
+  const rawLocation = incident?.location;
+  const latitude = Number(
+    rawLocation?.latitude ?? incident?.latitude ?? incident?.lat,
   );
-};
+  const longitude = Number(
+    rawLocation?.longitude ?? incident?.longitude ?? incident?.lng,
+  );
+
+  const locationText =
+    (typeof rawLocation === "string" ? rawLocation : null) ||
+    rawLocation?.barangay ||
+    incident?.barangay ||
+    rawLocation?.address ||
+    incident?.address ||
+    "Approximate public location";
+
+  return {
+    ...incident,
+    id: incident.id,
+    title:
+      incident.title ||
+      incident.incident_type ||
+      incident.type ||
+      "Fire Incident",
+    status: String(incident.status || "verified").toLowerCase(),
+    latitude: Number.isFinite(latitude) ? latitude : null,
+    longitude: Number.isFinite(longitude) ? longitude : null,
+    locationText,
+    location: {
+      ...(typeof rawLocation === "object" && rawLocation ? rawLocation : {}),
+      latitude: Number.isFinite(latitude) ? latitude : null,
+      longitude: Number.isFinite(longitude) ? longitude : null,
+      barangay: locationText,
+    },
+    updatedAt:
+      incident.updated_at ||
+      incident.verified_at ||
+      incident.created_at ||
+      new Date().toISOString(),
+  };
+}
+
+const mapIncidents = computed(() => liveIncidents.value);
+const recentIncidents = computed(() => liveIncidents.value.slice(0, 5));
+
+const publicStats = computed(() => {
+  const incidents = liveIncidents.value;
+  const active = incidents.filter((item) =>
+    ["verified", "assigned", "responding", "on_scene"].includes(item.status),
+  ).length;
+  const responding = incidents.filter((item) =>
+    ["responding", "on_scene"].includes(item.status),
+  ).length;
+  const resolved = incidents.filter((item) => item.status === "resolved").length;
+
+  return {
+    active: serverStats.value.active ?? active,
+    verified: serverStats.value.verified ?? incidents.length,
+    responding: serverStats.value.responding ?? responding,
+    resolved: serverStats.value.resolved ?? resolved,
+  };
+});
+
+function statusLabel(status) {
+  const labels = {
+    verified: "Active",
+    assigned: "Assigned",
+    responding: "Responding",
+    on_scene: "On Scene",
+    contained: "Contained",
+    resolved: "Resolved",
+  };
+
+  return labels[String(status || "verified").toLowerCase()] || "Active";
+}
+
+function statusChipClass(status) {
+  return `home-status-chip--${String(status || "verified").toLowerCase()}`;
+}
+
+function formatTimeAgo(value) {
+  if (!value) return "Recently";
+
+  const date = new Date(value);
+  const difference = Date.now() - date.getTime();
+  const minutes = Math.max(0, Math.floor(difference / 60000));
+
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hr${hours > 1 ? "s" : ""} ago`;
+
+  const days = Math.floor(hours / 24);
+  return `${days} day${days > 1 ? "s" : ""} ago`;
+}
+
+function scrollToMap() {
+  document.getElementById("public-fire-map")?.scrollIntoView({
+    behavior: "smooth",
+    block: "start",
+  });
+}
+
+function focusIncidentOnMap(incident) {
+  selectedMapIncident.value = incident;
+  scrollToMap();
+}
+
+function openEmergencyCallModal() {
+  emergencyCallModalOpen.value = true;
+}
+
+function startEmergencyCall() {
+  emergencyCallModalOpen.value = false;
+  window.location.href = "tel:911";
+}
+
+function showSafetyTips() {
+  notification.open = true;
+  notification.variant = "info";
+  notification.title = "Fire safety reminder";
+  notification.message =
+    "Keep exits clear, know your evacuation route, avoid overloaded electrical outlets, and call 911 when there is an immediate emergency.";
+}
+
+async function loadPublicIncidents() {
+  loading.value = true;
+
+  try {
+    const payload = await fetchPublicIncidents({ status: "active" });
+    const incidents = Array.isArray(payload?.incidents) ? payload.incidents : [];
+
+    if (incidents.length) {
+      liveIncidents.value = incidents.map(normalizeIncident);
+      serverStats.value = payload.stats || {};
+      usingDemoData.value = false;
+    } else {
+      liveIncidents.value = demoIncidents.map(normalizeIncident);
+      serverStats.value = {};
+      usingDemoData.value = true;
+    }
+  } catch (error) {
+    console.error("Unable to load public incidents:", error);
+    liveIncidents.value = demoIncidents.map(normalizeIncident);
+    serverStats.value = {};
+    usingDemoData.value = true;
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(loadPublicIncidents);
 </script>
 
-<style scoped>
-.home-view {
-  display: flex;
-  flex-direction: column;
-  gap: 3.5rem;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 2.5rem 1.5rem 4rem;
+<style>
+/*
+ * Intentionally unscoped and prefixed with .bfp-home.
+ * This makes [data-theme="dark"] behavior deterministic with your global theme.
+ */
+.bfp-home {
+  --home-page: var(--bg-primary);
+  --home-card: #ffffff;
+  --home-card-soft: #fbfcfe;
+  --home-text: #111827;
+  --home-muted: #64748b;
+  --home-faint: #94a3b8;
+  --home-border: #e5e7eb;
+  --home-border-strong: #dbe1e9;
+  --home-red: #dc2626;
+  --home-red-dark: #b91c1c;
+  --home-red-soft: #fee2e2;
+  --home-shadow: 0 8px 26px rgba(15, 23, 42, 0.06);
+  --hero-solid: rgba(255, 255, 255, 1);
+  --hero-mid: rgba(255, 255, 255, 0.92);
+  --hero-soft: rgba(255, 255, 255, 0.55);
+
+  width: 100%;
+  min-height: 100vh;
+  padding: 28px 0 56px;
+  background: var(--bg-primary);
+  color: var(--home-text);
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-/* Shared section header */
-.section-header {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  margin-bottom: 1.5rem;
+[data-theme="dark"] .bfp-home {
+  --home-page: var(--bg-primary);
+  --home-card: #1f2937;
+  --home-card-soft: #182333;
+  --home-text: #f8fafc;
+  --home-muted: #cbd5e1;
+  --home-faint: #94a3b8;
+  --home-border: #334155;
+  --home-border-strong: #3d4c60;
+  --home-red: #ef4444;
+  --home-red-dark: #dc2626;
+  --home-red-soft: rgba(239, 68, 68, 0.15);
+  --home-shadow: 0 8px 26px rgba(0, 0, 0, 0.24);
+  --hero-solid: rgba(17, 24, 39, 1);
+  --hero-mid: rgba(17, 24, 39, 0.94);
+  --hero-soft: rgba(17, 24, 39, 0.52);
 }
 
-.section-header-center {
-  align-items: center;
-  text-align: center;
+.bfp-home *,
+.bfp-home *::before,
+.bfp-home *::after {
+  box-sizing: border-box;
 }
 
-.section-header h2 {
-  margin: 0;
-  font-size: 1.6rem;
-  color: var(--text-primary);
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
+/* No visible page container: sections sit directly on the app background. */
+.home-hero,
+.home-stats,
+.home-dashboard-grid,
+.home-map-section,
+.home-benefits {
+  width: min(1300px, calc(100% - 48px));
 }
 
-.section-subtitle {
-  margin: 0;
-  font-size: 0.95rem;
-  color: var(--text-secondary);
-  max-width: 520px;
+
+.home-hero,
+.home-panel,
+.home-stat-card,
+.home-map-section,
+.home-benefits {
+  border: 1px solid var(--home-border);
+  box-shadow: var(--home-shadow);
 }
 
-/* Hero Section */
-.hero {
-  background: linear-gradient(
-    135deg,
-    var(--primary-color),
-    var(--accent-color)
-  );
-  color: white;
-  padding: 3.25rem 2rem;
-  border-radius: var(--radius-lg);
-  margin-bottom: 0.5rem;
-}
-
-.hero-inner {
-  max-width: 1000px;
-  margin: 0 auto;
-}
-
-.hero-content {
-  max-width: 540px;
-}
-
-.hero-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.25rem 0.7rem;
-  border-radius: 999px;
-  background-color: rgba(0, 0, 0, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  margin-bottom: 0.8rem;
-}
-
-.hero-content h1 {
-  margin: 0 0 0.3rem 0;
-  font-size: 2.7rem;
-  letter-spacing: -0.03em;
-}
-
-.hero-subtitle {
-  font-size: 1.2rem;
-  margin: 0 0 0.8rem 0;
-  color: rgba(255, 255, 255, 0.9);
-}
-
-.hero-description {
-  font-size: 1rem;
-  margin: 0 0 1.5rem 0;
-  color: rgba(255, 255, 255, 0.85);
-}
-
-.hero-actions {
-  display: flex;
-  gap: 0.8rem;
-  flex-wrap: wrap;
-}
-
-.hero-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-weight: 600;
-}
-
-.hero .btn-primary {
-  background-color: rgba(0, 0, 0, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  color: white;
-}
-
-.hero .btn-primary:hover {
-  background-color: rgba(0, 0, 0, 0.2);
-}
-
-.hero-call-btn {
-  border-color: rgba(255, 255, 255, 0.7);
-  color: white;
-}
-
-/* Real-Time Section */
-.realtime-section {
+.home-hero {
   position: relative;
-  text-align: center;
-}
-
-/* Centered header for this section */
-.realtime-header {
-  align-items: center;
-  text-align: center;
-  margin-bottom: 1.8rem;
-}
-
-.realtime-header .section-subtitle {
-  margin-left: auto;
-  margin-right: auto;
-}
-
-/* small live pill above the title */
-.realtime-status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.18rem 0.6rem;
-  margin-bottom: 0.4rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  background-color: rgba(15, 23, 42, 0.75);
-  border: 1px solid rgba(148, 163, 184, 0.6);
-  color: rgba(248, 250, 252, 0.9);
-}
-
-.realtime-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background-color: var(--accent-color);
-  box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.25);
-  animation: realtime-pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes realtime-pulse {
-  0% {
-    transform: scale(1);
-    opacity: 0.8;
-  }
-  70% {
-    transform: scale(1.35);
-    opacity: 0.2;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 0.8;
-  }
-}
-
-/* card container around map + sidebar + stats */
-.realtime-container {
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  background:
-    radial-gradient(
-      circle at top left,
-      rgba(248, 113, 113, 0.13),
-      transparent 60%
-    ),
-    radial-gradient(
-      circle at bottom right,
-      rgba(56, 189, 248, 0.12),
-      transparent 60%
-    ),
-    var(--bg-secondary);
-  padding: 1.9rem 1.8rem;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-light);
-  box-shadow: var(--shadow-md);
-}
-
-/* Top stats row */
-.realtime-stats-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.realtime-stat-card {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  padding: 0.8rem 0.9rem;
-  border-radius: var(--radius-md);
-  background-color: var(--bg-primary);
-  border: 1px solid rgba(148, 163, 184, 0.4);
-  box-shadow: var(--shadow-sm);
-}
-
-.stat-icon-circle {
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-}
-
-.stat-icon-alert {
-  background: linear-gradient(
-    135deg,
-    var(--accent-color),
-    var(--primary-color)
-  );
-}
-
-.stat-icon-pending {
-  background: linear-gradient(135deg, #f59e0b, var(--primary-color));
-}
-
-.stat-icon-resolved {
-  background: linear-gradient(
-    135deg,
-    var(--success-color),
-    var(--primary-color)
-  );
-}
-
-.stat-copy {
-  display: flex;
-  flex-direction: column;
-}
-
-.stat-label {
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.stat-value {
-  font-size: 1.4rem;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-/* Main map + sidebar grid */
-.realtime-main {
-  display: grid;
-  grid-template-columns: minmax(0, 2.1fr) minmax(0, 1.2fr);
-  gap: 1.5rem;
-  align-items: stretch;
-  /* allow children to grow properly */
-  min-height: 0;
-}
-
-.map-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-/* Map block */
-.map-wrapper {
-  height: 380px;
-  border-radius: var(--radius-md);
+  isolation: isolate;
+  min-height: 420px;
+  max-width: 1300px;
+  margin: 0 auto;
   overflow: hidden;
-  box-shadow: none; /* removed heavy shadow */
-  border: 1px solid rgba(15, 23, 42, 0.7);
+  border-radius: 21px;
+  background: var(--home-card);
 }
 
-.map-legend {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.6rem 0.7rem;
-  border-radius: var(--radius-md);
-  background-color: var(--bg-primary);
-  border: 1px solid var(--border-light);
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  box-shadow: var(--shadow-sm);
-}
-
-.legend-label {
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-.legend-items {
-  display: flex;
-  gap: 0.8rem;
-  flex-wrap: wrap;
-}
-
-.legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-
-.legend-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 999px;
-}
-
-.legend-pending {
-  background-color: #f59e0b;
-}
-
-.legend-responding {
-  background-color: var(--accent-color);
-}
-
-.legend-resolved {
-  background-color: var(--success-color);
-}
-
-/* Sidebar */
-.realtime-sidebar {
-  display: flex;
-  flex-direction: column;
+.home-hero__photo {
+  position: absolute;
+  z-index: -3;
+  inset: 0 0 0 auto;
+  width: 68%;
   height: 100%;
-  /* important so flex children can stretch */
-  min-height: 0;
+  object-fit: cover;
+  object-position: 55% center;
 }
 
-.recent-incidents {
-  flex: 1;
-  /* let it fill the sidebar height */
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
+.home-hero__veil {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      var(--hero-solid) 0%,
+      var(--hero-solid) 32%,
+      var(--hero-mid) 44%,
+      var(--hero-soft) 58%,
+      rgba(255, 255, 255, 0) 78%
+    );
 }
 
-.recent-header {
-  display: flex;
-  justify-content: space-between;
+[data-theme="dark"] .home-hero__veil {
+  background:
+    linear-gradient(
+      90deg,
+      var(--hero-solid) 0%,
+      var(--hero-solid) 32%,
+      var(--hero-mid) 44%,
+      var(--hero-soft) 58%,
+      rgba(17, 24, 39, 0.04) 78%
+    ),
+    linear-gradient(0deg, rgba(17, 24, 39, 0.08), rgba(17, 24, 39, 0.08));
+}
+
+.home-hero__content {
+  width: min(48%, 610px);
+  min-width: 500px;
+  padding: 42px 38px 30px;
+}
+
+.home-pill,
+.home-section-kicker,
+.home-data-badge {
+  display: inline-flex;
   align-items: center;
-  margin-bottom: 0.6rem;
+  width: fit-content;
+  gap: 7px;
+  font-weight: 800;
 }
 
-.recent-incidents h3 {
-  margin: 0;
-  font-size: 0.98rem;
-}
-
-.recent-count {
+.home-pill {
+  padding: 7px 12px;
+  border: 1px solid rgba(220, 38, 38, 0.26);
+  border-radius: 999px;
+  background: var(--home-red-soft);
+  color: var(--home-red-dark);
   font-size: 0.76rem;
-  color: var(--text-secondary);
-  padding: 0.15rem 0.45rem;
-  border-radius: 999px;
-  background-color: var(--bg-primary);
 }
 
-.incidents-feed {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-  max-height: 400px;
-  overflow-y: auto;
-  flex: 1;
+[data-theme="dark"] .home-pill {
+  color: #fca5a5;
 }
 
-.incident-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.7rem;
-  padding: 0.7rem;
-  background-color: var(--bg-primary);
-  border-radius: var(--radius-sm);
-  border-left: 3px solid var(--primary-color);
-  transition: background-color 0.2s ease;
-}
-
-/* removed hover transform */
-.incident-item:hover {
-  transform: none;
-}
-
-.incident-badge {
-  width: 10px;
-  height: 10px;
+.home-pill__dot,
+.home-live-dot {
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  flex-shrink: 0;
-  margin-top: 0.25rem;
+  background: var(--home-red);
 }
 
-.incident-badge.status-pending {
-  background-color: #f59e0b;
+.home-hero h1 {
+  margin: 24px 0 15px;
+  color: var(--home-text);
+  font-size: clamp(2.25rem, 4.1vw, 3.6rem);
+  font-weight: 850;
+  line-height: 1.06;
+  letter-spacing: -0.045em;
 }
 
-.incident-badge.status-responding {
-  background-color: var(--accent-color);
+.home-hero h1 span {
+  color: var(--home-red);
 }
 
-.incident-badge.status-resolved {
-  background-color: var(--success-color);
-}
-
-.incident-info {
-  text-align: left;
-  flex: 1;
-  min-width: 0;
-}
-
-.incident-title {
-  margin: 0 0 0.15rem 0;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.incident-location {
-  margin: 0 0 0.15rem 0;
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.incident-time {
+.home-hero__description {
+  max-width: 510px;
   margin: 0;
-  font-size: 0.75rem;
-  color: var(--text-tertiary);
+  color: var(--home-muted);
+  font-size: 0.94rem;
+  line-height: 1.72;
 }
 
-.no-incidents-message {
-  text-align: center;
-  padding: 1.5rem 1rem;
-  color: var(--text-tertiary);
-}
-
-.no-incidents-message p {
-  margin: 0;
-  font-style: italic;
-}
-
-/* CTA Section */
-.cta {
-  background: linear-gradient(
-    135deg,
-    rgba(248, 250, 252, 0.02),
-    rgba(148, 163, 184, 0.12)
-  );
-  padding: 2.4rem 2rem;
-  border-radius: var(--radius-lg);
-  text-align: center;
-  border: 1px solid var(--border-light);
-}
-
-.cta h2 {
-  margin-bottom: 0.6rem;
-}
-
-.cta p {
-  font-size: 1rem;
-  margin-bottom: 1.6rem;
-  max-width: 480px;
-  margin-left: auto;
-  margin-right: auto;
-  color: var(--text-secondary);
-}
-
-.cta-buttons {
+.home-hero__actions {
   display: flex;
-  gap: 0.8rem;
-  justify-content: center;
   flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 23px;
 }
 
-/* Features Section */
-.features {
-  text-align: center;
-}
-
-.features-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1.75rem;
-}
-
-.feature-card {
-  position: relative;
-  background-color: var(--bg-secondary);
-  padding: 1.6rem 1.5rem;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-light);
-  transition: all 0.25s ease;
-  text-align: left;
-  overflow: hidden;
-}
-
-.feature-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    circle at top left,
-    rgba(59, 130, 246, 0.16),
-    transparent 60%
-  );
-  opacity: 0.85;
-  pointer-events: none;
-}
-
-.feature-card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-md);
-  border-color: var(--primary-color);
-}
-
-.feature-icon {
-  position: relative;
-  z-index: 1;
-  width: 40px;
-  height: 40px;
-  color: var(--primary-color);
-  margin-bottom: 0.75rem;
-}
-
-.feature-card h3 {
-  position: relative;
-  z-index: 1;
-  margin: 0.5rem 0 0.3rem 0;
-  color: var(--text-primary);
-  font-size: 1.02rem;
-}
-
-.feature-card p {
-  position: relative;
-  z-index: 1;
-  color: var(--text-secondary);
-  margin: 0;
-  font-size: 0.92rem;
-}
-
-/* How It Works */
-.how-it-works {
-  text-align: center;
-}
-
-.steps-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1.4rem;
-  margin-top: 0.75rem;
-}
-
-.step-card {
-  position: relative;
-  background-color: var(--bg-secondary);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-light);
-  padding: 1.6rem 1.4rem 1.4rem;
-  text-align: left;
-  overflow: hidden;
-}
-
-.step-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    circle at top left,
-    rgba(248, 113, 113, 0.14),
-    transparent 55%
-  );
-  opacity: 0.7;
-  pointer-events: none;
-}
-
-.step-badge {
-  position: relative;
-  z-index: 1;
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
-  background: linear-gradient(
-    135deg,
-    var(--primary-color),
-    var(--accent-color)
-  );
-  display: flex;
+.home-btn {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: white;
-  font-size: 0.9rem;
-  font-weight: 700;
-  margin-bottom: 0.7rem;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-decoration: none !important;
+  transition: transform 0.18s ease, background-color 0.18s ease;
 }
 
-.step-index {
+.home-btn:hover {
+  transform: translateY(-1px);
+}
+
+.home-btn--primary {
+  border: 1px solid var(--home-red-dark);
+  background: var(--home-red-dark);
+  color: #ffffff !important;
+}
+
+.home-btn--outline {
+  border: 1px solid var(--home-red);
+  background: color-mix(in srgb, var(--home-card) 94%, transparent);
+  color: var(--home-red) !important;
+}
+
+.home-capabilities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.home-capabilities span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--home-border-strong);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--home-card) 90%, transparent);
+  color: var(--home-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.home-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+  max-width: 1300px;
+  margin: 18px auto 0;
+}
+
+.home-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-height: 112px;
+  padding: 18px 20px;
+  border-radius: 13px;
+  background: var(--home-card);
+}
+
+.home-stat-icon,
+.home-quick-icon,
+.home-benefit-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--home-red-soft);
+  color: var(--home-red);
+}
+
+.home-stat-icon {
+  width: 50px;
+  height: 50px;
+}
+
+.home-stat-card strong {
+  display: block;
+  margin-bottom: 1px;
+  color: var(--home-text);
+  font-size: 1.45rem;
   line-height: 1;
 }
 
-.step-title {
-  position: relative;
-  z-index: 1;
-  margin: 0 0 0.4rem 0;
-  font-size: 1.02rem;
-  color: var(--text-primary);
+.home-stat-card h2 {
+  margin: 5px 0 2px;
+  color: var(--home-text);
+  font-size: 0.78rem;
+  font-weight: 800;
 }
 
-.step-text {
-  position: relative;
-  z-index: 1;
+.home-stat-card p {
   margin: 0;
-  font-size: 0.9rem;
-  color: var(--text-secondary);
-  line-height: 1.5;
+  color: var(--home-muted);
+  font-size: 0.68rem;
 }
 
-/* Safety Tips */
-.safety-tips {
-  text-align: center;
+.home-dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(360px, 0.92fr);
+  gap: 13px;
+  max-width: 1300px;
+  margin: 15px auto 0;
 }
 
-.safety-title {
+.home-panel {
+  min-width: 0;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--home-card);
+}
+
+.home-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 13px;
+}
+
+.home-panel__header h2 {
+  margin: 0;
+  color: var(--home-text);
+  font-size: 0.94rem;
+  font-weight: 850;
+}
+
+.home-mini-button {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  margin-bottom: 0.4rem;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--home-border);
+  border-radius: 7px;
+  background: var(--home-card-soft);
+  color: var(--home-text);
+  font-size: 0.68rem;
+  font-weight: 750;
+  cursor: pointer;
 }
 
-.section-icon {
-  width: 22px;
-  height: 22px;
-  color: var(--accent-color);
-}
-
-.safety-subtitle {
-  margin: 0 auto 1.8rem;
-  text-align: center;
-}
-
-.tips-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1.5rem;
-}
-
-.tip {
-  background-color: var(--bg-secondary);
-  padding: 1.6rem 1.4rem;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-light);
-  text-align: left;
-  position: relative;
+.home-incident-list {
   overflow: hidden;
+  border: 1px solid var(--home-border);
+  border-radius: 10px;
 }
 
-.tip::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    circle at top right,
-    rgba(34, 197, 94, 0.14),
-    transparent 55%
-  );
-  opacity: 0.8;
-  pointer-events: none;
-}
-
-.tip-header {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin-bottom: 0.4rem;
-}
-
-.tip-icon-circle {
-  width: 30px;
-  height: 30px;
-  border-radius: 999px;
-  background: linear-gradient(
-    135deg,
-    var(--success-color),
-    var(--primary-color)
-  );
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.18);
-}
-
-.tip-icon {
-  width: 18px;
-  height: 18px;
-  color: white;
-}
-
-.tip h4 {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: 0.98rem;
-}
-
-.tip p {
-  position: relative;
-  z-index: 1;
-  margin: 0.5rem 0 0;
-  color: var(--text-secondary);
-  font-size: 0.92rem;
-}
-
-/* BFP Personnel Section */
-.bfp-personnel {
-  text-align: center;
-}
-
-.personnel-head-container {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 2.25rem;
-}
-
-.personnel-grid {
+.home-incident-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1.5rem;
-  max-width: 900px;
-  margin: 0 auto;
+  grid-template-columns: 34px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 58px;
+  padding: 8px 13px;
+  border: 0;
+  border-bottom: 1px solid var(--home-border);
+  border-radius: 0;
+  background: var(--home-card-soft);
+  color: var(--home-text);
+  text-align: left;
+  cursor: pointer;
 }
 
-.personnel-card {
-  background-color: var(--bg-secondary);
-  padding: 1.8rem 1.6rem;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-light);
-  transition: all 0.25s ease;
+.home-incident-row:last-child {
+  border-bottom: 0;
+}
+
+.home-incident-row:hover {
+  background: color-mix(in srgb, var(--home-card-soft) 86%, var(--home-red-soft));
+}
+
+.home-incident-flame {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  background: var(--home-red-soft);
+  color: var(--home-red);
+}
+
+.home-incident-main {
   display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.home-incident-main strong {
+  overflow: hidden;
+  color: var(--home-text);
+  font-size: 0.76rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-incident-main small,
+.home-incident-time {
+  color: var(--home-muted);
+  font-size: 0.65rem;
+}
+
+.home-status-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 70px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+
+.home-status-chip--verified {
+  background: rgba(220, 38, 38, 0.12);
+  color: #dc2626;
+}
+.home-status-chip--assigned {
+  background: rgba(234, 179, 8, 0.16);
+  color: #a16207;
+}
+.home-status-chip--responding,
+.home-status-chip--on_scene {
+  background: rgba(249, 115, 22, 0.14);
+  color: #c2410c;
+}
+.home-status-chip--contained {
+  background: rgba(37, 99, 235, 0.13);
+  color: #2563eb;
+}
+.home-status-chip--resolved {
+  background: rgba(22, 163, 74, 0.13);
+  color: #15803d;
+}
+
+[data-theme="dark"] .home-status-chip--assigned { color: #fde047; }
+[data-theme="dark"] .home-status-chip--responding,
+[data-theme="dark"] .home-status-chip--on_scene { color: #fdba74; }
+[data-theme="dark"] .home-status-chip--contained { color: #93c5fd; }
+[data-theme="dark"] .home-status-chip--resolved { color: #86efac; }
+[data-theme="dark"] .home-status-chip--verified { color: #fca5a5; }
+
+.home-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.home-quick-card {
+  display: flex;
+  min-height: 130px;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--home-border);
+  border-radius: 10px;
+  background: var(--home-card-soft);
+  color: var(--home-text) !important;
   text-align: center;
-  position: relative;
-  overflow: hidden;
+  text-decoration: none !important;
+  cursor: pointer;
+  transition: border-color 0.18s ease, transform 0.18s ease;
 }
 
-.personnel-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    circle at top right,
-    rgba(148, 163, 184, 0.14),
-    transparent 60%
-  );
-  opacity: 0.7;
-  pointer-events: none;
+button.home-quick-card {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: center;
+  cursor: pointer;
 }
 
-.personnel-card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-md);
-  border-color: var(--primary-color);
+
+.home-quick-card:hover {
+  border-color: rgba(220, 38, 38, 0.34);
+  transform: translateY(-1px);
 }
 
-/* Chief card – darker, theme-friendly gradient */
-.personnel-card.chief {
-  max-width: 360px;
-  padding: 2rem 1.9rem;
-  background:
-    radial-gradient(
-      circle at top left,
-      rgba(248, 113, 113, 0.18),
-      transparent 60%
-    ),
-    radial-gradient(
-      circle at bottom right,
-      rgba(59, 130, 246, 0.16),
-      transparent 65%
-    ),
-    var(--bg-secondary);
-  border: 1px solid rgba(248, 113, 113, 0.7);
+.home-quick-icon {
+  width: 52px;
+  height: 52px;
 }
 
-.personnel-card.chief::before {
-  /* slightly stronger glow for the chief */
-  background: radial-gradient(
-    circle at top right,
-    rgba(248, 250, 252, 0.18),
-    transparent 60%
-  );
+.home-quick-card strong {
+  color: var(--home-text);
+  font-size: 0.76rem;
 }
 
-/* Role chip above the chief name */
-.personnel-chip {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.2rem 0.7rem;
-  margin-bottom: 0.4rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  background-color: rgba(15, 23, 42, 0.7);
-  border: 1px solid rgba(248, 250, 252, 0.2);
-  color: rgba(248, 250, 252, 0.9);
+.home-quick-card p {
+  max-width: 135px;
+  margin: 0;
+  color: var(--home-muted);
+  font-size: 0.64rem;
+  line-height: 1.45;
 }
 
-/* Avatar circles */
-.personnel-avatar {
-  position: relative;
-  z-index: 1;
-  width: 90px;
-  height: 90px;
-  border-radius: 50%;
-  background-color: var(--primary-color);
+.home-map-section {
+  max-width: 1300px;
+  margin: 15px auto 0;
+  padding: 19px;
+  scroll-margin-top: 82px;
+  border-radius: 15px;
+  background: var(--home-card);
+}
+
+.home-map-heading {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 1.1rem;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 15px;
 }
 
-.personnel-card.chief .personnel-avatar {
-  width: 100px;
-  height: 100px;
-  background: linear-gradient(
-    135deg,
-    var(--primary-color),
-    var(--accent-color)
-  );
+.home-section-kicker {
+  margin-bottom: 5px;
+  color: var(--home-red);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-.avatar-icon {
-  color: white;
+.home-map-heading h2 {
+  margin: 0 0 4px;
+  color: var(--home-text);
+  font-size: 1.12rem;
+  font-weight: 850;
 }
 
-.personnel-card h3 {
-  position: relative;
-  z-index: 1;
-  margin: 0.35rem 0 0.3rem 0;
-  font-size: 1.2rem;
-  color: var(--text-primary);
+.home-map-heading p {
+  max-width: 700px;
+  margin: 0;
+  color: var(--home-muted);
+  font-size: 0.76rem;
+  line-height: 1.55;
 }
 
-.personnel-card h4 {
-  position: relative;
-  z-index: 1;
-  margin: 0.35rem 0 0.2rem 0;
-  font-size: 1.04rem;
-  color: var(--text-primary);
+.home-data-badge {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border: 1px solid rgba(22, 163, 74, 0.24);
+  border-radius: 999px;
+  background: rgba(22, 163, 74, 0.09);
+  color: #15803d;
+  font-size: 0.66rem;
 }
 
-.personnel-title {
-  position: relative;
-  z-index: 1;
-  margin: 0.2rem 0 0.6rem 0;
-  font-size: 0.92rem;
-  color: var(--accent-color);
-  font-weight: 600;
+.home-data-badge--demo {
+  border-color: rgba(234, 179, 8, 0.3);
+  background: rgba(234, 179, 8, 0.1);
+  color: #a16207;
 }
 
-.personnel-role {
-  position: relative;
-  z-index: 1;
-  margin: 0.2rem 0;
-  font-size: 0.9rem;
-  color: var(--text-secondary);
-  font-weight: 500;
+[data-theme="dark"] .home-data-badge { color: #86efac; }
+[data-theme="dark"] .home-data-badge--demo { color: #fde047; }
+
+.home-map-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  overflow: hidden;
+  border: 1px solid var(--home-border);
+  border-radius: 18px;
+  background: var(--home-card-soft);
 }
 
-.personnel-description {
-  position: relative;
-  z-index: 1;
-  margin: 0.4rem 0 0;
-  font-size: 0.9rem;
-  color: var(--text-secondary);
+.home-map-card .public-fire-map {
+  border-radius: 0;
+}
+
+.home-map-sidebar {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 18px;
+  border-left: 1px solid var(--home-border);
+  background: var(--home-card-soft);
+}
+
+.home-map-sidebar__top h3 {
+  margin: 0 0 4px;
+  color: var(--home-text);
+  font-size: 0.88rem;
+}
+
+.home-map-sidebar__top p {
+  margin: 0;
+  color: var(--home-muted);
+  font-size: 0.68rem;
   line-height: 1.5;
 }
 
-/* Responsive */
-@media (max-width: 768px) {
-  .home-view {
-    padding: 2.25rem 1.1rem 3rem;
-    gap: 3rem;
+.home-map-status-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.home-map-status-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.home-map-status-pin {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  border: 2px solid color-mix(in srgb, var(--legend-color) 70%, white);
+  border-radius: 50% 50% 50% 0;
+  background: var(--legend-color);
+  color: #ffffff;
+  transform: rotate(-45deg);
+}
+
+.home-map-status-pin svg {
+  transform: rotate(45deg);
+}
+
+.home-map-status-item div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.home-map-status-item strong {
+  color: var(--home-text);
+  font-size: 0.72rem;
+}
+
+.home-map-status-item small {
+  color: var(--home-muted);
+  font-size: 0.62rem;
+  line-height: 1.4;
+}
+
+.home-selected-incident,
+.home-map-tip {
+  margin-top: auto;
+  padding: 12px;
+  border: 1px solid var(--home-border);
+  border-radius: 10px;
+  background: var(--home-card);
+}
+
+.home-selected-incident > span:first-child {
+  color: var(--home-red);
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.home-selected-incident strong {
+  display: block;
+  margin-top: 4px;
+  color: var(--home-text);
+  font-size: 0.78rem;
+}
+
+.home-selected-incident p {
+  margin: 3px 0 8px;
+  color: var(--home-muted);
+  font-size: 0.66rem;
+}
+
+.home-map-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--home-muted);
+  font-size: 0.66rem;
+  line-height: 1.45;
+}
+
+.home-benefits {
+  max-width: 1300px;
+  margin: 15px auto 0;
+  padding: 18px 26px 21px;
+  border-radius: 14px;
+  background: var(--home-card);
+}
+
+.home-benefits > h2 {
+  margin: 0 0 17px;
+  color: var(--home-text);
+  font-size: 1rem;
+  font-weight: 850;
+  text-align: center;
+}
+
+.home-benefits-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.home-benefits-grid article {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+}
+
+.home-benefit-icon {
+  width: 48px;
+  height: 48px;
+}
+
+.home-benefits-grid strong {
+  color: var(--home-text);
+  font-size: 0.75rem;
+}
+
+.home-benefits-grid p {
+  margin: 4px 0 0;
+  color: var(--home-muted);
+  font-size: 0.65rem;
+  line-height: 1.5;
+}
+
+.home-empty-state {
+  display: flex;
+  min-height: 210px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--home-muted);
+  text-align: center;
+}
+
+.home-empty-state strong {
+  color: var(--home-text);
+  font-size: 0.8rem;
+}
+
+.home-empty-state p {
+  margin: 0;
+  font-size: 0.68rem;
+}
+
+.home-skeleton-card,
+.home-incident-row--skeleton {
+  cursor: default;
+}
+
+.home-skeleton {
+  display: block;
+  border-radius: 7px;
+  background: linear-gradient(
+    90deg,
+    var(--home-border) 20%,
+    var(--home-card-soft) 48%,
+    var(--home-border) 72%
+  );
+  background-size: 220% 100%;
+  animation: home-shimmer 1.2s ease-in-out infinite;
+}
+
+.home-skeleton-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.home-skeleton--icon { width: 50px; height: 50px; border-radius: 50%; }
+.home-skeleton--number { width: 60px; height: 20px; }
+.home-skeleton--line { width: 105px; height: 9px; }
+.home-skeleton--round { width: 30px; height: 30px; border-radius: 50%; }
+.home-skeleton--wide { width: 72%; height: 10px; }
+.home-skeleton--medium { width: 48%; height: 8px; }
+
+@keyframes home-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+@media (max-width: 1080px) {
+  .home-hero__content {
+    width: 58%;
+    min-width: 0;
   }
 
-  .hero {
-    padding: 2.6rem 1.4rem;
+  .home-hero__photo { width: 64%; }
+  .home-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-dashboard-grid { grid-template-columns: 1fr; }
+  .home-map-card { grid-template-columns: 1fr; }
+  .home-map-sidebar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    border-top: 1px solid var(--home-border);
+    border-left: 0;
+  }
+  .home-map-status-list { margin-top: 0; }
+  .home-selected-incident,
+  .home-map-tip { margin-top: 0; }
+  .home-benefits-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 760px) {
+  .bfp-home { padding: 18px 0 40px; }
+
+  .home-hero,
+  .home-stats,
+  .home-dashboard-grid,
+  .home-map-section,
+  .home-benefits {
+    width: calc(100% - 26px);
   }
 
-  .hero-content h1 {
-    font-size: 2.1rem;
+  .home-hero {
+    min-height: 620px;
   }
 
-  .hero-subtitle {
-    font-size: 1.1rem;
-  }
-
-  .hero-actions {
-    flex-direction: column;
-  }
-
-  .hero-actions .btn {
+  .home-hero__photo {
+    top: auto;
+    bottom: 0;
     width: 100%;
-    justify-content: center;
+    height: 44%;
+    object-position: center;
   }
 
-  .realtime-stats-row {
-    grid-template-columns: 1fr;
+  .home-hero__veil {
+    background: linear-gradient(
+      180deg,
+      var(--hero-solid) 0%,
+      var(--hero-solid) 50%,
+      var(--hero-mid) 64%,
+      var(--hero-soft) 76%,
+      rgba(255, 255, 255, 0.02) 100%
+    );
   }
 
-  .realtime-main {
-    grid-template-columns: 1fr;
+  [data-theme="dark"] .home-hero__veil {
+    background: linear-gradient(
+      180deg,
+      var(--hero-solid) 0%,
+      var(--hero-solid) 50%,
+      var(--hero-mid) 64%,
+      var(--hero-soft) 76%,
+      rgba(17, 24, 39, 0.02) 100%
+    );
   }
 
-  .map-wrapper {
-    height: 300px;
-  }
-
-  .incidents-feed {
-    max-height: 220px;
-  }
-
-  .features-grid,
-  .tips-grid,
-  .steps-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .cta-buttons {
-    flex-direction: column;
-  }
-
-  .cta-buttons .btn {
+  .home-hero__content {
     width: 100%;
+    padding: 28px 22px;
   }
 
-  .personnel-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .home-hero h1 { font-size: 2.45rem; }
+  .home-capabilities { max-width: 500px; }
+  .home-incident-row {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+  }
+  .home-incident-time { display: none; }
+  .home-map-heading { align-items: flex-start; flex-direction: column; }
+  .home-map-sidebar { grid-template-columns: 1fr; }
+  .home-benefits-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 520px) {
+  .home-stats { grid-template-columns: 1fr; }
+  .home-quick-grid { grid-template-columns: 1fr; }
+  .home-quick-card { min-height: 112px; }
+  .home-hero__actions { flex-direction: column; }
+  .home-btn { width: 100%; }
+  .home-incident-row {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+  .home-status-chip {
+    grid-column: 2;
+    justify-self: start;
   }
 }
 
-#title {
-  color: white;
-}
-
-@media (max-width: 480px) {
-  .home-view {
-    padding: 1.9rem 1rem 2.5rem;
-  }
-
-  .hero {
-    padding: 2.3rem 1.2rem;
-  }
-
-  .hero-pill {
-    font-size: 0.7rem;
-  }
-
-  .hero-content h1 {
-    font-size: 1.8rem;
-  }
-
-  .hero-subtitle {
-    font-size: 1rem;
-  }
-
-  .hero-description {
-    font-size: 0.9rem;
-  }
-
-  .section-header,
-  .section-header-center {
-    align-items: flex-start;
-    text-align: left;
-  }
-
-  .section-subtitle {
-    max-width: none;
-  }
-
-  .safety-subtitle {
-    text-align: left;
-  }
-
-  .map-wrapper {
-    height: 260px;
-  }
-
-  .personnel-grid {
-    grid-template-columns: 1fr;
-  }
+@media (prefers-reduced-motion: reduce) {
+  .home-skeleton { animation: none; }
+  .home-btn,
+  .home-quick-card { transition: none; }
 }
 </style>

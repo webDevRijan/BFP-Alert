@@ -2,23 +2,28 @@
   <nav class="navbar">
     <div class="navbar-container">
       <div class="navbar-brand">
-        <router-link to="/" class="logo">
-          <Flame class="logo-icon animate-pulse" />
+        <router-link to="/" class="logo" aria-label="BFP-Alert home">
+          <img
+            :src="brandLogo"
+            class="brand-logo"
+            alt="BFP-Alert logo"
+            width="40"
+            height="40"
+          />
           <span class="logo-text">BFP-Alert</span>
         </router-link>
       </div>
 
       <div class="navbar-menu" :class="{ active: mobileMenuOpen }">
         <ul class="nav-links">
-          <li v-if="isAuthenticated && userRole === 'bfp_personnel'">
-            <router-link to="/admin/dashboard" active-class="active">
-              Admin
+          <li v-if="isAuthenticated">
+            <router-link :to="dashboardPath" active-class="active">
+              {{ userRoleLabel }} Dashboard
             </router-link>
           </li>
         </ul>
 
         <div class="navbar-actions">
-          <!-- main page links - hidden when authenticated -->
           <router-link
             v-if="!isAuthenticated"
             to="/"
@@ -27,11 +32,11 @@
           >
             Home
           </router-link>
+
           <router-link to="/report" class="nav-link-btn" active-class="active">
             Report Incident
           </router-link>
 
-          <!-- auth links -->
           <router-link
             v-if="!isAuthenticated"
             to="/login"
@@ -40,6 +45,7 @@
           >
             Login
           </router-link>
+
           <router-link
             v-if="!isAuthenticated"
             to="/register"
@@ -49,7 +55,6 @@
             Register
           </router-link>
 
-          <!-- theme toggle -->
           <button
             class="btn-theme"
             @click="toggleTheme"
@@ -58,49 +63,14 @@
             <Moon v-if="theme === 'light'" class="icon-transition" />
             <Sun v-else class="icon-transition" />
           </button>
-
-          <!-- user dropdown -->
-          <div v-if="isAuthenticated" class="user-menu">
-            <button class="user-btn" @click="toggleUserMenu">
-              <span class="user-avatar">{{ userInitial }}</span>
-              <span class="user-name">{{ user?.name }}</span>
-            </button>
-            <div
-              v-if="userMenuOpen"
-              class="dropdown-menu animate-slide-in-down"
-            >
-              <router-link
-                :to="
-                  userRole === 'bfp_personnel'
-                    ? '/admin/profile'
-                    : '/citizen/profile'
-                "
-                @click="toggleUserMenu"
-              >
-                <User class="icon-small" />
-                Profile
-              </router-link>
-              <router-link
-                v-if="userRole !== 'bfp_personnel'"
-                to="/citizen/my-reports"
-                @click="toggleUserMenu"
-              >
-                <FileText class="icon-small" />
-                My Reports
-              </router-link>
-              <button class="logout-btn" @click="handleLogout">
-                <LogOut class="icon-small" />
-                Logout
-              </button>
-            </div>
-          </div>
         </div>
       </div>
 
       <button
         class="hamburger"
-        @click="toggleMobileMenu"
+        @click="mobileMenuOpen = !mobileMenuOpen"
         :class="{ active: mobileMenuOpen }"
+        aria-label="Toggle navigation"
       >
         <Menu v-if="!mobileMenuOpen" />
         <X v-else />
@@ -110,53 +80,21 @@
 </template>
 
 <script setup>
-import { ref, computed } from "vue";
-import { useRouter } from "vue-router";
-import {
-  Flame,
-  Moon,
-  Sun,
-  Menu,
-  X,
-  User,
-  FileText,
-  LogOut,
-} from "lucide-vue-next";
+import { computed, ref } from "vue";
+import { Menu, Moon, Sun, X } from "lucide-vue-next";
+import logoDark from "../assets/branding/bfp-alert-logo-dark.png";
+import logoLight from "../assets/branding/bfp-alert-logo-light.png";
 import { useTheme } from "../composables/useTheme";
 import { useAuth } from "../composables/useAuth";
-import { AuthService } from "../services/auth";
 
-const router = useRouter();
 const { theme, toggleTheme } = useTheme();
-const { user, isAuthenticated, userRole, logout } = useAuth();
-
-const mobileMenuOpen = ref(false);
-const userMenuOpen = ref(false);
-
-const userInitial = computed(
-  () => user.value?.name?.charAt(0).toUpperCase() || "U",
+const brandLogo = computed(() =>
+  theme.value === "dark" ? logoDark : logoLight,
 );
 
-const toggleMobileMenu = () => {
-  mobileMenuOpen.value = !mobileMenuOpen.value;
-};
-
-const toggleUserMenu = () => {
-  userMenuOpen.value = !userMenuOpen.value;
-};
-
-const handleLogout = async () => {
-  try {
-    await AuthService.logout();
-    logout();
-    router.push("/");
-    toggleUserMenu();
-  } catch (error) {
-    console.error("Logout error:", error);
-  }
-};
+const { isAuthenticated, userRoleLabel, dashboardPath } = useAuth();
+const mobileMenuOpen = ref(false);
 </script>
-
 <style scoped>
 .navbar {
   background-color: var(--bg-secondary);
@@ -198,10 +136,18 @@ const handleLogout = async () => {
   transform: scale(1.05);
 }
 
-.logo-icon {
-  width: 28px;
-  height: 28px;
-  stroke-width: 2;
+.brand-logo {
+  display: block;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  object-fit: contain;
+  object-position: center;
+  transition: transform 0.3s ease;
+}
+
+.logo:hover .brand-logo {
+  transform: scale(1.04);
 }
 
 .logo-text {

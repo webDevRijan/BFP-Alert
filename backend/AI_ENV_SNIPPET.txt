@@ -1,0 +1,12 @@
+# Add these to backend/.env
+
+AI_SERVICE_ENABLED=true
+AI_SERVICE_URL=http://127.0.0.1:8100
+AI_SERVICE_KEY=PASTE_THE_SAME_SECRET_USED_BY_AI_MODULE
+AI_SERVICE_TIMEOUT=45
+AI_SERVICE_CONNECT_TIMEOUT=5
+
+AI_MODEL_NAME=rabahdev/fire-smoke-yolov8n
+AI_MODEL_VERSION=best.pt
+AI_MODEL_SOURCE=https://huggingface.co/rabahdev/fire-smoke-yolov8n
+AI_MODEL_LICENSE=AGPL-3.0

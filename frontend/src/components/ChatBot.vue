@@ -1,6 +1,5 @@
 <template>
   <div class="chatbot-container">
-    <!-- Floating toggle button -->
     <button
       class="chatbot-toggle"
       @click="toggleChat"
@@ -13,9 +12,7 @@
       </span>
     </button>
 
-    <!-- Chat window -->
     <div v-if="isOpen" class="chatbot-window animate-slide-in-right">
-      <!-- Header -->
       <div class="chatbot-header">
         <div class="header-left">
           <div class="avatar-circle">
@@ -23,31 +20,44 @@
           </div>
           <div class="header-text">
             <h4>BFP Assistant</h4>
-            <p>Ask about fire safety, reporting, or nearby stations.</p>
+            <p>Fire safety and BFP-Alert guidance</p>
           </div>
         </div>
+
         <div class="header-right">
           <span class="status-pill">
             <span class="status-dot"></span>
             Online
           </span>
-          <button class="close-btn" @click="toggleChat">
+          <button class="close-btn" @click="toggleChat" aria-label="Close chat">
             <X />
           </button>
         </div>
       </div>
 
-      <!-- Body (messages + suggestions) -->
       <div class="chatbot-body">
-        <!-- Messages -->
         <div class="chatbot-messages" ref="messagesContainer">
           <div
-            v-for="(message, index) in messages"
-            :key="index"
-            :class="['message', message.role, 'animate-fade-in']"
+            v-for="message in messages"
+            :key="message.id"
+            :class="['message', message.role, { emergency: message.emergency }]"
           >
             <div class="message-content">
               {{ message.content }}
+
+              <div v-if="message.actions?.length" class="message-actions">
+                <button
+                  v-for="action in message.actions"
+                  :key="`${message.id}-${action.type}`"
+                  class="action-btn"
+                  :class="{ danger: action.type === 'call' }"
+                  @click="handleAction(action)"
+                >
+                  <Phone v-if="action.type === 'call'" :size="15" />
+                  <FileWarning v-else :size="15" />
+                  {{ action.label }}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -60,7 +70,6 @@
           </div>
         </div>
 
-        <!-- Suggestions -->
         <div class="chatbot-suggestions">
           <p class="suggestions-label">Quick questions:</p>
           <div class="suggestions-row">
@@ -68,6 +77,7 @@
               v-for="suggestion in suggestions"
               :key="suggestion"
               class="suggestion-btn hover-lift"
+              :disabled="loading"
               @click="selectSuggestion(suggestion)"
             >
               {{ suggestion }}
@@ -76,29 +86,48 @@
         </div>
       </div>
 
-      <!-- Input -->
-      <div class="chatbot-input">
+      <form class="chatbot-input" @submit.prevent="sendMessage">
         <input
           v-model="userInput"
           type="text"
-          placeholder="Ask me something about fire safety or reporting..."
-          @keyup.enter="sendMessage"
+          maxlength="1500"
+          autocomplete="off"
+          placeholder="Ask about fire safety or reporting..."
+          :disabled="loading"
         />
         <button
-          @click="sendMessage"
+          type="submit"
           :disabled="!userInput.trim() || loading"
           class="send-btn"
+          aria-label="Send message"
         >
           <Send :size="18" />
         </button>
-      </div>
+      </form>
     </div>
+
+    <ConfirmationModal
+      v-model="callConfirmation.open"
+      :title="callConfirmation.title"
+      :description="callConfirmation.description"
+      :variant="callConfirmation.variant"
+      :confirm-text="callConfirmation.confirmText"
+      :loading="callConfirmation.loading"
+      :close-on-confirm="true"
+      @confirm="executeCall"
+      @cancel="closeCallConfirmation"
+    />
   </div>
 </template>
 
 <script setup>
-import { ref, computed, nextTick, watch, onMounted } from "vue";
-import { MessageCircle, X, Send } from "lucide-vue-next";
+import { computed, nextTick, reactive, ref, watch } from "vue";
+import { useRouter } from "vue-router";
+import { FileWarning, MessageCircle, Phone, Send, X } from "lucide-vue-next";
+import ConfirmationModal from "../components/ConfirmationModal.vue";
+import { sendChatMessage } from "../services/chatbot";
+
+const router = useRouter();
 
 const isOpen = ref(false);
 const userInput = ref("");
@@ -106,147 +135,167 @@ const messages = ref([]);
 const loading = ref(false);
 const unreadCount = ref(0);
 const messagesContainer = ref(null);
+const conversationId = ref(localStorage.getItem("bfp_chat_conversation_id"));
+
+const pendingCallNumber = ref("");
+const callConfirmation = reactive({
+  open: false,
+  title: "",
+  description: "",
+  variant: "warning",
+  confirmText: "Call 911",
+  loading: false,
+});
 
 const suggestions = [
-  "Nearest fire station",
-  "Fire safety tips",
-  "How to report a fire",
-  "What do I do while waiting?",
+  "How do I report a fire?",
+  "Give me home fire safety tips.",
+  "Paano maiwasan ang electrical fire?",
+  "What should I do during a fire?",
 ];
 
 const hasNewMessages = computed(() => unreadCount.value > 0);
 
-const scrollToBottom = () => {
+function scrollToBottom() {
   nextTick(() => {
-    const el = messagesContainer.value;
-    if (el) {
-      el.scrollTop = el.scrollHeight;
+    const element = messagesContainer.value;
+    if (element) {
+      element.scrollTop = element.scrollHeight;
     }
   });
-};
+}
 
-const toggleChat = () => {
+function addMessage({ role, content, emergency = false, actions = [] }) {
+  messages.value.push({
+    id: `${Date.now()}-${Math.random()}`,
+    role,
+    content,
+    emergency,
+    actions,
+  });
+}
+
+function initializeChat() {
+  addMessage({
+    role: "bot",
+    content:
+      "Hello! I’m the BFP-Alert Fire Safety Assistant. Ask me about fire prevention, emergency preparedness, or how to use BFP-Alert. For an active fire, move to safety and call 911.",
+  });
+}
+
+function toggleChat() {
   isOpen.value = !isOpen.value;
 
   if (isOpen.value) {
-    // Opening chat: reset unread counter
     unreadCount.value = 0;
 
     if (messages.value.length === 0) {
       initializeChat();
-    } else {
-      scrollToBottom();
     }
+
+    scrollToBottom();
   }
-};
+}
 
-const initializeChat = () => {
-  messages.value = [
-    {
-      role: "bot",
-      content:
-        "Hello! I'm the BFP Assistant. You can ask me about fire safety, how to report an incident, or how to find the nearest fire station.",
-    },
-  ];
-  scrollToBottom();
-};
-
-const sendMessage = async () => {
-  if (!userInput.value.trim()) return;
-
+async function sendMessage() {
   const content = userInput.value.trim();
 
-  messages.value.push({
-    role: "user",
-    content,
-  });
+  if (!content || loading.value) {
+    return;
+  }
 
+  addMessage({ role: "user", content });
   userInput.value = "";
   loading.value = true;
-  scrollToBottom();
 
-  setTimeout(() => {
-    const response = generateResponse(content);
-    messages.value.push({
-      role: "bot",
-      content: response,
+  try {
+    const result = await sendChatMessage({
+      message: content,
+      conversationId: conversationId.value,
     });
+
+    conversationId.value = result.conversation_id;
+    localStorage.setItem("bfp_chat_conversation_id", result.conversation_id);
+
+    addMessage({
+      role: "bot",
+      content: result.reply,
+      emergency: result.emergency,
+      actions: result.actions ?? [],
+    });
+  } catch (error) {
+    const response = error.response?.data;
+
+    addMessage({
+      role: "bot",
+      content:
+        response?.reply ??
+        response?.message ??
+        "The assistant is temporarily unavailable. For an active emergency, move to safety and call 911.",
+      actions: response?.actions ?? [
+        {
+          type: "call",
+          label: "Call 911",
+          value: "911",
+        },
+      ],
+    });
+  } finally {
     loading.value = false;
 
-    // If the chat was somehow closed before response, bump unread counter
     if (!isOpen.value) {
       unreadCount.value += 1;
     }
 
     scrollToBottom();
-  }, 500);
-};
+  }
+}
 
-const selectSuggestion = (suggestion) => {
+function selectSuggestion(suggestion) {
   userInput.value = suggestion;
   sendMessage();
-};
+}
 
-const generateResponse = (message) => {
-  const msg = message.toLowerCase();
+function openCallConfirmation(number) {
+  pendingCallNumber.value = number;
+  callConfirmation.title = "No internet connection";
+  callConfirmation.description =
+    "You are currently offline. Do you still want to call 911 from your device?";
+  callConfirmation.variant = "warning";
+  callConfirmation.confirmText = "Call 911";
+  callConfirmation.loading = false;
+  callConfirmation.open = true;
+}
 
-  if (msg.includes("nearest") || msg.includes("station")) {
-    return "To find your nearest fire station, open the map (or 'Nearby' section) and enable location services. The nearest BFP station will be highlighted when available.";
-  }
-  if (msg.includes("safety") || msg.includes("tips")) {
-    return [
-      "Basic Fire Safety Tips:",
-      "1. Install and regularly test smoke alarms.",
-      "2. Keep exits clear and know at least two escape routes.",
-      "3. Keep flammable items away from stoves and open flames.",
-      "4. Never leave cooking unattended.",
-      "5. In case of fire: evacuate immediately and call 911 or your local BFP.",
-    ].join("\n");
-  }
-  if (msg.includes("report") || msg.includes("incident")) {
-    return [
-      "To report a fire incident:",
-      "1. Go to the 'Report Incident' section.",
-      "2. Provide the exact location (use map or manual entry).",
-      "3. Describe what you see (smoke, flames, trapped people, etc.).",
-      "4. Set the severity level and attach a photo if it's safe to do so.",
-      "5. Submit your report. BFP responders will be notified right away.",
-    ].join("\n");
-  }
-  if (
-    msg.includes("waiting") ||
-    msg.includes("while") ||
-    msg.includes("before they arrive")
-  ) {
-    return [
-      "While waiting for BFP responders:",
-      "1. Move everyone to a safe area away from the fire.",
-      "2. Do not re-enter a burning building.",
-      "3. If safe, turn off gas and electricity from the main switch.",
-      "4. Guide responders to the exact location when they arrive.",
-      "5. Stay calm and keep emergency numbers handy.",
-    ].join("\n");
-  }
-  if (msg.includes("location")) {
-    return "To share your location, enable GPS/location services on your device and use the map in the app. In a production system, the app would use your GPS automatically (with your permission).";
+function executeCall() {
+  if (!pendingCallNumber.value) return;
+  window.location.href = `tel:${pendingCallNumber.value}`;
+  pendingCallNumber.value = "";
+  callConfirmation.open = false;
+}
+
+function closeCallConfirmation() {
+  pendingCallNumber.value = "";
+  callConfirmation.open = false;
+}
+
+function handleAction(action) {
+  if (action.type === "call" && action.value) {
+    if (!navigator.onLine && action.value === "911") {
+      openCallConfirmation(action.value);
+      return;
+    }
+
+    window.location.href = `tel:${action.value}`;
+    return;
   }
 
-  return "Thanks for your message! I can help with fire safety tips, how to report an incident, and how to find nearby fire stations. Try asking: “How do I report a fire?” or “Give me home fire safety tips.”";
-};
+  if (action.type === "report") {
+    router.push("/report");
+  }
+}
 
-// Auto-scroll whenever messages change
-watch(
-  messages,
-  () => {
-    scrollToBottom();
-  },
-  { deep: true },
-);
-
-onMounted(() => {
-  // You can preload the welcome message here if you want:
-  // initializeChat();
-});
+watch(messages, scrollToBottom, { deep: true });
 </script>
 
 <style scoped>
@@ -724,5 +773,42 @@ onMounted(() => {
   .message-content {
     font-size: 0.76rem;
   }
+}
+
+/* Controlled emergency response */
+.message.bot.emergency .message-content {
+  border-color: var(--primary-color);
+  background-color: rgba(220, 38, 38, 0.09);
+}
+
+.message-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.75rem;
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid var(--border-light);
+  border-radius: 999px;
+  padding: 0.42rem 0.7rem;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.action-btn.danger {
+  border-color: var(--primary-color);
+  background: var(--primary-color);
+  color: white;
+}
+
+.action-btn:hover {
+  transform: translateY(-1px);
 }
 </style>

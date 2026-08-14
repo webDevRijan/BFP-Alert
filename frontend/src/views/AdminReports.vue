@@ -1,525 +1,760 @@
 <template>
   <AdminLayout v-slot="{ toggleSidebar }">
-    <div class="admin-page">
-      <!-- Header Bar -->
+    <div class="page">
       <PageHeaderBar
-        title="Reports & Analytics"
+        title="Incoming Reports"
         :theme="theme"
-        :toggleSidebar="toggleSidebar"
-        :toggleTheme="toggleTheme"
+        :toggle-sidebar="toggleSidebar"
+        :toggle-theme="toggleTheme"
       >
         <template #actions>
-          <button class="action-btn primary" @click="exportData">
-            <Download size="18" />
-            <span>Export</span>
-          </button>
+          <RouterLink
+            v-if="can('reports.encode-manual')"
+            to="/admin/reports/manual"
+            class="encode action-btn"
+          >
+            <Plus :size="16" />
+            Encode External Report
+          </RouterLink>
         </template>
       </PageHeaderBar>
 
-      <!-- Content -->
-      <div class="page-content">
-        <!-- Analytics Cards -->
-        <div class="analytics-grid">
-          <div class="card">
-            <h3>Total Incidents</h3>
-            <p class="value">{{ stats.totalIncidents }}</p>
-            <p class="label">All time</p>
-          </div>
-          <div class="card">
-            <h3>This Month</h3>
-            <p class="value">{{ stats.thisMonth }}</p>
-            <p class="label">Incidents</p>
-          </div>
-          <div class="card">
-            <h3>Average Response</h3>
-            <p class="value">{{ stats.avgResponse }}</p>
-            <p class="label">Minutes</p>
-          </div>
-          <div class="card">
-            <h3>Resolution Rate</h3>
-            <p class="value">{{ stats.resolutionRate }}</p>
-            <p class="label">%</p>
-          </div>
-        </div>
+      <main class="content">
+        <section class="stats">
+          <button
+            v-for="card in statCards"
+            :key="card.key"
+            type="button"
+            :class="{ active: filters.status === card.key }"
+            @click="setStatus(card.key)"
+          >
+            <span>{{ card.label }}</span>
+            <div
+              v-if="initialLoading"
+              class="skeleton stat-number"
+              aria-hidden="true"
+            ></div>
+            <strong v-else>{{ card.value }}</strong>
+          </button>
+        </section>
 
-        <!-- Report Sections -->
-        <div class="report-section">
-          <h2>Incident Report by Type</h2>
-          <div class="chart-card">
-            <canvas
-              id="incidentsByTypeChart"
-              ref="incidentsByTypeCanvas"
-            ></canvas>
+        <section class="filters">
+          <div class="search">
+            <Search :size="16" />
+            <input
+              v-model.trim="filters.search"
+              placeholder="Reference, reporter, barangay..."
+              @keyup.enter="load(false)"
+            />
           </div>
-        </div>
 
-        <div class="report-section">
-          <h2>Response Times</h2>
-          <div class="chart-card">
-            <canvas id="responseTimesChart" ref="responseTimesCanvas"></canvas>
-          </div>
-        </div>
+          <select v-model="filters.status" @change="load(false)">
+            <option value="">All statuses</option>
+            <option value="pending">Pending</option>
+            <option value="under_review">Under review</option>
+            <option value="needs_information">Needs information</option>
+            <option value="verified">Verified</option>
+            <option value="duplicate">Duplicate</option>
+            <option value="rejected">Rejected</option>
+          </select>
 
-        <div class="report-section">
-          <h2>Recent Report Data</h2>
-          <div class="table-wrapper">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Incidents</th>
-                  <th>Avg Response</th>
-                  <th>Resolved</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="(row, idx) in reportData" :key="idx">
-                  <td>{{ row.date }}</td>
-                  <td>{{ row.incidents }}</td>
-                  <td>{{ row.avgResponse }}</td>
-                  <td>{{ row.resolved }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+          <select v-model="filters.source" @change="load(false)">
+            <option value="">All sources</option>
+            <option value="guest">Guest</option>
+            <option value="citizen">Citizen</option>
+            <option value="911">911</option>
+            <option value="station_call">Station call</option>
+            <option value="radio">Radio</option>
+            <option value="walk_in">Walk-in</option>
+            <option value="barangay_official">Barangay official</option>
+            <option value="agency">Agency</option>
+            <option value="bfp_manual">BFP manual</option>
+          </select>
+        </section>
+
+        <section class="queue">
+          <template v-if="initialLoading">
+            <article
+              v-for="n in 5"
+              :key="n"
+              class="report skeleton-report"
+            >
+              <div class="skeleton severity-placeholder"></div>
+
+              <div class="main">
+                <div class="head">
+                  <div class="skeleton-copy">
+                    <div class="skeleton line ref-placeholder"></div>
+                    <div class="skeleton line title-placeholder"></div>
+                  </div>
+                  <div class="skeleton status-placeholder"></div>
+                </div>
+
+                <div class="skeleton line description-placeholder"></div>
+                <div class="skeleton line meta-placeholder"></div>
+              </div>
+
+              <div class="ai-column">
+                <span>AI assessment</span>
+                <div class="skeleton ai-placeholder"></div>
+              </div>
+            </article>
+          </template>
+
+          <template v-else>
+            <RouterLink
+              v-for="report in reports"
+              :key="report.id"
+              :to="`/admin/reports/${report.id}`"
+              class="report"
+            >
+              <div
+                class="severity"
+                :class="report.severity_reported"
+              >
+                <Flame :size="19" />
+              </div>
+
+              <div class="main">
+                <div class="head">
+                  <div>
+                    <span class="ref">
+                      {{ report.reference_number }}
+                      ·
+                      {{ sourceLabel(report.source) }}
+                    </span>
+                    <h3>{{ report.title }}</h3>
+                  </div>
+
+                  <StatusBadge :status="report.verification_status" />
+                </div>
+
+                <p>{{ report.description }}</p>
+
+                <div class="meta">
+                  <span>
+                    <MapPin :size="13" />
+                    {{
+                      report.location?.barangay ||
+                      report.location?.address ||
+                      "No label"
+                    }}
+                  </span>
+                  <span>
+                    <Clock3 :size="13" />
+                    {{ formatDateTime(report.submitted_at) }}
+                  </span>
+                  <span v-if="report.media?.length">
+                    <Paperclip :size="13" />
+                    {{ report.media.length }} evidence
+                  </span>
+                  <span v-if="report.review_claim?.active" class="claim-chip">
+                    <UserRoundCheck :size="13" />
+                    Reviewing: {{ report.reviewer?.name || "Operations Admin" }}
+                  </span>
+                  <span v-else-if="report.decision?.actor" class="decision-chip">
+                    <ShieldCheck :size="13" />
+                    {{ sourceLabel(report.decision.action) }} by {{ report.decision.actor.name }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="ai-column">
+                <span>AI assessment</span>
+
+                <template v-if="report.ai_assessment">
+                  <strong
+                    v-if="report.ai_assessment.status === 'completed'"
+                    class="ai-score"
+                  >
+                    {{ percent(report.ai_assessment.overall_confidence) }}
+                  </strong>
+
+                  <strong
+                    v-else-if="['queued', 'processing'].includes(report.ai_assessment.status)"
+                    class="ai-state processing"
+                  >
+                    <LoaderCircle :size="14" class="spinning" />
+                    {{ statusLabel(report.ai_assessment.status) }}
+                  </strong>
+
+                  <strong
+                    v-else
+                    class="ai-state"
+                    :class="report.ai_assessment.status"
+                  >
+                    {{ statusLabel(report.ai_assessment.status) }}
+                  </strong>
+
+                  <small v-if="report.ai_assessment.suggested_priority">
+                    Suggested
+                    {{ capitalize(report.ai_assessment.suggested_priority) }}
+                  </small>
+                  <small
+                    v-else-if="report.ai_assessment.status === 'no_visual_evidence'"
+                  >
+                    Score N/A
+                  </small>
+                </template>
+
+                <template v-else>
+                  <strong class="ai-state">Not loaded</strong>
+                </template>
+              </div>
+
+              <ChevronRight :size="18" class="chev" />
+            </RouterLink>
+
+            <div v-if="!reports.length" class="empty">
+              <Inbox :size="34" />
+              <h3>No reports match these filters</h3>
+              <p>
+                New citizen, guest, and manually encoded reports will appear
+                here.
+              </p>
+            </div>
+          </template>
+        </section>
+      </main>
+
+      <NotificationModal
+        v-model="notice.open"
+        :variant="notice.variant"
+        :title="notice.title"
+        :message="notice.message"
+      />
     </div>
   </AdminLayout>
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from "vue";
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+} from "vue";
+import { RouterLink } from "vue-router";
+import {
+  ChevronRight,
+  Clock3,
+  Flame,
+  Inbox,
+  LoaderCircle,
+  MapPin,
+  Paperclip,
+  Plus,
+  Search,
+  ShieldCheck,
+  UserRoundCheck,
+} from "lucide-vue-next";
 import AdminLayout from "../layouts/AdminLayout.vue";
 import PageHeaderBar from "../components/PageHeaderBar.vue";
-import { Download, BarChart3, TrendingUp } from "lucide-vue-next";
-import Chart from "chart.js/auto";
+import StatusBadge from "../components/StatusBadge.vue";
+import NotificationModal from "../components/NotificationModal.vue";
+import { useTheme } from "../composables/useTheme";
+import { useAuth } from "../composables/useAuth";
+import { fetchAdminReports } from "../services/reports";
+import { subscribeOperations } from "../realtime/echo";
+import {
+  firstApiError,
+  formatDateTime,
+} from "../utils/incidentUi";
 
-const theme = ref("light");
-const stats = ref({
-  totalIncidents: 1243,
-  thisMonth: 87,
-  avgResponse: 8.5,
-  resolutionRate: 94,
+const { theme, toggleTheme } = useTheme();
+const { can } = useAuth();
+
+const reports = ref([]);
+const counts = reactive({});
+const initialLoading = ref(true);
+const refreshing = ref(false);
+
+const filters = reactive({
+  search: "",
+  status: "",
+  source: "",
 });
 
-const reportData = ref([
-  { date: "2026-02-15", incidents: 12, avgResponse: "8.2 min", resolved: 11 },
-  { date: "2026-02-14", incidents: 15, avgResponse: "7.8 min", resolved: 14 },
-  { date: "2026-02-13", incidents: 9, avgResponse: "9.1 min", resolved: 8 },
-  { date: "2026-02-12", incidents: 18, avgResponse: "8.5 min", resolved: 17 },
-  { date: "2026-02-11", incidents: 11, avgResponse: "7.9 min", resolved: 10 },
+const notice = reactive({
+  open: false,
+  variant: "error",
+  title: "",
+  message: "",
+});
+
+let off = null;
+
+const statCards = computed(() => [
+  { key: "pending", label: "Pending", value: counts.pending || 0 },
+  {
+    key: "under_review",
+    label: "Under Review",
+    value: counts.under_review || 0,
+  },
+  {
+    key: "needs_information",
+    label: "Needs Information",
+    value: counts.needs_information || 0,
+  },
+  { key: "verified", label: "Verified", value: counts.verified || 0 },
+  { key: "rejected", label: "Rejected", value: counts.rejected || 0 },
 ]);
 
-const toggleTheme = () => {
-  const newTheme = theme.value === "light" ? "dark" : "light";
-  theme.value = newTheme;
-  localStorage.setItem("theme", newTheme);
-  document.documentElement.setAttribute("data-theme", newTheme);
-};
+function sourceLabel(value) {
+  return (value || "unknown")
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+}
 
-const exportData = () => {
-  // TODO: Implement export functionality
-  alert("Export functionality coming soon!");
-};
+function statusLabel(status) {
+  return {
+    queued: "Queued",
+    processing: "Analyzing",
+    completed: "Completed",
+    no_visual_evidence: "No image",
+    model_unavailable: "Model unavailable",
+    failed: "Failed",
+  }[status] || "Unknown";
+}
 
-onMounted(() => {
-  const savedTheme = localStorage.getItem("theme") || "light";
-  theme.value = savedTheme;
-  document.documentElement.setAttribute("data-theme", savedTheme);
-  initCharts();
-});
+function percent(value) {
+  if (value == null) return "—";
+  return `${Math.round(Number(value) * 100)}%`;
+}
 
-let incidentsByTypeChart = null;
-let responseTimesChart = null;
+function capitalize(value) {
+  const text = String(value || "");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
-const initCharts = () => {
-  // Sample data for incident types
-  const typeLabels = ["House", "Kitchen", "Vehicle", "Brush", "Apartment"];
-  const typeData = [30, 20, 12, 8, 17];
-
-  const ctx1 = document.getElementById("incidentsByTypeChart");
-  if (ctx1) {
-    incidentsByTypeChart = new Chart(ctx1.getContext("2d"), {
-      type: "bar",
-      data: {
-        labels: typeLabels,
-        datasets: [
-          {
-            label: "Incidents",
-            data: typeData,
-            backgroundColor: "rgba(255,68,68,0.8)",
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-        },
-      },
-    });
+async function load(silent = false) {
+  if (silent) {
+    refreshing.value = true;
+  } else if (!reports.value.length) {
+    initialLoading.value = true;
   }
 
-  // Response times line chart using reportData
-  const labels = reportData.value.map((r) => r.date).reverse();
-  const respData = reportData.value
-    .map((r) => parseFloat(String(r.avgResponse).replace(/[^0-9.]/g, "")))
-    .reverse();
-
-  const ctx2 = document.getElementById("responseTimesChart");
-  if (ctx2) {
-    responseTimesChart = new Chart(ctx2.getContext("2d"), {
-      type: "line",
-      data: {
-        labels,
-        datasets: [
-          {
-            label: "Avg Response (min)",
-            data: respData,
-            borderColor: "#ff4444",
-            backgroundColor: "rgba(255,68,68,0.12)",
-            tension: 0.3,
-            fill: true,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-      },
+  try {
+    const data = await fetchAdminReports({
+      search: filters.search || undefined,
+      status: filters.status || undefined,
+      source: filters.source || undefined,
+      per_page: 80,
     });
-  }
-};
 
-onBeforeUnmount(() => {
-  if (incidentsByTypeChart) incidentsByTypeChart.destroy();
-  if (responseTimesChart) responseTimesChart.destroy();
+    reports.value = data.reports || [];
+    Object.assign(counts, data.counts || {});
+  } catch (error) {
+    Object.assign(notice, {
+      open: true,
+      variant: "error",
+      title: "Unable to load reports",
+      message: firstApiError(
+        error,
+        "The BFP report queue could not be loaded.",
+      ),
+    });
+  } finally {
+    initialLoading.value = false;
+    refreshing.value = false;
+  }
+}
+
+function setStatus(status) {
+  filters.status = filters.status === status ? "" : status;
+  load(false);
+}
+
+onMounted(async () => {
+  await load(false);
+
+  off = subscribeOperations({
+    onReport: () => load(true),
+  });
 });
+
+onBeforeUnmount(() => off?.());
 </script>
 
 <style scoped>
-.admin-page {
+.page {
   display: flex;
-  flex-direction: column;
   height: 100vh;
-  background-color: var(--bg-primary);
+  flex-direction: column;
   overflow-y: auto;
-}
-
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.header-left h1 {
-  margin: 0;
-  font-size: 1.75rem;
+  background: var(--bg-primary);
   color: var(--text-primary);
-  font-weight: 700;
 }
 
-.menu-btn {
-  display: none;
-  background: none;
-  border: 1px solid var(--border-light);
-  border-radius: 6px;
-  padding: 0.5rem;
-  cursor: pointer;
-  color: var(--text-primary);
-  transition: all 0.2s ease;
-  justify-content: center;
-  align-items: center;
-}
-
-.menu-btn:hover {
-  background-color: var(--bg-primary);
-  border-color: #ff4444;
-  color: #ff4444;
-}
-
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.action-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.65rem 1.25rem;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  font-weight: 600;
-  transition: all 0.2s ease;
-  font-size: 0.9rem;
-}
-
-.action-btn.primary {
-  background-color: #ff4444;
-  color: white;
-}
-
-.action-btn.primary:hover {
-  background-color: #ff2222;
-  transform: translateY(-1px);
-}
-
-.theme-toggle-btn {
-  background: none;
-  border: 1px solid var(--border-light);
-  border-radius: 6px;
-  padding: 0.5rem;
-  cursor: pointer;
-  color: var(--text-primary);
-  transition: all 0.2s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.theme-toggle-btn:hover {
-  background-color: var(--bg-primary);
-  border-color: #ff4444;
-  color: #ff4444;
-}
-
-.page-content {
-  flex: 1;
+.content {
+  width: min(1250px, 100%);
+  min-width: 0;
+  margin: auto;
   padding: 2rem;
 }
 
-.analytics-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 1.5rem;
-  margin-bottom: 2rem;
+.encode {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.58rem 0.7rem;
+  border-radius: 9px;
+  background: #ff4444;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 750;
 }
 
-.card {
-  background-color: var(--bg-secondary);
+.stats {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.7rem;
+  margin-bottom: 1rem;
+}
+
+.stats button {
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem;
   border: 1px solid var(--border-light);
-  border-radius: 8px;
-  padding: 1.5rem;
+  border-radius: 12px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.stats button.active {
+  border-color: rgba(255, 68, 68, 0.35);
+  background: rgba(255, 68, 68, 0.07);
+}
+
+.stats span {
+  color: var(--text-secondary);
+  font-size: 0.73rem;
+}
+
+.stats strong {
+  font-size: 1.35rem;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: 1fr 190px 180px;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.65rem;
+  border: 1px solid var(--border-light);
+  border-radius: 9px;
+  background: var(--bg-secondary);
+}
+
+.search input,
+.filters select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.65rem;
+  border: 1px solid var(--border-light);
+  border-radius: 9px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+.search input {
+  border: 0;
+  outline: 0;
+  padding-left: 0;
+}
+
+.queue {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.report {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 150px auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.9rem;
+  border: 1px solid var(--border-light);
+  border-radius: 13px;
+  background: var(--bg-secondary);
+  color: inherit;
+  text-decoration: none;
+}
+
+.report:hover:not(.skeleton-report) {
+  border-color: rgba(255, 68, 68, 0.28);
+}
+
+.severity {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 11px;
+  background: rgba(255, 68, 68, 0.09);
+  color: #ff4444;
+}
+
+.severity.critical {
+  background: rgba(220, 38, 38, 0.15);
+  color: #dc2626;
+}
+
+.severity.high {
+  background: rgba(249, 115, 22, 0.14);
+  color: #ea580c;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.7rem;
+}
+
+.ref {
+  color: #ff4444;
+  font-size: 0.67rem;
+  font-weight: 800;
+}
+
+.head h3 {
+  margin: 0.15rem 0 0.3rem;
+}
+
+.main > p {
+  display: -webkit-box;
+  margin: 0 0 0.45rem;
+  overflow: hidden;
+  color: var(--text-secondary);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.meta {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  color: var(--text-secondary);
+  font-size: 0.73rem;
+}
+
+.meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.claim-chip { color:#b45309; }
+.decision-chip { color:#15803d; }
+
+.ai-column {
+  min-width: 0;
+  padding-left: 0.8rem;
+  border-left: 1px solid var(--border-light);
+}
+
+.ai-column > span {
+  display: block;
+  color: var(--text-tertiary);
+  font-size: 0.62rem;
+  font-weight: 750;
+}
+
+.ai-column > strong {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  margin-top: 0.18rem;
+  font-size: 0.83rem;
+}
+
+.ai-column > small {
+  display: block;
+  margin-top: 0.18rem;
+  color: var(--text-tertiary);
+  font-size: 0.62rem;
+}
+
+.ai-score {
+  color: #dc2626;
+  font-size: 1.15rem !important;
+}
+
+.ai-state.processing {
+  color: #2563eb;
+}
+
+.ai-state.failed,
+.ai-state.model_unavailable {
+  color: #dc2626;
+}
+
+.ai-state.no_visual_evidence {
+  color: #64748b;
+}
+
+.chev {
+  align-self: center;
+  color: var(--text-secondary);
+}
+
+.empty {
+  display: grid;
+  min-height: 280px;
+  place-items: center;
+  color: var(--text-secondary);
   text-align: center;
 }
 
-.card h3 {
-  margin: 0 0 0.5rem 0;
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-  font-weight: 600;
-  text-transform: uppercase;
-}
-
-.card .value {
-  margin: 0.5rem 0;
-  font-size: 2.5rem;
-  color: #ff4444;
-  font-weight: 700;
-}
-
-.card .label {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 0.85rem;
-}
-
-.report-section {
-  margin-bottom: 2rem;
-}
-
-.report-section h2 {
-  margin: 0 0 1rem 0;
+.empty h3 {
+  margin-bottom: 0;
   color: var(--text-primary);
-  font-size: 1.3rem;
 }
 
-.chart-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 3rem;
-  background-color: var(--bg-secondary);
-  border: 2px dashed var(--border-light);
-  border-radius: 8px;
-  color: var(--text-secondary);
+.skeleton {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--bg-tertiary);
 }
 
-.chart-card {
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--border-light);
-  border-radius: 8px;
-  padding: 1rem;
-  height: 320px;
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(148, 163, 184, 0.16),
+    transparent
+  );
+  animation: shimmer 1.2s infinite;
 }
 
-.chart-card canvas {
-  width: 100% !important;
-  height: 100% !important;
+.stat-number {
+  width: 32px;
+  height: 25px;
 }
 
-.chart-placeholder svg {
-  margin-bottom: 1rem;
-  opacity: 0.5;
+.severity-placeholder {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
 }
 
-.table-wrapper {
-  overflow-x: auto;
-  border-radius: 8px;
-  border: 1px solid var(--border-light);
+.skeleton-copy {
+  min-width: 0;
+  flex: 1;
 }
 
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  background-color: var(--bg-secondary);
+.line {
+  height: 11px;
 }
 
-.data-table thead {
-  background-color: var(--bg-primary);
-  border-bottom: 2px solid var(--border-light);
+.ref-placeholder {
+  width: 38%;
 }
 
-.data-table th {
-  padding: 1rem;
-  text-align: left;
-  color: var(--text-primary);
-  font-weight: 600;
-  font-size: 0.9rem;
+.title-placeholder {
+  width: 62%;
+  height: 18px;
+  margin-top: 0.3rem;
 }
 
-.data-table td {
-  padding: 1rem;
-  border-bottom: 1px solid var(--border-light);
-  color: var(--text-secondary);
+.description-placeholder {
+  width: 87%;
+  margin: 0.48rem 0;
 }
 
-.data-table tbody tr:hover {
-  background-color: var(--bg-primary);
+.meta-placeholder {
+  width: 58%;
 }
 
-@media (max-width: 768px) {
-  .page-header-bar {
-    flex-direction: row;
-    gap: 0.5rem;
-    padding: 1rem 1.5rem;
-    flex-wrap: wrap;
+.status-placeholder {
+  width: 74px;
+  height: 25px;
+  border-radius: 999px;
+}
+
+.ai-placeholder {
+  width: 90px;
+  height: 23px;
+  margin-top: 0.3rem;
+}
+
+.spinning {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 900px) {
+  .content {
+    padding: 1rem;
   }
 
-  .header-left {
-    flex: 1;
-    min-width: 100%;
+  .stats {
+    grid-template-columns: repeat(2, 1fr);
   }
 
-  .header-left h1 {
-    font-size: 1.3rem;
+  .filters {
+    grid-template-columns: 1fr;
   }
 
-  .menu-btn {
-    display: flex;
+  .report {
+    grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
-  .header-right {
-    width: 100%;
-    justify-content: flex-end;
+  .ai-column {
+    grid-column: 2 / 3;
+    padding: 0.5rem 0 0;
+    border-top: 1px solid var(--border-light);
+    border-left: 0;
   }
 
-  .action-btn span {
+  .chev {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+}
+
+@media (max-width: 600px) {
+  .report {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .chev {
     display: none;
   }
 
-  .action-btn {
-    padding: 0.5rem 0.75rem;
-    font-size: 0.8rem;
+  .head {
+    flex-direction: column;
   }
 
-  .page-content {
-    padding: 1rem;
-  }
-
-  .analytics-grid {
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 1rem;
-  }
-
-  .card h3 {
-    font-size: 0.85rem;
-  }
-
-  .card .value {
-    font-size: 2rem;
-  }
-
-  .report-section {
-    margin-bottom: 1.5rem;
-  }
-
-  .report-section h2 {
-    font-size: 1.2rem;
-  }
-
-  .chart-placeholder {
-    padding: 1.5rem;
-  }
-
-  .data-table {
-    font-size: 0.8rem;
-  }
-
-  .data-table th,
-  .data-table td {
-    padding: 0.6rem 0.4rem;
-  }
-}
-
-@media (max-width: 480px) {
-  .page-header-bar {
-    padding: 0.75rem 1rem;
-  }
-
-  .header-left h1 {
-    font-size: 1.1rem;
-  }
-
-  .page-content {
-    padding: 0.75rem;
-  }
-
-  .analytics-grid {
+  .stats {
     grid-template-columns: 1fr;
-    gap: 0.75rem;
-  }
-
-  .card {
-    padding: 1rem;
-  }
-
-  .card .value {
-    font-size: 1.75rem;
-  }
-
-  .report-section {
-    margin-bottom: 1rem;
-  }
-
-  .report-section h2 {
-    font-size: 1rem;
-  }
-
-  .chart-placeholder {
-    padding: 1rem;
-  }
-
-  .data-table th,
-  .data-table td {
-    padding: 0.5rem 0.3rem;
-    font-size: 0.7rem;
   }
 }
 </style>

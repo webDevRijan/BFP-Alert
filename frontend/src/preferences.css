@@ -1,0 +1,24 @@
+html.large-text {
+  font-size: 112.5%;
+}
+
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+html.compact-layout .settings-card,
+html.compact-layout .settings-section {
+  padding: 1rem !important;
+}
+
+html.compact-layout .setting-row,
+html.compact-layout .toggle-item,
+html.compact-layout .setting-item {
+  padding-top: 0.65rem !important;
+  padding-bottom: 0.65rem !important;
+}

@@ -1,778 +1,563 @@
 <template>
   <AdminLayout v-slot="{ toggleSidebar }">
-    <div class="admin-dashboard">
-      <!-- Dashboard Header Bar -->
+    <div class="page">
       <PageHeaderBar
-        title="Dashboard"
+        title="BFP Operations Dashboard"
         :theme="theme"
-        :toggleSidebar="toggleSidebar"
-        :toggleTheme="toggleTheme"
-      />
+        :toggle-sidebar="toggleSidebar"
+        :toggle-theme="toggleTheme"
+      >
+        <template #actions>
+          <button class="action-btn" type="button" :disabled="refreshing" @click="load(false)">
+            <RefreshCw :size="16" :class="{ spinning: refreshing }" />
+            Refresh
+          </button>
+        </template>
+      </PageHeaderBar>
 
-      <!-- Dashboard Content Wrapper -->
-      <div class="dashboard-content-wrapper">
-        <!-- Page Header -->
-        <div class="dashboard-header">
-          <p>Real-time monitoring and management of fire incidents</p>
-        </div>
-
-        <!-- Summary Stats -->
-        <div class="stats-grid">
-          <div class="stat-card open-incidents">
-            <div class="stat-icon">
-              <AlertCircle size="28" />
-            </div>
-            <div class="stat-content">
-              <p class="stat-label">Open Incidents</p>
-              <p class="stat-value">{{ getOpenIncidentsCount() }}</p>
-            </div>
+      <main class="content">
+        <section class="dashboard-intro">
+          <div>
+            <span class="eyebrow">Operational overview</span>
+            <h2>Monitor reports, incidents, and response activity</h2>
+            <p>
+              Verified incident information and incoming reports are presented in one
+              operational workspace for authorized BFP users.
+            </p>
           </div>
-          <div class="stat-card responding">
-            <div class="stat-icon">
-              <Zap size="28" />
-            </div>
-            <div class="stat-content">
-              <p class="stat-label">Responding</p>
-              <p class="stat-value">{{ getStatusCount("responding") }}</p>
-            </div>
+          <div class="live-chip">
+            <RadioTower :size="17" />
+            Realtime operations
           </div>
-          <div class="stat-card resolved">
-            <div class="stat-icon">
-              <CheckCircle size="28" />
-            </div>
-            <div class="stat-content">
-              <p class="stat-label">Resolved</p>
-              <p class="stat-value">{{ getResolvedToday() }}</p>
-            </div>
-          </div>
-          <div class="stat-card users">
-            <div class="stat-icon">
-              <Users size="28" />
-            </div>
-            <div class="stat-content">
-              <p class="stat-label">Total Users</p>
-              <p class="stat-value">{{ totalUsers }}</p>
-            </div>
-          </div>
-        </div>
+        </section>
 
-        <!-- Main Content Area -->
-        <div class="dashboard-content">
-          <!-- Map Section (Left) -->
-          <div class="map-container">
-            <div class="section-header">
-              <h2>Live Incident Map</h2>
+        <section class="stats" aria-label="Operational statistics">
+          <article v-for="card in cards" :key="card.label" class="stat-card">
+            <div class="stat-icon" :class="card.tone">
+              <component :is="card.icon" :size="19" />
             </div>
-            <div class="map-wrapper">
-              <Map
-                :latitude="mapCenter.lat"
-                :longitude="mapCenter.lon"
-                :incidents="allIncidents"
-              />
+            <div class="stat-copy">
+              <span>{{ card.label }}</span>
+              <strong v-if="!initialLoading">{{ card.value }}</strong>
+              <span v-else class="skeleton stat-value-skeleton"></span>
+              <small>{{ card.help }}</small>
             </div>
-          </div>
+          </article>
+        </section>
 
-          <!-- Incidents List (Right) -->
-          <div class="incidents-container">
-            <div class="section-header">
-              <h2>Recent Incidents</h2>
-              <select v-model="selectedStatus" class="status-filter">
-                <option value="all">All Status</option>
-                <option value="pending">Pending</option>
-                <option value="responding">Responding</option>
-                <option value="contained">Contained</option>
-                <option value="resolved">Resolved</option>
-              </select>
-            </div>
-
-            <div v-if="loading" class="incidents-list">
-              <div class="loading">
-                <div class="loading-spinner"></div>
-                <p>Loading incidents...</p>
-              </div>
-            </div>
-
-            <div
-              v-else-if="filteredIncidents.length === 0"
-              class="incidents-list"
-            >
-              <div class="no-data">
-                <p>No incidents found</p>
-              </div>
-            </div>
-
-            <div v-else class="incidents-list">
-              <div
-                v-for="incident in filteredIncidents.slice(0, 10)"
-                :key="incident.id"
-                class="incident-item"
-                @click="viewIncident(incident)"
-              >
-                <div class="incident-header">
-                  <span class="incident-id">#{{ incident.id }}</span>
-                  <span :class="['status-badge', incident.status]">
-                    {{ formatStatus(incident.status) }}
-                  </span>
+        <div class="dashboard-grid">
+          <section class="panel map-panel">
+            <div class="panel-head">
+              <div class="panel-title">
+                <div class="panel-icon tone-red"><MapPinned :size="19" /></div>
+                <div>
+                  <span class="section-eyebrow">GIS operations</span>
+                  <h3>Live incident map</h3>
+                  <p>Official verified incidents appear on the operational map.</p>
                 </div>
-                <p class="incident-title">{{ incident.title }}</p>
-                <p class="incident-location">
-                  <MapPin size="14" />
-                  {{ incident.location }}
-                </p>
-                <p class="incident-time">
-                  {{ formatDate(incident.created_at) }}
-                </p>
               </div>
+              <RouterLink to="/admin/incidents" class="panel-link">
+                Open incidents <ChevronRight :size="15" />
+              </RouterLink>
             </div>
-          </div>
-        </div>
 
-        <!-- Incident Details Modal -->
-        <Modal
-          :is-open="detailsModal"
-          :title="`Incident #${selectedIncident?.id}`"
-          @close="closeDetailsModal"
-        >
-          <div v-if="selectedIncident" class="incident-details">
-            <div class="detail-field">
-              <label>Title:</label>
-              <p>{{ selectedIncident.title }}</p>
+            <div v-if="initialLoading" class="skeleton map-skeleton"></div>
+            <IncidentMap v-else :incidents="activeIncidents" />
+          </section>
+
+          <section class="panel queue-panel">
+            <div class="panel-head">
+              <div class="panel-title">
+                <div class="panel-icon tone-orange"><ClipboardCheck :size="19" /></div>
+                <div>
+                  <span class="section-eyebrow">Report review</span>
+                  <h3>Verification queue</h3>
+                  <p>Newest citizen and guest reports awaiting BFP review.</p>
+                </div>
+              </div>
+              <RouterLink to="/admin/reports" class="panel-link">
+                View queue <ChevronRight :size="15" />
+              </RouterLink>
             </div>
-            <div class="detail-field">
-              <label>Location:</label>
-              <p>{{ selectedIncident.location }}</p>
+
+            <div v-if="initialLoading" class="queue-list" aria-label="Loading verification queue">
+              <article v-for="n in 5" :key="`queue-skeleton-${n}`" class="report-row skeleton-row">
+                <div class="report-row-icon tone-orange"><FileSearch :size="17" /></div>
+                <div class="report-copy">
+                  <span class="skeleton skeleton-ref"></span>
+                  <span class="skeleton skeleton-title"></span>
+                  <span class="skeleton skeleton-time"></span>
+                </div>
+                <span class="skeleton skeleton-status"></span>
+              </article>
             </div>
-            <div class="detail-field">
-              <label>Description:</label>
-              <p>{{ selectedIncident.description }}</p>
+
+            <div v-else-if="recentReports.length" class="queue-list">
+              <RouterLink
+                v-for="report in recentReports"
+                :key="report.id"
+                :to="`/admin/reports/${report.id}`"
+                class="report-row"
+              >
+                <div class="report-row-icon tone-orange"><FileSearch :size="17" /></div>
+                <div class="report-copy">
+                  <span>{{ report.reference_number }}</span>
+                  <strong>{{ report.title }}</strong>
+                  <small>{{ formatDateTime(report.submitted_at) }}</small>
+                </div>
+                <StatusBadge :status="report.verification_status" />
+                <ChevronRight :size="15" class="row-chevron" />
+              </RouterLink>
             </div>
-            <div class="detail-field">
-              <label>Severity:</label>
-              <p class="severity-badge" :class="selectedIncident.severity">
-                {{ selectedIncident.severity }}
-              </p>
+
+            <div v-else class="empty-state">
+              <ClipboardCheck :size="30" />
+              <strong>No incoming reports</strong>
+              <p>The verification queue is currently clear.</p>
             </div>
-            <div class="detail-field">
-              <label>Status:</label>
-              <select v-model="selectedIncident.status" class="form-control">
-                <option value="pending">Pending</option>
-                <option value="responding">Responding</option>
-                <option value="contained">Contained</option>
-                <option value="resolved">Resolved</option>
-              </select>
-            </div>
-            <div v-if="selectedIncident.photo" class="detail-field">
-              <label>Photo:</label>
-              <img
-                :src="selectedIncident.photo"
-                :alt="selectedIncident.title"
-                class="incident-photo"
-              />
-            </div>
-          </div>
-          <template #footer>
-            <button class="btn btn-primary" @click="saveIncidentChanges">
-              Save Changes
-            </button>
-            <button class="btn btn-outline" @click="closeDetailsModal">
-              Close
-            </button>
-          </template>
-        </Modal>
-      </div>
+          </section>
+        </div>
+      </main>
+
+      <NotificationModal
+        v-model="notice.open"
+        :variant="notice.variant"
+        :title="notice.title"
+        :message="notice.message"
+      />
     </div>
   </AdminLayout>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from "vue";
-import { AlertCircle, Zap, CheckCircle, Users, MapPin } from "lucide-vue-next";
-import { IncidentService } from "../services/incidents";
-import { formatDate } from "../utils/helpers";
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { RouterLink } from "vue-router";
+import {
+  CheckCircle2,
+  ChevronRight,
+  ClipboardCheck,
+  Clock3,
+  FileSearch,
+  Flame,
+  MapPinned,
+  RadioTower,
+  RefreshCw,
+  ShieldCheck,
+  Siren,
+  UsersRound,
+} from "lucide-vue-next";
 import AdminLayout from "../layouts/AdminLayout.vue";
 import PageHeaderBar from "../components/PageHeaderBar.vue";
-import Modal from "../components/Modal.vue";
-import Map from "../components/Map.vue";
+import IncidentMap from "../components/IncidentMap.vue";
+import StatusBadge from "../components/StatusBadge.vue";
+import NotificationModal from "../components/NotificationModal.vue";
+import { useTheme } from "../composables/useTheme";
+import { fetchAdminDashboard } from "../services/dashboard";
+import { subscribeOperations } from "../realtime/echo";
+import { firstApiError, formatDateTime } from "../utils/incidentUi";
 
-const allIncidents = ref([]);
-const loading = ref(true);
-const selectedStatus = ref("all");
-const detailsModal = ref(false);
-const selectedIncident = ref(null);
-const totalUsers = ref(150); // TODO: Fetch from API
-const mapCenter = reactive({ lat: 14.5995, lon: 120.9842 });
-const theme = ref(localStorage.getItem("theme") || "light");
+const { theme, toggleTheme } = useTheme();
+const stats = reactive({});
+const recentReports = ref([]);
+const activeIncidents = ref([]);
+const initialLoading = ref(true);
+const refreshing = ref(false);
+const notice = reactive({ open: false, variant: "error", title: "", message: "" });
+let off = null;
 
-const filteredIncidents = computed(() => {
-  if (selectedStatus.value === "all") {
-    return allIncidents.value;
+const cards = computed(() => [
+  {
+    label: "Active Incidents",
+    value: stats.active_incidents || 0,
+    icon: Flame,
+    tone: "tone-red",
+    help: "Verified incidents still open",
+  },
+  {
+    label: "Pending Verification",
+    value: stats.pending_verification || 0,
+    icon: Clock3,
+    tone: "tone-yellow",
+    help: "Reports awaiting BFP review",
+  },
+  {
+    label: "Responding",
+    value: stats.responding_incidents || 0,
+    icon: Siren,
+    tone: "tone-orange",
+    help: "Units currently responding",
+  },
+  {
+    label: "Contained",
+    value: stats.contained_incidents || 0,
+    icon: ShieldCheck,
+    tone: "tone-blue",
+    help: "Incidents marked contained",
+  },
+  {
+    label: "Resolved",
+    value: stats.resolved_incidents || 0,
+    icon: CheckCircle2,
+    tone: "tone-green",
+    help: "Completed incident records",
+  },
+  {
+    label: "Personnel",
+    value: stats.available_personnel || 0,
+    icon: UsersRound,
+    tone: "tone-purple",
+    help: "Available operational personnel",
+  },
+]);
+
+async function load(silent = false) {
+  if (silent) refreshing.value = true;
+  else if (!initialLoading.value) refreshing.value = true;
+
+  try {
+    const data = await fetchAdminDashboard();
+    Object.assign(stats, data.stats || {});
+    recentReports.value = data.recent_reports || [];
+    activeIncidents.value = data.active_incidents || [];
+  } catch (error) {
+    Object.assign(notice, {
+      open: true,
+      variant: "error",
+      title: "Unable to load dashboard",
+      message: firstApiError(error, "Operational dashboard data could not be loaded."),
+    });
+  } finally {
+    initialLoading.value = false;
+    refreshing.value = false;
   }
-  return allIncidents.value.filter((i) => i.status === selectedStatus.value);
-});
-
-const toggleTheme = () => {
-  theme.value = theme.value === "light" ? "dark" : "light";
-  localStorage.setItem("theme", theme.value);
-  document.documentElement.setAttribute("data-theme", theme.value);
-};
+}
 
 onMounted(async () => {
-  const savedTheme = localStorage.getItem("theme") || "light";
-  document.documentElement.setAttribute("data-theme", savedTheme);
-  theme.value = savedTheme;
-  await loadIncidents();
+  await load(false);
+  off = subscribeOperations({
+    onReport: () => load(true),
+    onIncident: () => load(true),
+  });
 });
 
-const loadIncidents = async () => {
-  try {
-    const data = await IncidentService.getIncidents();
-    allIncidents.value = data;
-  } catch (error) {
-    console.error("Error loading incidents:", error);
-  } finally {
-    loading.value = false;
-  }
-};
-
-const formatStatus = (status) => {
-  const map = {
-    all: "All Incidents",
-    pending: "Pending",
-    responding: "Responding",
-    contained: "Contained",
-    resolved: "Resolved",
-  };
-  return map[status];
-};
-
-const getStatusCount = (status) => {
-  return allIncidents.value.filter((i) => i.status === status).length;
-};
-
-const getOpenIncidentsCount = () => {
-  return allIncidents.value.filter(
-    (i) => i.status === "pending" || i.status === "responding",
-  ).length;
-};
-
-const getResolvedToday = () => {
-  const today = new Date().toDateString();
-  return allIncidents.value.filter((i) => {
-    return (
-      i.status === "resolved" && new Date(i.updated_at).toDateString() === today
-    );
-  }).length;
-};
-
-const viewIncident = (incident) => {
-  selectedIncident.value = { ...incident };
-  detailsModal.value = true;
-};
-
-const closeDetailsModal = () => {
-  detailsModal.value = false;
-  selectedIncident.value = null;
-};
-
-const saveIncidentChanges = async () => {
-  try {
-    await IncidentService.updateIncident(
-      selectedIncident.value.id,
-      selectedIncident.value,
-    );
-    await loadIncidents();
-    closeDetailsModal();
-  } catch (error) {
-    console.error("Error saving incident:", error);
-  }
-};
+onBeforeUnmount(() => off?.());
 </script>
 
 <style scoped>
-.admin-dashboard {
+.page {
   display: flex;
   flex-direction: column;
-  min-height: 100vh; /* allow page to scroll naturally */
-  background-color: var(--bg-primary);
+  height: 100vh;
+  overflow-y: auto;
+  background: var(--bg-primary);
+  color: var(--text-primary);
 }
 
-/* Content Wrapper: NO internal scroll */
-.dashboard-content-wrapper {
-  flex: 1;
-  padding: 2rem;
-  background-color: var(--bg-primary);
+.content {
+  width: min(1320px, 100%);
+  min-width: 0;
+  margin: 0 auto;
+  padding: 1.4rem clamp(1rem, 2.4vw, 1.6rem) 2rem;
 }
 
-.dashboard-header {
-  margin-bottom: 2rem;
+.dashboard-intro,
+.panel,
+.stat-card {
+  border: 1px solid var(--border-light);
+  background: var(--bg-secondary);
+  box-shadow: var(--shadow-sm);
 }
 
-.dashboard-header p {
+.dashboard-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+  padding: 1rem 1.05rem;
+  border-radius: 15px;
+}
+
+.eyebrow,
+.section-eyebrow {
+  display: block;
+  color: #ff4444;
+  font-size: 0.66rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dashboard-intro h2 {
+  margin: 0.16rem 0 0.25rem;
+  font-size: clamp(1.15rem, 2.7vw, 1.55rem);
+}
+
+.dashboard-intro p,
+.panel-head p,
+.empty-state p {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 1rem;
+  font-size: 0.76rem;
+  line-height: 1.45;
 }
 
-/* Stats Grid */
-.stats-grid {
+.live-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  padding: 0.42rem 0.58rem;
+  border: 1px solid rgba(22, 163, 74, 0.2);
+  border-radius: 999px;
+  background: rgba(22, 163, 74, 0.07);
+  color: #16a34a;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1.5rem;
-  margin-bottom: 2rem;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.68rem;
+  margin-bottom: 0.9rem;
 }
 
 .stat-card {
   display: flex;
+  min-width: 0;
   align-items: center;
-  gap: 1.25rem;
-  background-color: var(--bg-secondary);
-  padding: 1.5rem;
-  border-radius: 12px;
-  border: 1px solid var(--border-light);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-  transition: all 0.3s ease;
+  gap: 0.62rem;
+  padding: 0.8rem;
+  border-radius: 13px;
 }
 
-.stat-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-}
-
-.stat-card.open-incidents .stat-icon {
-  color: #ff6b6b;
-  background-color: rgba(255, 107, 107, 0.1);
-}
-
-.stat-card.responding .stat-icon {
-  color: #ffa500;
-  background-color: rgba(255, 165, 0, 0.1);
-}
-
-.stat-card.resolved .stat-icon {
-  color: #51cf66;
-  background-color: rgba(81, 207, 102, 0.1);
-}
-
-.stat-card.users .stat-icon {
-  color: #4dabf7;
-  background-color: rgba(77, 171, 247, 0.1);
-}
-
-.stat-icon {
-  display: flex;
+.stat-icon,
+.panel-icon,
+.report-row-icon {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 60px;
-  height: 60px;
-  border-radius: 12px;
   flex-shrink: 0;
 }
 
-.stat-content {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.stat-label {
-  font-size: 0.9rem;
-  color: var(--text-secondary);
-  font-weight: 500;
-  margin: 0;
-}
-
-.stat-value {
-  font-size: 2rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-/* Dashboard Content */
-.dashboard-content {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 2rem;
-  min-height: 600px;
-}
-
-/* Map Container */
-.map-container {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  background-color: var(--bg-secondary);
+.stat-icon {
+  width: 39px;
+  height: 39px;
   border-radius: 12px;
-  border: 1px solid var(--border-light);
-  padding: 1.5rem;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
 }
 
-.map-wrapper {
-  width: 100%;
-  height: 450px;
-  border-radius: 8px;
+.stat-copy {
+  min-width: 0;
+}
+
+.stat-copy span:first-child,
+.stat-copy small {
+  display: block;
+  color: var(--text-tertiary);
+}
+
+.stat-copy span:first-child {
+  font-size: 0.64rem;
+  font-weight: 760;
+}
+
+.stat-copy strong {
+  display: block;
+  margin-top: 0.08rem;
+  font-size: 1.3rem;
+  line-height: 1.1;
+}
+
+.stat-copy small {
   overflow: hidden;
+  margin-top: 0.12rem;
+  font-size: 0.58rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* Incidents Container */
-.incidents-container {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  background-color: var(--bg-secondary);
-  border-radius: 12px;
-  border: 1px solid var(--border-light);
-  padding: 1.5rem;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(315px, 0.7fr);
+  gap: 0.9rem;
+  align-items: start;
 }
 
-.section-header {
+.panel {
+  min-width: 0;
+  padding: 0.95rem;
+  border-radius: 15px;
+}
+
+.panel-head {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
+  gap: 0.7rem;
+  margin-bottom: 0.78rem;
 }
 
-.section-header h2 {
-  margin: 0;
-  font-size: 1.25rem;
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.status-filter {
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--border-light);
-  border-radius: 6px;
-  background-color: var(--bg-primary);
-  color: var(--text-primary);
-  font-size: 0.9rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.status-filter:hover,
-.status-filter:focus {
-  border-color: #ff4444;
-  outline: none;
-}
-
-/* Incidents List */
-.incidents-list {
+.panel-title {
   display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  max-height: 500px;
-  flex: 1;
-  overflow-y: auto;
-}
-
-.incident-item {
-  padding: 1rem;
-  border: 1px solid var(--border-light);
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.incident-item:hover {
-  background-color: var(--bg-primary);
-  border-color: #ff4444;
-}
-
-.incident-header {
-  display: flex;
-  justify-content: space-between;
+  min-width: 0;
+  gap: 0.55rem;
   align-items: center;
-  margin-bottom: 0.5rem;
 }
 
-.incident-id {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--text-secondary);
+.panel-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
 }
 
-.status-badge {
-  display: inline-block;
-  padding: 0.25rem 0.75rem;
-  border-radius: 20px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
+.panel-head h3 {
+  margin: 0.08rem 0 0.15rem;
+  font-size: 0.94rem;
 }
 
-.status-badge.pending {
-  background-color: #fff4e6;
-  color: #ff8c00;
-}
-
-.status-badge.responding {
-  background-color: #ffe6e6;
+.panel-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex-shrink: 0;
   color: #ff4444;
+  text-decoration: none;
+  font-size: 0.7rem;
+  font-weight: 800;
 }
 
-.status-badge.contained {
-  background-color: #e6f4ff;
-  color: #0066cc;
+.queue-list {
+  display: grid;
+  gap: 0.42rem;
 }
 
-.status-badge.resolved {
-  background-color: #e6ffe6;
-  color: #00aa00;
-}
-
-.incident-title {
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0.25rem 0;
-  font-size: 0.95rem;
-}
-
-.incident-location {
-  display: flex;
-  align-items: center;
+.report-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   gap: 0.5rem;
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-  margin: 0.5rem 0 0.25rem 0;
+  align-items: center;
+  min-width: 0;
+  padding: 0.6rem;
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  background: var(--bg-primary);
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.18s ease, border-color 0.18s ease;
 }
 
-.incident-time {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  margin: 0;
+.report-row:hover:not(.skeleton-row) {
+  transform: translateY(-1px);
+  border-color: rgba(255, 68, 68, 0.28);
 }
 
-.loading {
+.report-row-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.report-copy {
   display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.report-copy > span:not(.skeleton) {
+  color: #ff4444;
+  font-size: 0.62rem;
+  font-weight: 820;
+}
+
+.report-copy strong {
+  overflow: hidden;
+  margin-top: 0.08rem;
+  font-size: 0.73rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-copy small {
+  margin-top: 0.12rem;
+  color: var(--text-tertiary);
+  font-size: 0.6rem;
+}
+
+.row-chevron {
+  color: var(--text-tertiary);
+}
+
+.empty-state {
+  display: flex;
+  min-height: 260px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 3rem 1rem;
-  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px dashed var(--border-light);
+  border-radius: 11px;
+  background: var(--bg-primary);
+  color: var(--text-secondary);
   text-align: center;
 }
 
-.loading-spinner {
-  width: 40px;
-  height: 40px;
-  border: 3px solid var(--border-light);
-  border-top-color: #ff4444;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.no-data {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-  text-align: center;
-  color: var(--text-secondary);
-}
-
-/* Incident Details Modal */
-.incident-details {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.detail-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.detail-field label {
-  font-weight: 600;
+.empty-state strong {
+  margin-top: 0.45rem;
   color: var(--text-primary);
-  font-size: 0.95rem;
 }
 
-.detail-field p {
-  margin: 0;
-  color: var(--text-secondary);
+.tone-red { color: #dc2626; background: rgba(220, 38, 38, 0.09); }
+.tone-orange { color: #ea580c; background: rgba(234, 88, 12, 0.09); }
+.tone-yellow { color: #ca8a04; background: rgba(202, 138, 4, 0.09); }
+.tone-blue { color: #2563eb; background: rgba(37, 99, 235, 0.09); }
+.tone-green { color: #16a34a; background: rgba(22, 163, 74, 0.09); }
+.tone-purple { color: #7c3aed; background: rgba(124, 58, 237, 0.09); }
+
+.skeleton {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--bg-tertiary);
 }
 
-.severity-badge {
-  display: inline-block;
-  width: fit-content;
-  padding: 0.5rem 1rem;
-  border-radius: 6px;
-  font-weight: 600;
-  font-size: 0.9rem;
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.16), transparent);
+  animation: shimmer 1.2s infinite;
 }
 
-.severity-badge.low {
-  background-color: #e6ffe6;
-  color: #00aa00;
+.stat-value-skeleton { width: 42px; height: 22px; margin-top: 0.16rem; }
+.map-skeleton { width: 100%; height: 470px; border-radius: 12px; }
+.skeleton-ref { width: 88px; height: 8px; }
+.skeleton-title { width: 82%; height: 12px; margin-top: 0.3rem; }
+.skeleton-time { width: 105px; height: 8px; margin-top: 0.3rem; }
+.skeleton-status { width: 70px; height: 23px; border-radius: 999px; }
+
+.spinning { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes shimmer { to { transform: translateX(100%); } }
+
+@media (max-width: 1120px) {
+  .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dashboard-grid { grid-template-columns: 1fr; }
 }
 
-.severity-badge.medium {
-  background-color: #fff4e6;
-  color: #ff8c00;
+@media (max-width: 700px) {
+  .content { padding: 1rem; }
+  .dashboard-intro { align-items: flex-start; flex-direction: column; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .panel-head { align-items: flex-start; }
 }
 
-.severity-badge.high {
-  background-color: #ffe6e6;
-  color: #ff4444;
-}
-
-.incident-photo {
-  width: 100%;
-  border-radius: 8px;
-  max-height: 300px;
-  object-fit: cover;
-}
-
-.form-control {
-  padding: 0.75rem;
-  border: 1px solid var(--border-light);
-  border-radius: 6px;
-  font-size: 0.95rem;
-  font-family: inherit;
-  color: var(--text-primary);
-  background-color: var(--bg-primary);
-}
-
-.form-control:focus {
-  outline: none;
-  border-color: #ff4444;
-  box-shadow: 0 0 0 2px rgba(255, 68, 68, 0.1);
-}
-
-/* Responsive */
-@media (max-width: 1200px) {
-  .dashboard-content {
-    grid-template-columns: 1fr;
-  }
-
-  .map-wrapper {
-    height: 350px;
-  }
-}
-
-@media (max-width: 768px) {
-  .dashboard-content-wrapper {
-    padding: 1rem;
-  }
-
-  .dashboard-header {
-    margin-bottom: 1rem;
-  }
-
-  .dashboard-header p {
-    font-size: 0.9rem;
-  }
-
-  .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 1rem;
-    margin-bottom: 1rem;
-  }
-
-  .stat-card {
-    flex-direction: column;
-    text-align: center;
-    padding: 1rem;
-  }
-
-  .stat-icon {
-    margin-bottom: 0.5rem;
-  }
-
-  .stat-label {
-    font-size: 0.8rem;
-  }
-
-  .stat-value {
-    font-size: 1.5rem;
-  }
-
-  .dashboard-content {
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-  }
-
-  .section-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1rem;
-  }
-
-  .section-header h2 {
-    font-size: 1.1rem;
-  }
-
-  .status-filter {
-    width: 100%;
-  }
-
-  .map-wrapper {
-    height: 300px;
-  }
-
-  .incidents-list {
-    max-height: 300px;
-  }
-}
-
-@media (max-width: 480px) {
-  .dashboard-content-wrapper {
-    padding: 0.75rem;
-  }
-
-  .stats-grid {
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
-  }
-
-  .stat-card {
-    padding: 0.75rem;
-  }
-
-  .stat-label {
-    font-size: 0.75rem;
-  }
-
-  .stat-value {
-    font-size: 1.3rem;
-  }
-
-  .section-header h2 {
-    font-size: 1rem;
-  }
-
-  .map-wrapper {
-    height: 250px;
-  }
-
-  .incidents-list {
-    max-height: 250px;
-  }
-
-  .incident-item {
-    padding: 0.5rem;
-  }
-
-  .incident-id {
-    font-size: 0.75rem;
-  }
-
-  .incident-title,
-  .incident-location,
-  .incident-time {
-    font-size: 0.8rem;
-  }
+@media (max-width: 470px) {
+  .stats { grid-template-columns: 1fr; }
+  .report-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .report-row > :deep(.status-badge) { grid-column: 2; justify-self: start; }
+  .row-chevron { grid-column: 3; grid-row: 1 / 3; }
 }
 </style>

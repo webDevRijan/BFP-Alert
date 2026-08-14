@@ -1,537 +1,543 @@
 <template>
   <AdminLayout v-slot="{ toggleSidebar }">
-    <div class="admin-page">
-      <!-- Header Bar -->
+    <div class="page">
       <PageHeaderBar
-        title="Profile"
+        title="BFP Profile"
         :theme="theme"
-        :toggleSidebar="toggleSidebar"
-        :toggleTheme="toggleTheme"
+        :toggle-sidebar="toggleSidebar"
+        :toggle-theme="toggleTheme"
       />
 
-      <!-- Content -->
-      <div class="page-content">
-        <div class="profile-container">
-          <!-- Profile Header -->
-          <div class="profile-header">
-            <div class="avatar">
-              <User size="64" />
-            </div>
-            <div class="profile-info">
-              <h2>Admin User</h2>
-              <p class="role">Administrator</p>
-              <p class="email">admin@bfp-alert.local</p>
-            </div>
+      <main class="content">
+        <section class="identity-card">
+          <div class="identity-icon tone-red"><UserRound :size="24" /></div>
+          <div class="identity-copy">
+            <span class="eyebrow">BFP account</span>
+            <template v-if="profileLoading">
+              <span class="skeleton name-skeleton"></span>
+              <span class="skeleton email-skeleton"></span>
+            </template>
+            <template v-else>
+              <h2>{{ profile.name || "BFP User" }}</h2>
+              <p><Mail :size="14" /> {{ profile.email || "No email available" }}</p>
+            </template>
           </div>
+          <span class="role-chip"><ShieldCheck :size="14" /> {{ userRoleLabel }}</span>
+        </section>
 
-          <!-- Profile Form -->
-          <div class="profile-form">
-            <h3>Personal Information</h3>
-
-            <div class="form-group">
-              <label>Full Name</label>
-              <input
-                type="text"
-                v-model="profile.fullName"
-                class="input-field"
-              />
-            </div>
-
-            <div class="form-group">
-              <label>Email</label>
-              <input type="email" v-model="profile.email" class="input-field" />
-            </div>
-
-            <div class="form-group">
-              <label>Phone Number</label>
-              <input type="tel" v-model="profile.phone" class="input-field" />
-            </div>
-
-            <div class="form-group">
-              <label>Department</label>
-              <input
-                type="text"
-                v-model="profile.department"
-                class="input-field"
-              />
-            </div>
-
-            <h3 style="margin-top: 2rem">Change Password</h3>
-
-            <!-- Current Password -->
-            <div class="form-group password-group">
-              <label>Current Password</label>
-              <div class="password-input-wrap">
-                <input
-                  v-model="passwordForm.currentPassword"
-                  :type="showCurrent ? 'text' : 'password'"
-                  class="input-field"
-                  placeholder="Enter current password"
-                />
-                <button
-                  type="button"
-                  class="eye-btn"
-                  @click="toggleShowCurrent"
-                >
-                  <component :is="showCurrent ? EyeOff : Eye" />
-                </button>
+        <div class="profile-grid">
+          <section class="card">
+            <div class="section-heading">
+              <div class="section-icon tone-blue"><ContactRound :size="19" /></div>
+              <div>
+                <span class="section-eyebrow">Account details</span>
+                <h3>Personal information</h3>
+                <p>Keep your operational contact details accurate for coordination and accountability.</p>
               </div>
             </div>
 
-            <!-- New Password -->
-            <div class="form-group password-group">
-              <label>New Password</label>
-              <div class="password-input-wrap">
-                <input
-                  v-model="passwordForm.newPassword"
-                  :type="showNew ? 'text' : 'password'"
-                  class="input-field"
-                  placeholder="Enter new password"
-                />
-                <button type="button" class="eye-btn" @click="toggleShowNew">
-                  <component :is="showNew ? EyeOff : Eye" />
-                </button>
-              </div>
+            <div class="form-grid">
+              <label class="field">
+                <span><UserRound :size="14" /> Full name</span>
+                <span v-if="profileLoading" class="skeleton input-skeleton"></span>
+                <input v-else v-model.trim="profile.name" type="text" autocomplete="name" />
+              </label>
+
+              <label class="field">
+                <span><Mail :size="14" /> Email <small>Read-only</small></span>
+                <span v-if="profileLoading" class="skeleton input-skeleton"></span>
+                <input v-else v-model="profile.email" type="email" readonly class="readonly" />
+              </label>
+
+              <label class="field">
+                <span><Phone :size="14" /> Phone number</span>
+                <span v-if="profileLoading" class="skeleton input-skeleton"></span>
+                <input v-else v-model.trim="profile.phone" type="tel" autocomplete="tel" placeholder="Add your phone number" />
+              </label>
+
+              <label class="field">
+                <span><Building2 :size="14" /> Department <small>Read-only</small></span>
+                <span v-if="profileLoading" class="skeleton input-skeleton"></span>
+                <input v-else v-model="profile.department" type="text" readonly class="readonly" />
+              </label>
+
+              <label class="field full-width">
+                <span><MapPin :size="14" /> Address</span>
+                <span v-if="profileLoading" class="skeleton input-skeleton"></span>
+                <input v-else v-model.trim="profile.address" type="text" autocomplete="street-address" placeholder="Add your address" />
+              </label>
             </div>
 
-            <!-- Confirm Password -->
-            <div class="form-group password-group">
-              <label>Confirm Password</label>
-              <div class="password-input-wrap">
-                <input
-                  v-model="passwordForm.confirmPassword"
-                  :type="showConfirm ? 'text' : 'password'"
-                  class="input-field"
-                  placeholder="Confirm new password"
-                />
-                <button
-                  type="button"
-                  class="eye-btn"
-                  @click="toggleShowConfirm"
-                >
-                  <component :is="showConfirm ? EyeOff : Eye" />
-                </button>
-              </div>
-            </div>
-
-            <div class="form-actions">
-              <button class="btn btn-primary" @click="saveProfile">
-                <Save size="18" />
-                Save Changes
+            <div class="card-actions">
+              <button class="secondary-btn" type="button" :disabled="profileLoading || savingProfile" @click="resetProfile">
+                <RotateCcw :size="16" /> Reset
               </button>
-              <button class="btn btn-secondary" @click="resetForm">
-                <X size="18" />
-                Cancel
+              <button class="primary-btn" type="button" :disabled="profileLoading || savingProfile" @click="saveProfile">
+                <LoaderCircle v-if="savingProfile" :size="16" class="spinning" />
+                <Save v-else :size="16" />
+                {{ savingProfile ? "Saving..." : "Save profile" }}
               </button>
             </div>
-          </div>
+          </section>
+
+          <section class="card security-card">
+            <div class="section-heading">
+              <div class="section-icon tone-purple"><KeyRound :size="19" /></div>
+              <div>
+                <span class="section-eyebrow">Account security</span>
+                <h3>Change password</h3>
+                <p>Use at least 8 characters and keep your password private.</p>
+              </div>
+            </div>
+
+            <div class="security-note">
+              <ShieldCheck :size="17" />
+              <p>Changing your password signs out your other active sessions according to the current authentication policy.</p>
+            </div>
+
+            <label class="field">
+              <span>Current password</span>
+              <div class="password-control">
+                <input v-model="passwordForm.currentPassword" :type="showCurrent ? 'text' : 'password'" autocomplete="current-password" placeholder="Enter current password" />
+                <button type="button" aria-label="Toggle current password visibility" @click="showCurrent = !showCurrent">
+                  <component :is="showCurrent ? EyeOff : Eye" :size="17" />
+                </button>
+              </div>
+            </label>
+
+            <label class="field">
+              <span>New password</span>
+              <div class="password-control">
+                <input v-model="passwordForm.newPassword" :type="showNew ? 'text' : 'password'" autocomplete="new-password" placeholder="Enter new password" />
+                <button type="button" aria-label="Toggle new password visibility" @click="showNew = !showNew">
+                  <component :is="showNew ? EyeOff : Eye" :size="17" />
+                </button>
+              </div>
+            </label>
+
+            <label class="field">
+              <span>Confirm new password</span>
+              <div class="password-control">
+                <input v-model="passwordForm.confirmPassword" :type="showConfirm ? 'text' : 'password'" autocomplete="new-password" placeholder="Confirm new password" />
+                <button type="button" aria-label="Toggle password confirmation visibility" @click="showConfirm = !showConfirm">
+                  <component :is="showConfirm ? EyeOff : Eye" :size="17" />
+                </button>
+              </div>
+            </label>
+
+            <div class="card-actions security-actions">
+              <button class="secondary-btn" type="button" :disabled="changingPassword" @click="clearPassword">
+                <X :size="16" /> Clear
+              </button>
+              <button class="primary-btn" type="button" :disabled="changingPassword" @click="changePassword">
+                <LoaderCircle v-if="changingPassword" :size="16" class="spinning" />
+                <KeyRound v-else :size="16" />
+                {{ changingPassword ? "Updating..." : "Change password" }}
+              </button>
+            </div>
+          </section>
         </div>
-      </div>
+      </main>
+
+      <NotificationModal
+        v-model="notice.open"
+        :variant="notice.variant"
+        :title="notice.title"
+        :message="notice.message"
+      />
     </div>
   </AdminLayout>
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
+import { onMounted, reactive, ref } from "vue";
+import {
+  Building2,
+  ContactRound,
+  Eye,
+  EyeOff,
+  KeyRound,
+  LoaderCircle,
+  Mail,
+  MapPin,
+  Phone,
+  RotateCcw,
+  Save,
+  ShieldCheck,
+  UserRound,
+  X,
+} from "lucide-vue-next";
 import AdminLayout from "../layouts/AdminLayout.vue";
 import PageHeaderBar from "../components/PageHeaderBar.vue";
-import { User, Save, X, Eye, EyeOff } from "lucide-vue-next";
+import NotificationModal from "../components/NotificationModal.vue";
+import { useTheme } from "../composables/useTheme";
+import { useAuth } from "../composables/useAuth";
+import { AuthService } from "../services/auth";
 
-const theme = ref("light");
-const profile = ref({
-  fullName: "Admin User",
-  email: "admin@bfp-alert.local",
-  phone: "+63 2 1234 5678",
-  department: "Administration",
-});
-
-// password state for admin
-const passwordForm = ref({
-  currentPassword: "",
-  newPassword: "",
-  confirmPassword: "",
-});
-
+const { theme, toggleTheme } = useTheme();
+const { setUser, userRoleLabel } = useAuth();
+const profileLoading = ref(true);
+const savingProfile = ref(false);
+const changingPassword = ref(false);
 const showCurrent = ref(false);
 const showNew = ref(false);
 const showConfirm = ref(false);
 
-const toggleShowCurrent = () => (showCurrent.value = !showCurrent.value);
-const toggleShowNew = () => (showNew.value = !showNew.value);
-const toggleShowConfirm = () => (showConfirm.value = !showConfirm.value);
+const profile = reactive({ name: "", email: "", phone: "", address: "", department: "" });
+const passwordForm = reactive({ currentPassword: "", newPassword: "", confirmPassword: "" });
+const notice = reactive({ open: false, variant: "info", title: "", message: "" });
 
-const toggleTheme = () => {
-  const newTheme = theme.value === "light" ? "dark" : "light";
-  theme.value = newTheme;
-  localStorage.setItem("theme", newTheme);
-  document.documentElement.setAttribute("data-theme", newTheme);
-};
+function notify(variant, title, message) {
+  Object.assign(notice, { open: true, variant, title, message });
+}
 
-const saveProfile = () => {
-  // TODO: Implement profile + password update API call
-  // passwordForm.value has currentPassword, newPassword, confirmPassword
-  alert("Profile updated! (This would save in production)");
-};
+function apiError(error, fallback) {
+  const errors = error?.response?.data?.errors;
+  if (errors && typeof errors === "object") {
+    const first = Object.values(errors).flat().find(Boolean);
+    if (first) return String(first);
+  }
+  return error?.response?.data?.message || error?.message || fallback;
+}
 
-const resetForm = () => {
-  // Reset password fields
-  passwordForm.value = {
-    currentPassword: "",
-    newPassword: "",
-    confirmPassword: "",
-  };
-  // Optionally reset profile fields to original if you store originals
-};
+function applyProfile(userData) {
+  profile.name = userData?.name || "";
+  profile.email = userData?.email || "";
+  profile.phone = userData?.phone || "";
+  profile.address = userData?.address || "";
+  profile.department = userData?.department || userData?.position || "Administration";
+}
 
-onMounted(() => {
-  const savedTheme = localStorage.getItem("theme") || "light";
-  theme.value = savedTheme;
-  document.documentElement.setAttribute("data-theme", savedTheme);
-});
+async function loadProfile(showNotice = true) {
+  profileLoading.value = true;
+  try {
+    const userData = await AuthService.getCurrentUser();
+    applyProfile(userData);
+    setUser(userData);
+  } catch (error) {
+    const savedUser = localStorage.getItem("user");
+    if (savedUser) {
+      try {
+        applyProfile(JSON.parse(savedUser));
+      } catch {
+        // Keep empty placeholders if the local fallback is invalid.
+      }
+    }
+    if (showNotice) {
+      notify("error", "Unable to load profile", apiError(error, "Your profile could not be loaded."));
+    }
+  } finally {
+    profileLoading.value = false;
+  }
+}
+
+async function saveProfile() {
+  if (!profile.name.trim()) {
+    return notify("warning", "Name required", "Enter your full name before saving your profile.");
+  }
+
+  savingProfile.value = true;
+  try {
+    const result = await AuthService.updateProfile({
+      name: profile.name.trim(),
+      phone: profile.phone.trim(),
+      address: profile.address.trim(),
+    });
+    if (result?.user) {
+      applyProfile(result.user);
+      setUser(result.user);
+    }
+    notify("success", "Profile updated", "Your personal information was saved successfully.");
+  } catch (error) {
+    notify("error", "Unable to save profile", apiError(error, "Your profile changes could not be saved."));
+  } finally {
+    savingProfile.value = false;
+  }
+}
+
+function clearPassword() {
+  passwordForm.currentPassword = "";
+  passwordForm.newPassword = "";
+  passwordForm.confirmPassword = "";
+}
+
+async function changePassword() {
+  if (!passwordForm.currentPassword) {
+    return notify("warning", "Current password required", "Enter your current password first.");
+  }
+  if (!passwordForm.newPassword) {
+    return notify("warning", "New password required", "Enter a new password.");
+  }
+  if (passwordForm.newPassword.length < 8) {
+    return notify("warning", "Password too short", "Your new password must be at least 8 characters long.");
+  }
+  if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+    return notify("warning", "Passwords do not match", "Confirm your new password using the same value.");
+  }
+
+  changingPassword.value = true;
+  try {
+    await AuthService.changePassword({
+      current_password: passwordForm.currentPassword,
+      password: passwordForm.newPassword,
+      password_confirmation: passwordForm.confirmPassword,
+    });
+    clearPassword();
+    notify("success", "Password changed", "Your password was updated successfully.");
+  } catch (error) {
+    notify("error", "Unable to change password", apiError(error, "Your password could not be changed."));
+  } finally {
+    changingPassword.value = false;
+  }
+}
+
+function resetProfile() {
+  loadProfile(false);
+}
+
+onMounted(() => loadProfile(true));
 </script>
 
 <style scoped>
-.admin-page {
+.page {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background-color: var(--bg-primary);
   overflow-y: auto;
-}
-
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.header-left h1 {
-  margin: 0;
-  font-size: 1.75rem;
+  background: var(--bg-primary);
   color: var(--text-primary);
-  font-weight: 700;
 }
 
-.menu-btn {
-  display: none;
-  background: none;
-  border: 1px solid var(--border-light);
-  border-radius: 6px;
-  padding: 0.5rem;
-  cursor: pointer;
-  color: var(--text-primary);
-  transition: all 0.2s ease;
-  justify-content: center;
-  align-items: center;
-}
-
-.menu-btn:hover {
-  background-color: var(--bg-primary);
-  border-color: #ff4444;
-  color: #ff4444;
-}
-
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.theme-toggle-btn {
-  background: none;
-  border: 1px solid var(--border-light);
-  border-radius: 6px;
-  padding: 0.5rem;
-  cursor: pointer;
-  color: var(--text-primary);
-  transition: all 0.2s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.theme-toggle-btn:hover {
-  background-color: var(--bg-primary);
-  border-color: #ff4444;
-  color: #ff4444;
-}
-
-.page-content {
-  flex: 1;
-  padding: 2rem;
-}
-
-.profile-container {
-  max-width: 600px;
+.content {
+  width: min(1100px, 100%);
+  min-width: 0;
   margin: 0 auto;
+  padding: 1.4rem clamp(1rem, 2.4vw, 1.6rem) 2rem;
 }
 
-.profile-header {
-  display: flex;
-  align-items: center;
-  gap: 2rem;
-  padding: 2rem;
-  background-color: var(--bg-secondary);
+.identity-card,
+.card {
   border: 1px solid var(--border-light);
-  border-radius: 8px;
-  margin-bottom: 2rem;
+  background: var(--bg-secondary);
+  box-shadow: var(--shadow-sm);
 }
 
-.avatar {
-  display: flex;
+.identity-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.72rem;
+  align-items: center;
+  margin-bottom: 0.85rem;
+  padding: 0.95rem 1rem;
+  border-radius: 15px;
+}
+
+.identity-icon,
+.section-icon {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 100px;
-  height: 100px;
-  background-color: var(--bg-primary);
-  border-radius: 50%;
-  color: #ff4444;
   flex-shrink: 0;
+  border-radius: 12px;
 }
 
-.profile-info h2 {
-  margin: 0 0 0.5rem 0;
-  color: var(--text-primary);
-  font-size: 1.5rem;
-}
+.identity-icon { width: 46px; height: 46px; }
+.section-icon { width: 38px; height: 38px; border-radius: 11px; }
 
-.profile-info .role {
-  margin: 0.25rem 0;
-  color: #ff4444;
-  font-weight: 600;
-}
-
-.profile-info .email {
-  margin: 0.25rem 0;
-  color: var(--text-secondary);
-}
-
-.profile-form {
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--border-light);
-  border-radius: 8px;
-  padding: 2rem;
-}
-
-.profile-form h3 {
-  margin: 0 0 1.5rem 0;
-  color: var(--text-primary);
-  font-size: 1.2rem;
-}
-
-.form-group {
-  margin-bottom: 1.5rem;
-}
-
-.form-group label {
+.identity-copy { min-width: 0; }
+.eyebrow,
+.section-eyebrow {
   display: block;
-  margin-bottom: 0.5rem;
-  color: var(--text-primary);
-  font-weight: 600;
-  font-size: 0.9rem;
+  color: #ff4444;
+  font-size: 0.65rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-.input-field {
-  width: 100%;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--border-light);
-  border-radius: 6px;
-  background-color: var(--bg-primary);
-  color: var(--text-primary);
-  font-size: 0.9rem;
-  box-sizing: border-box;
-}
-
-.input-field:focus {
-  outline: none;
-  border-color: #ff4444;
-  box-shadow: 0 0 0 2px rgba(255, 68, 68, 0.1);
-}
-
-/* 🔐 Password + eye icon layout */
-.password-input-wrap {
-  position: relative;
-  width: 100%;
-}
-
-.password-input-wrap .input-field {
-  padding-right: 2.5rem; /* space for eye icon */
-}
-
-.eye-btn {
-  position: absolute;
-  right: 0.75rem;
-  top: 50%;
-  transform: translateY(-50%);
-  border: none;
-  background: transparent;
-  padding: 0;
-  width: 24px;
-  height: 24px;
+.identity-copy h2 { margin: 0.12rem 0 0.16rem; font-size: 1.2rem; }
+.identity-copy p {
   display: flex;
   align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+}
+
+.role-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.36rem 0.55rem;
+  border: 1px solid rgba(124, 58, 237, 0.2);
+  border-radius: 999px;
+  background: rgba(124, 58, 237, 0.07);
+  color: #7c3aed;
+  font-size: 0.66rem;
+  font-weight: 800;
+}
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(330px, 0.75fr);
+  gap: 0.85rem;
+  align-items: start;
+}
+
+.card { padding: 1rem; border-radius: 15px; }
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.85rem;
+}
+.section-heading h3 { margin: 0.08rem 0 0.13rem; font-size: 0.94rem; }
+.section-heading p { margin: 0; color: var(--text-secondary); font-size: 0.7rem; }
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.68rem;
+}
+
+.field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.65rem;
+}
+.field.full-width { grid-column: 1 / -1; }
+.field > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--text-secondary);
+  font-size: 0.68rem;
+  font-weight: 760;
+}
+.field small {
+  margin-left: auto;
+  color: var(--text-tertiary);
+  font-size: 0.58rem;
+  font-weight: 650;
+}
+
+.field input,
+.password-control {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--border-light);
+  border-radius: 9px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: inherit;
+}
+.field input { padding: 0.64rem 0.68rem; font-size: 0.76rem; }
+.field input:focus { outline: none; border-color: rgba(255, 68, 68, 0.65); box-shadow: 0 0 0 2px rgba(255, 68, 68, 0.08); }
+.field input.readonly { color: var(--text-secondary); cursor: not-allowed; }
+
+.password-control { display: flex; align-items: center; }
+.password-control input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; box-shadow: none; }
+.password-control button {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-right: 0.16rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
   cursor: pointer;
 }
 
-.eye-btn svg {
-  width: 18px;
-  height: 18px;
-}
-
-.form-actions {
+.security-note {
   display: flex;
-  gap: 1rem;
-  margin-top: 2rem;
-  padding-top: 2rem;
+  align-items: flex-start;
+  gap: 0.42rem;
+  margin-bottom: 0.75rem;
+  padding: 0.62rem;
+  border: 1px solid rgba(37, 99, 235, 0.17);
+  border-radius: 10px;
+  background: rgba(37, 99, 235, 0.055);
+  color: #2563eb;
+}
+.security-note svg { flex-shrink: 0; }
+.security-note p { margin: 0; color: var(--text-secondary); font-size: 0.66rem; line-height: 1.45; }
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  margin-top: 0.2rem;
+  padding-top: 0.75rem;
   border-top: 1px solid var(--border-light);
 }
 
-.btn {
-  display: flex;
+.primary-btn,
+.secondary-btn {
+  display: inline-flex;
+  min-height: 38px;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.5rem;
-  border: none;
-  border-radius: 6px;
+  gap: 0.32rem;
+  padding: 0.52rem 0.68rem;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 780;
   cursor: pointer;
-  font-weight: 600;
-  transition: all 0.2s ease;
-  font-size: 0.9rem;
+}
+.primary-btn { border: 1px solid #ff4444; background: #ff4444; color: #fff; }
+.secondary-btn { border: 1px solid var(--border-light); background: var(--bg-primary); color: var(--text-primary); }
+.primary-btn:disabled,
+.secondary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.tone-red { color: #dc2626; background: rgba(220, 38, 38, 0.09); }
+.tone-blue { color: #2563eb; background: rgba(37, 99, 235, 0.09); }
+.tone-purple { color: #7c3aed; background: rgba(124, 58, 237, 0.09); }
+
+.skeleton {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--bg-tertiary);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.16), transparent);
+  animation: shimmer 1.2s infinite;
+}
+.name-skeleton { width: min(240px, 48vw); height: 20px; margin-top: 0.22rem; }
+.email-skeleton { width: min(220px, 45vw); height: 10px; margin-top: 0.32rem; }
+.input-skeleton { width: 100%; height: 40px; border-radius: 9px; }
+.spinning { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes shimmer { to { transform: translateX(100%); } }
+
+@media (max-width: 900px) {
+  .profile-grid { grid-template-columns: 1fr; }
 }
 
-.btn-primary {
-  background-color: #ff4444;
-  color: white;
+@media (max-width: 640px) {
+  .content { padding: 1rem; }
+  .identity-card { grid-template-columns: auto minmax(0, 1fr); }
+  .role-chip { grid-column: 2; justify-self: start; }
+  .form-grid { grid-template-columns: 1fr; }
+  .field.full-width { grid-column: auto; }
 }
 
-.btn-primary:hover {
-  background-color: #ff2222;
-  transform: translateY(-1px);
-}
-
-.btn-secondary {
-  background-color: transparent;
-  border: 1px solid var(--border-light);
-  color: var(--text-primary);
-}
-
-.btn-secondary:hover {
-  background-color: var(--bg-primary);
-  border-color: #ff4444;
-  color: #ff4444;
-}
-
-@media (max-width: 768px) {
-  .page-header-bar {
-    flex-direction: row;
-    gap: 0.5rem;
-    padding: 1rem 1.5rem;
-    flex-wrap: wrap;
-  }
-
-  .header-left {
-    flex: 1;
-  }
-
-  .header-left h1 {
-    font-size: 1.3rem;
-  }
-
-  .menu-btn {
-    display: flex;
-  }
-
-  .header-right {
-    gap: 0.5rem;
-  }
-
-  .page-content {
-    padding: 1rem;
-  }
-
-  .profile-container {
-    max-width: 100%;
-  }
-
-  .profile-header {
-    flex-direction: column;
-    text-align: center;
-    padding: 1rem;
-    gap: 1rem;
-  }
-
-  .profile-form {
-    padding: 1rem;
-  }
-
-  .profile-form h3 {
-    font-size: 1.1rem;
-  }
-
-  .form-group {
-    margin-bottom: 1rem;
-  }
-
-  .form-group label {
-    font-size: 0.85rem;
-  }
-
-  .input-field {
-    font-size: 0.9rem;
-    padding: 0.6rem 0.8rem;
-  }
-
-  .password-input-wrap .input-field {
-    padding-right: 2.2rem;
-  }
-
-  .form-actions {
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-
-  .btn {
-    width: 100%;
-    font-size: 0.9rem;
-    padding: 0.6rem 1.2rem;
-  }
-}
-
-@media (max-width: 480px) {
-  .page-header-bar {
-    padding: 0.75rem 1rem;
-  }
-
-  .header-left h1 {
-    font-size: 1.1rem;
-  }
-
-  .page-content {
-    padding: 0.75rem;
-  }
-
-  .profile-header {
-    padding: 0.75rem;
-  }
-
-  .avatar {
-    width: 80px;
-    height: 80px;
-  }
-
-  .profile-form {
-    padding: 0.75rem;
-  }
-
-  .profile-form h3 {
-    font-size: 1rem;
-  }
-
-  .btn {
-    font-size: 0.8rem;
-    padding: 0.5rem 1rem;
-  }
+@media (max-width: 460px) {
+  .card-actions { align-items: stretch; flex-direction: column-reverse; }
+  .primary-btn, .secondary-btn { width: 100%; }
 }
 </style>

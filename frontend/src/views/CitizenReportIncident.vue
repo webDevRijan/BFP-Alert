@@ -1,574 +1,1872 @@
 <template>
   <CitizenLayout v-slot="{ toggleSidebar }">
-    <div class="citizen-page">
+    <div
+      class="page"
+      :class="{
+        'compact-ui': compactLayout,
+        'reduce-motion-ui': reducedMotion,
+      }"
+    >
       <PageHeaderBar
-        title="Report Incident"
+        :title="t('report.title')"
         :theme="theme"
-        :toggleSidebar="toggleSidebar"
-        :toggleTheme="toggleTheme"
+        :toggle-sidebar="toggleSidebar"
+        :toggle-theme="toggleTheme"
       />
 
-      <div class="page-content">
-        <div class="form-container">
-          <h2>Report a Fire Incident</h2>
-          <div class="report-card">
-            <form @submit.prevent="submitReport" class="report-form">
-              <div class="form-group">
-                <label for="title">Incident Title</label>
-                <input
-                  id="title"
-                  v-model="formData.title"
-                  type="text"
-                  placeholder="Brief description of the incident"
-                  @blur="validateField('title')"
-                />
-                <span v-if="errors.title" class="form-error">{{
-                  errors.title
-                }}</span>
-              </div>
+      <main class="content">
+        <section class="emergency-card">
+          <div class="emergency-icon">
+            <ShieldAlert :size="23" />
+          </div>
 
-              <div class="form-group">
-                <label for="location">Location</label>
-                <input
-                  id="location"
-                  v-model="formData.location"
-                  type="text"
-                  placeholder="Street address or location name"
-                  @blur="validateField('location')"
-                />
-                <span v-if="errors.location" class="form-error">{{
-                  errors.location
-                }}</span>
-              </div>
+          <div class="emergency-copy">
+            <span class="emergency-label">
+              {{ t("report.safetyLabel") }}
+            </span>
+            <strong>{{ t("report.safetyTitle") }}</strong>
+            <p>{{ t("report.safetyDescription") }}</p>
+          </div>
 
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="latitude">Latitude</label>
-                  <input
-                    id="latitude"
-                    v-model.number="formData.latitude"
-                    type="number"
-                    placeholder="14.5795"
-                    step="0.0001"
-                    @blur="validateField('latitude')"
-                  />
-                  <span v-if="errors.latitude" class="form-error">{{
-                    errors.latitude
-                  }}</span>
+          <button
+            type="button"
+            class="call-btn"
+            @click="callConfirmation = true"
+          >
+            <PhoneCall :size="17" />
+            {{ t("report.call911") }}
+          </button>
+        </section>
+
+        <section class="intro-card">
+          <div class="intro-main">
+            <div class="intro-icon tone-red">
+              <Flame :size="23" />
+            </div>
+
+            <div>
+              <span class="eyebrow">{{ t("report.portalLabel") }}</span>
+              <h2>{{ t("report.formTitle") }}</h2>
+              <p>{{ t("report.formDescription") }}</p>
+            </div>
+          </div>
+
+          <div class="process-note">
+            <ShieldCheck :size="16" />
+            <span>
+              <strong>{{ t("report.reviewTitle") }}</strong>
+              <small>{{ t("report.reviewHelp") }}</small>
+            </span>
+          </div>
+        </section>
+
+        <form class="report-form" @submit.prevent="confirmSubmit">
+          <section class="form-card">
+            <div class="section-heading">
+              <div class="section-heading-main">
+                <div class="section-icon tone-red">
+                  <Flame :size="20" />
                 </div>
 
-                <div class="form-group">
-                  <label for="longitude">Longitude</label>
-                  <input
-                    id="longitude"
-                    v-model.number="formData.longitude"
-                    type="number"
-                    placeholder="120.9842"
-                    step="0.0001"
-                    @blur="validateField('longitude')"
-                  />
-                  <span v-if="errors.longitude" class="form-error">{{
-                    errors.longitude
-                  }}</span>
+                <div>
+                  <span class="section-eyebrow">
+                    {{ t("report.stepIncident") }}
+                  </span>
+                  <h3>{{ t("report.incidentDetails") }}</h3>
+                  <p>{{ t("report.incidentDetailsHelp") }}</p>
                 </div>
               </div>
 
-              <button
-                type="button"
-                class="btn-location"
-                @click="getCurrentLocation"
-                title="Get current location"
+              <span class="required-note">
+                <Asterisk :size="12" />
+                {{ t("report.requiredFields") }}
+              </span>
+            </div>
+
+            <div class="field-grid">
+              <label class="field">
+                <span class="field-label">
+                  <FileWarning :size="15" />
+                  {{ t("report.type") }}
+                  <em>*</em>
+                </span>
+
+                <select v-model="form.incident_type">
+                  <option value="fire">{{ t("type.fire") }}</option>
+                  <option value="smoke">{{ t("type.smoke") }}</option>
+                  <option value="chemical">{{ t("type.chemical") }}</option>
+                  <option value="other">{{ t("type.other") }}</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span class="field-label">
+                  <Gauge :size="15" />
+                  {{ t("report.observedSeverity") }}
+                  <em>*</em>
+                </span>
+
+                <select v-model="form.severity_reported">
+                  <option value="low">{{ t("severity.low") }}</option>
+                  <option value="medium">{{ t("severity.medium") }}</option>
+                  <option value="high">{{ t("severity.high") }}</option>
+                  <option value="critical">{{ t("severity.critical") }}</option>
+                </select>
+
+                <small class="field-help">
+                  {{ t("report.severityHelp") }}
+                </small>
+              </label>
+
+              <label class="field full-width">
+                <span class="field-label">
+                  <Type :size="15" />
+                  {{ t("report.shortTitle") }}
+                </span>
+
+                <input
+                  v-model.trim="form.title"
+                  maxlength="120"
+                  :placeholder="t('report.shortTitlePlaceholder')"
+                />
+
+                <small class="character-count">
+                  {{ form.title.length }}/120
+                </small>
+              </label>
+
+              <label class="field full-width">
+                <span class="field-label">
+                  <AlignLeft :size="15" />
+                  {{ t("report.description") }}
+                  <em>*</em>
+                </span>
+
+                <textarea
+                  v-model.trim="form.description"
+                  rows="5"
+                  maxlength="2000"
+                  :placeholder="t('report.descriptionPlaceholder')"
+                ></textarea>
+
+                <div class="field-footer">
+                  <small class="field-help">
+                    {{ t("report.descriptionHelp") }}
+                  </small>
+                  <small class="character-count">
+                    {{ form.description.length }}/2000
+                  </small>
+                </div>
+              </label>
+            </div>
+
+            <div
+              class="risk-section"
+              :class="{ active: form.people_at_risk }"
+            >
+              <label class="risk-card">
+                <input v-model="form.people_at_risk" type="checkbox" />
+
+                <span class="risk-check" aria-hidden="true">
+                  <Check :size="15" />
+                </span>
+
+                <span class="risk-icon">
+                  <UsersRound :size="19" />
+                </span>
+
+                <span class="risk-copy">
+                  <strong>{{ t("report.peopleAtRisk") }}</strong>
+                  <small>{{ t("report.peopleAtRiskHelp") }}</small>
+                </span>
+              </label>
+
+              <div v-show="form.people_at_risk" class="risk-details">
+                <label class="field">
+                  <span class="field-label">
+                    <MessageSquareText :size="15" />
+                    {{ t("report.riskDetails") }}
+                  </span>
+
+                  <input
+                    v-model.trim="form.people_at_risk_details"
+                    maxlength="500"
+                    :placeholder="t('report.riskDetailsPlaceholder')"
+                  />
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <section class="form-card location-card">
+            <div class="section-heading">
+              <div class="section-heading-main">
+                <div class="section-icon tone-blue">
+                  <MapPinned :size="20" />
+                </div>
+
+                <div>
+                  <span class="section-eyebrow">
+                    {{ t("report.stepLocation") }}
+                  </span>
+                  <h3>{{ t("report.location") }}</h3>
+                  <p>{{ t("report.locationHelp") }}</p>
+                </div>
+              </div>
+
+              <span
+                class="location-state"
+                :class="{ captured: hasCoordinates }"
               >
-                <MapPin size="16" />Use My Location
+                <Navigation :size="13" />
+                {{
+                  hasCoordinates
+                    ? t("report.locationCaptured")
+                    : t("report.locationRequired")
+                }}
+              </span>
+            </div>
+
+            <div class="picker-shell">
+              <IncidentLocationPicker
+                v-model="location"
+                @location-error="
+                  notify(
+                    'warning',
+                    t('report.locationUnavailable'),
+                    $event,
+                  )
+                "
+              />
+            </div>
+
+            <div class="location-grid">
+              <label class="field">
+                <span class="field-label">
+                  <Map :size="15" />
+                  {{ t("report.barangay") }}
+                </span>
+
+                <input
+                  v-model.trim="form.barangay"
+                  :placeholder="t('report.barangayPlaceholder')"
+                />
+              </label>
+
+              <label class="field">
+                <span class="field-label">
+                  <Landmark :size="15" />
+                  {{ t("report.landmark") }}
+                </span>
+
+                <input
+                  v-model.trim="form.landmark"
+                  :placeholder="t('report.landmarkPlaceholder')"
+                />
+              </label>
+
+              <label class="field full-width">
+                <span class="field-label">
+                  <MapPin :size="15" />
+                  {{ t("report.address") }}
+                </span>
+
+                <input
+                  v-model.trim="form.address"
+                  :placeholder="t('report.addressPlaceholder')"
+                />
+              </label>
+            </div>
+          </section>
+
+          <section class="form-card evidence-card">
+            <div class="section-heading">
+              <div class="section-heading-main">
+                <div class="section-icon tone-purple">
+                  <Camera :size="20" />
+                </div>
+
+                <div>
+                  <span class="section-eyebrow">
+                    {{ t("report.stepEvidence") }}
+                  </span>
+                  <h3>{{ t("report.optionalEvidence") }}</h3>
+                  <p>{{ t("report.optionalEvidenceHelp") }}</p>
+                </div>
+              </div>
+
+              <span class="file-count">
+                <Paperclip :size="13" />
+                {{ t("report.fileCount", { count: form.media.length }) }}
+              </span>
+            </div>
+
+            <label class="upload-zone">
+              <div class="upload-icon">
+                <UploadCloud :size="25" />
+              </div>
+
+              <strong>{{ t("report.selectEvidence") }}</strong>
+              <span>{{ t("report.selectEvidenceHelp") }}</span>
+
+              <small>
+                JPEG, PNG, WebP, MP4, WebM, MOV ·
+                {{ t("report.maximumFiles") }}
+              </small>
+
+              <input
+                :key="fileInputKey"
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
+                @change="chooseFiles"
+              />
+            </label>
+
+            <div v-if="form.media.length" class="evidence-list-shell">
+              <div class="evidence-list">
+                <article
+                  v-for="item in pagedFiles"
+                  :key="item.id"
+                  class="evidence-row"
+                >
+                  <div
+                    class="evidence-type-icon"
+                    :class="item.isVideo ? 'tone-blue' : 'tone-purple'"
+                  >
+                    <Video v-if="item.isVideo" :size="18" />
+                    <ImageIcon v-else :size="18" />
+                  </div>
+
+                  <div class="evidence-copy">
+                    <strong :title="item.file.name">
+                      {{ item.file.name }}
+                    </strong>
+                    <small>
+                      {{
+                        item.isVideo
+                          ? t("report.videoEvidence")
+                          : t("report.photoEvidence")
+                      }}
+                      · {{ formatFileSize(item.file.size) }}
+                    </small>
+                  </div>
+
+                  <button
+                    type="button"
+                    class="remove-file"
+                    :aria-label="
+                      t('report.removeFileAria', {
+                        name: item.file.name,
+                      })
+                    "
+                    @click="removeFile(item.index)"
+                  >
+                    <Trash2 :size="16" />
+                    <span>{{ t("report.remove") }}</span>
+                  </button>
+                </article>
+              </div>
+
+              <div
+                v-if="fileTotalPages > 1"
+                class="mini-pagination"
+                :aria-label="t('report.evidencePagination')"
+              >
+                <span>
+                  {{
+                    t("report.pageOf", {
+                      page: filePage,
+                      total: fileTotalPages,
+                    })
+                  }}
+                </span>
+
+                <div>
+                  <button
+                    type="button"
+                    :disabled="filePage <= 1"
+                    @click="filePage--"
+                  >
+                    <ChevronLeft :size="16" />
+                    <span>{{ t("common.previous") }}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    :disabled="filePage >= fileTotalPages"
+                    @click="filePage++"
+                  >
+                    <span>{{ t("common.next") }}</span>
+                    <ChevronRight :size="16" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="submission-card">
+            <div class="submission-copy">
+              <div class="submission-icon">
+                <ShieldCheck :size="20" />
+              </div>
+
+              <div>
+                <strong>{{ t("report.beforeSubmitTitle") }}</strong>
+                <p>{{ t("report.beforeSubmitHelp") }}</p>
+              </div>
+            </div>
+
+            <div class="actions">
+              <button
+                class="btn secondary"
+                type="button"
+                :disabled="isBusy"
+                @click="saveDraft"
+              >
+                <LoaderCircle
+                  v-if="busyAction === 'draft'"
+                  :size="17"
+                  class="spin"
+                />
+                <Save v-else :size="17" />
+                {{
+                  busyAction === "draft"
+                    ? t("report.savingDraft")
+                    : t("report.saveDraft")
+                }}
               </button>
 
-              <div class="form-group">
-                <label for="description">Description</label>
-                <textarea
-                  id="description"
-                  v-model="formData.description"
-                  placeholder="Detailed description of the incident"
-                  rows="5"
-                  @blur="validateField('description')"
-                ></textarea>
-                <span v-if="errors.description" class="form-error">{{
-                  errors.description
-                }}</span>
-              </div>
+              <button
+                class="btn primary"
+                type="submit"
+                :disabled="isBusy"
+              >
+                <LoaderCircle
+                  v-if="busyAction === 'submit'"
+                  :size="17"
+                  class="spin"
+                />
+                <Send v-else :size="17" />
+                {{
+                  busyAction === "submit"
+                    ? t("report.submitting")
+                    : t("report.submitToBfp")
+                }}
+              </button>
+            </div>
+          </section>
+        </form>
+      </main>
 
-              <div class="form-group">
-                <label for="severity">Severity Level</label>
-                <select v-model="formData.severity">
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                  <option value="critical">Critical</option>
-                </select>
-              </div>
+      <ConfirmationModal
+        v-model="callConfirmation"
+        variant="warning"
+        :title="t('report.call911ConfirmTitle')"
+        :description="t('report.call911ConfirmDescription')"
+        :confirm-text="t('report.call911ConfirmButton')"
+        @confirm="call911"
+      />
 
-              <div class="form-group">
-                <label for="photo">Photo (Optional)</label>
-                <div class="file-input-wrapper">
-                  <input
-                    id="photo"
-                    type="file"
-                    accept="image/*"
-                    @change="handlePhotoUpload"
-                  />
-                  <span class="file-input-label">Choose photo...</span>
-                </div>
-                <div v-if="photoPreview" class="photo-preview">
-                  <img :src="photoPreview" :alt="formData.title" />
-                </div>
-              </div>
+      <ConfirmationModal
+        v-model="confirmation"
+        variant="primary"
+        :title="t('report.confirmTitle')"
+        :description="t('report.confirmDescription')"
+        :confirm-text="t('report.confirmSubmit')"
+        :loading="busyAction === 'submit'"
+        :close-on-confirm="false"
+        @confirm="submit"
+      />
 
-              <div class="form-actions">
-                <button type="submit" class="submit-btn" :disabled="loading">
-                  {{ loading ? "Submitting..." : "Submit Report" }}
-                </button>
-                <button
-                  type="button"
-                  class="submit-btn cancel-btn"
-                  @click="resetForm"
-                >
-                  Reset
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      </div>
+      <NotificationModal
+        v-model="notification.open"
+        :variant="notification.variant"
+        :title="notification.title"
+        :message="notification.message"
+        :primary-action="notification.primaryAction"
+      />
     </div>
   </CitizenLayout>
 </template>
 
 <script setup>
-import { ref, onMounted, reactive } from "vue";
+import {
+  computed,
+  reactive,
+  ref,
+} from "vue";
+import { useRouter } from "vue-router";
+import {
+  AlignLeft,
+  Asterisk,
+  Camera,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  FileWarning,
+  Flame,
+  Gauge,
+  Image as ImageIcon,
+  Landmark,
+  LoaderCircle,
+  Map,
+  MapPin,
+  MapPinned,
+  MessageSquareText,
+  Navigation,
+  Paperclip,
+  PhoneCall,
+  Save,
+  Send,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  Type,
+  UploadCloud,
+  UsersRound,
+  Video,
+} from "lucide-vue-next";
 import CitizenLayout from "../layouts/CitizenLayout.vue";
 import PageHeaderBar from "../components/PageHeaderBar.vue";
-import { Menu, Moon, Sun, MapPin } from "lucide-vue-next";
+import IncidentLocationPicker from "../components/IncidentLocationPicker.vue";
+import ConfirmationModal from "../components/ConfirmationModal.vue";
+import NotificationModal from "../components/NotificationModal.vue";
+import { useTheme } from "../composables/useTheme";
+import { useI18n } from "../composables/useI18n";
+import { createCitizenReport } from "../services/reports";
+import { firstApiError } from "../utils/incidentUi";
+import "../styles/bfpTypography.css";
 
-const theme = ref("light");
-const loading = ref(false);
-const photoPreview = ref(null);
+const MAX_FILES = 5;
+const FILES_PER_PAGE = 3;
 
-const formData = reactive({
-  title: "",
-  location: "",
-  latitude: null,
-  longitude: null,
-  description: "",
-  severity: "medium",
-  photo: null,
-});
+const messages = {
+  en: {
+    "report.title": "Report Incident",
+    "report.safetyLabel": "Emergency reminder",
+    "report.safetyTitle": "Report only when you are safe.",
+    "report.safetyDescription":
+      "Your account contact details are attached automatically. Call 911 for immediate danger.",
+    "report.call911": "Call 911",
+    "report.call911ConfirmTitle": "Call 911 now?",
+    "report.call911ConfirmDescription":
+      "Use 911 for immediate danger or urgent emergency response. Confirm to open your device's phone calling service.",
+    "report.call911ConfirmButton": "Continue to 911",
+    "report.portalLabel": "Citizen fire reporting",
+    "report.formTitle": "Send a report to BFP",
+    "report.formDescription":
+      "Provide only what you can safely observe. BFP personnel will review the report before it becomes an official incident.",
+    "report.reviewTitle": "Human verification required",
+    "report.reviewHelp": "AI may assist review, but BFP makes the decision.",
+    "report.stepIncident": "Step 1 · What happened",
+    "report.incidentDetails": "Incident details",
+    "report.incidentDetailsHelp": "Describe what you can safely observe.",
+    "report.requiredFields": "Required fields",
+    "report.type": "Incident type",
+    "report.observedSeverity": "Observed severity",
+    "report.severityHelp": "Choose what best matches what you can currently see.",
+    "report.shortTitle": "Short title",
+    "report.shortTitlePlaceholder": "Example: Smoke coming from a second-floor window",
+    "report.description": "Description",
+    "report.descriptionPlaceholder":
+      "Describe the fire, smoke, visible hazards, nearby structures, or other important details...",
+    "report.descriptionHelp": "Use at least 10 characters for submitted reports.",
+    "report.peopleAtRisk": "People may be trapped, injured, or at risk",
+    "report.peopleAtRiskHelp":
+      "This informs review priority but does not automatically dispatch units.",
+    "report.riskDetails": "People-at-risk details",
+    "report.riskDetailsPlaceholder":
+      "Example: Two people may still be inside the house",
+    "report.stepLocation": "Step 2 · Where it is",
+    "report.location": "Incident location",
+    "report.locationHelp": "Use GPS or select the exact location on the map.",
+    "report.locationCaptured": "Location captured",
+    "report.locationRequired": "Location required",
+    "report.locationUnavailable": "Location unavailable",
+    "report.barangay": "Barangay",
+    "report.barangayPlaceholder": "Barangay name",
+    "report.landmark": "Landmark",
+    "report.landmarkPlaceholder": "Nearby school, store, road, or building",
+    "report.address": "Address / location description",
+    "report.addressPlaceholder": "Add details that can help BFP locate the incident",
+    "report.stepEvidence": "Step 3 · Optional evidence",
+    "report.optionalEvidence": "Photos and videos",
+    "report.optionalEvidenceHelp":
+      "Attach only evidence you can capture without putting yourself in danger.",
+    "report.fileCount": "{count}/5 files",
+    "report.selectEvidence": "Select photos or videos",
+    "report.selectEvidenceHelp":
+      "You can add more than one file. New selections are added to the current list.",
+    "report.maximumFiles": "Maximum 5 files",
+    "report.photoEvidence": "Photo",
+    "report.videoEvidence": "Video",
+    "report.remove": "Remove",
+    "report.removeFileAria": "Remove {name}",
+    "report.evidencePagination": "Evidence file pages",
+    "report.pageOf": "Page {page} of {total}",
+    "report.tooManyFilesTitle": "Maximum evidence reached",
+    "report.tooManyFilesMessage":
+      "Only 5 photos or videos can be attached. The first available files were added.",
+    "report.beforeSubmitTitle": "Review your report before sending",
+    "report.beforeSubmitHelp":
+      "Save a draft if you are not ready. Submitted reports enter the BFP verification queue.",
+    "report.saveDraft": "Save Draft",
+    "report.savingDraft": "Saving...",
+    "report.submitToBfp": "Submit to BFP",
+    "report.submitting": "Submitting...",
+    "report.confirmTitle": "Submit this report to BFP?",
+    "report.confirmDescription":
+      "After submission, the report enters the BFP verification queue. BFP personnel will verify the information before creating an official incident.",
+    "report.confirmSubmit": "Submit Report",
+    "report.descriptionRequiredTitle": "Description required",
+    "report.descriptionRequiredMessage":
+      "Add at least 10 characters describing the incident.",
+    "report.locationRequiredTitle": "Location required",
+    "report.locationRequiredMessage":
+      "Use GPS or select the incident location on the map.",
+    "report.draftSaved": "Draft saved",
+    "report.viewMyReports": "View My Reports",
+    "report.draftFailed": "Unable to save draft",
+    "report.draftFailedFallback": "The draft could not be saved.",
+    "report.reportSubmitted": "Report submitted",
+    "report.trackReport": "Track Report",
+    "report.reportWaiting": "{reference} is waiting for BFP verification.",
+    "report.submitFailed": "Unable to submit report",
+    "report.submitFailedFallback": "The report could not be submitted.",
+    "type.fire": "Fire",
+    "type.smoke": "Smoke",
+    "type.chemical": "Chemical",
+    "type.other": "Other",
+    "severity.low": "Low",
+    "severity.medium": "Medium",
+    "severity.high": "High",
+    "severity.critical": "Critical",
+  },
 
-const errors = reactive({
-  title: "",
-  location: "",
-  latitude: "",
-  longitude: "",
-  description: "",
-});
-
-const toggleTheme = () => {
-  const newTheme = theme.value === "light" ? "dark" : "light";
-  theme.value = newTheme;
-  localStorage.setItem("theme", newTheme);
-  document.documentElement.setAttribute("data-theme", newTheme);
+  fil: {
+    "report.title": "Mag-ulat ng Insidente",
+    "report.safetyLabel": "Paalala sa emerhensiya",
+    "report.safetyTitle": "Mag-ulat lamang kapag ligtas ka.",
+    "report.safetyDescription":
+      "Awtomatikong isasama ang contact details ng iyong account. Tumawag sa 911 kapag may agarang panganib.",
+    "report.call911": "Tumawag sa 911",
+    "report.call911ConfirmTitle": "Tumawag sa 911 ngayon?",
+    "report.call911ConfirmDescription":
+      "Gamitin ang 911 kapag may agarang panganib o kailangang agarang tugon. Kumpirmahin upang buksan ang serbisyo sa pagtawag ng iyong device.",
+    "report.call911ConfirmButton": "Magpatuloy sa 911",
+    "report.portalLabel": "Pag-uulat ng sunog ng mamamayan",
+    "report.formTitle": "Magpadala ng ulat sa BFP",
+    "report.formDescription":
+      "Ibigay lamang ang ligtas mong namamasdan. Susuriin muna ng tauhan ng BFP ang ulat bago ito maging opisyal na insidente.",
+    "report.reviewTitle": "Kailangan ang beripikasyon ng tao",
+    "report.reviewHelp": "Maaaring tumulong ang AI, ngunit BFP ang magpapasya.",
+    "report.stepIncident": "Hakbang 1 · Ano ang nangyari",
+    "report.incidentDetails": "Detalye ng insidente",
+    "report.incidentDetailsHelp": "Ilarawan ang ligtas mong namamasdan.",
+    "report.requiredFields": "Mga kailangang field",
+    "report.type": "Uri ng insidente",
+    "report.observedSeverity": "Tinatayang tindi",
+    "report.severityHelp": "Piliin ang pinakamalapit sa kasalukuyan mong nakikita.",
+    "report.shortTitle": "Maikling pamagat",
+    "report.shortTitlePlaceholder":
+      "Halimbawa: May usok sa bintana sa ikalawang palapag",
+    "report.description": "Paglalarawan",
+    "report.descriptionPlaceholder":
+      "Ilarawan ang apoy, usok, nakikitang panganib, kalapit na gusali, o iba pang mahalagang detalye...",
+    "report.descriptionHelp":
+      "Gumamit ng hindi bababa sa 10 karakter para sa isusumiteng ulat.",
+    "report.peopleAtRisk": "Maaaring may taong na-trap, nasugatan, o nasa panganib",
+    "report.peopleAtRiskHelp":
+      "Makakatulong ito sa prayoridad ng pagsusuri ngunit hindi awtomatikong magdi-dispatch ng yunit.",
+    "report.riskDetails": "Detalye tungkol sa mga taong nasa panganib",
+    "report.riskDetailsPlaceholder":
+      "Halimbawa: Maaaring may dalawang tao pa sa loob ng bahay",
+    "report.stepLocation": "Hakbang 2 · Nasaan ito",
+    "report.location": "Lokasyon ng insidente",
+    "report.locationHelp": "Gamitin ang GPS o piliin ang eksaktong lokasyon sa mapa.",
+    "report.locationCaptured": "Nakuha ang lokasyon",
+    "report.locationRequired": "Kailangan ang lokasyon",
+    "report.locationUnavailable": "Hindi makuha ang lokasyon",
+    "report.barangay": "Barangay",
+    "report.barangayPlaceholder": "Pangalan ng barangay",
+    "report.landmark": "Palatandaan",
+    "report.landmarkPlaceholder": "Kalapit na paaralan, tindahan, kalsada, o gusali",
+    "report.address": "Address / paglalarawan ng lokasyon",
+    "report.addressPlaceholder":
+      "Magdagdag ng detalye na makatutulong sa BFP na mahanap ang insidente",
+    "report.stepEvidence": "Hakbang 3 · Opsyonal na ebidensya",
+    "report.optionalEvidence": "Mga larawan at video",
+    "report.optionalEvidenceHelp":
+      "Mag-attach lamang ng ebidensyang makukuha nang hindi inilalagay sa panganib ang sarili.",
+    "report.fileCount": "{count}/5 file",
+    "report.selectEvidence": "Pumili ng larawan o video",
+    "report.selectEvidenceHelp":
+      "Maaaring magdagdag ng higit sa isang file. Idaragdag ang bagong pinili sa kasalukuyang listahan.",
+    "report.maximumFiles": "Hanggang 5 file",
+    "report.photoEvidence": "Larawan",
+    "report.videoEvidence": "Video",
+    "report.remove": "Alisin",
+    "report.removeFileAria": "Alisin ang {name}",
+    "report.evidencePagination": "Mga pahina ng file ng ebidensya",
+    "report.pageOf": "Pahina {page} ng {total}",
+    "report.tooManyFilesTitle": "Naabot na ang limitasyon ng ebidensya",
+    "report.tooManyFilesMessage":
+      "Hanggang 5 larawan o video lamang ang maaaring i-attach. Idinagdag ang mga unang file na kasya.",
+    "report.beforeSubmitTitle": "Suriin ang iyong ulat bago ipadala",
+    "report.beforeSubmitHelp":
+      "I-save bilang burador kung hindi ka pa handa. Ang naisumiteng ulat ay papasok sa verification queue ng BFP.",
+    "report.saveDraft": "I-save ang Burador",
+    "report.savingDraft": "Sine-save...",
+    "report.submitToBfp": "Isumite sa BFP",
+    "report.submitting": "Isinusumite...",
+    "report.confirmTitle": "Isumite ang ulat na ito sa BFP?",
+    "report.confirmDescription":
+      "Pagkatapos isumite, papasok ang ulat sa verification queue ng BFP. Susuriin muna ng tauhan ng BFP ang impormasyon bago gumawa ng opisyal na insidente.",
+    "report.confirmSubmit": "Isumite ang Ulat",
+    "report.descriptionRequiredTitle": "Kailangan ang paglalarawan",
+    "report.descriptionRequiredMessage":
+      "Magdagdag ng hindi bababa sa 10 karakter na naglalarawan sa insidente.",
+    "report.locationRequiredTitle": "Kailangan ang lokasyon",
+    "report.locationRequiredMessage":
+      "Gamitin ang GPS o piliin ang lokasyon ng insidente sa mapa.",
+    "report.draftSaved": "Nai-save ang burador",
+    "report.viewMyReports": "Tingnan ang Aking mga Ulat",
+    "report.draftFailed": "Hindi ma-save ang burador",
+    "report.draftFailedFallback": "Hindi na-save ang burador.",
+    "report.reportSubmitted": "Naisumite ang ulat",
+    "report.trackReport": "Subaybayan ang Ulat",
+    "report.reportWaiting":
+      "Ang {reference} ay naghihintay ng beripikasyon ng BFP.",
+    "report.submitFailed": "Hindi maisumite ang ulat",
+    "report.submitFailedFallback": "Hindi naisumite ang ulat.",
+    "type.fire": "Sunog",
+    "type.smoke": "Usok",
+    "type.chemical": "Kemikal",
+    "type.other": "Iba pa",
+    "severity.low": "Mababa",
+    "severity.medium": "Katamtaman",
+    "severity.high": "Mataas",
+    "severity.critical": "Kritikal",
+  },
 };
 
-const validateField = (fieldName) => {
-  errors[fieldName] = "";
+const router = useRouter();
 
-  if (fieldName === "title" && !formData.title.trim()) {
-    errors.title = "Incident title is required.";
-  }
+const {
+  theme,
+  toggleTheme,
+  compactLayout,
+  reducedMotion,
+} = useTheme();
 
-  if (fieldName === "location" && !formData.location.trim()) {
-    errors.location = "Location is required.";
-  }
+const { t } = useI18n(messages);
 
-  if (fieldName === "description" && !formData.description.trim()) {
-    errors.description = "Description is required.";
-  }
+const confirmation = ref(false);
+const callConfirmation = ref(false);
+const busyAction = ref(null);
+const location = ref({
+  lat: null,
+  lng: null,
+});
+const filePage = ref(1);
+const fileInputKey = ref(0);
 
-  if (
-    fieldName === "latitude" &&
-    (formData.latitude === null || formData.latitude === "")
-  ) {
-    errors.latitude = "Latitude is required.";
-  } else if (
-    fieldName === "latitude" &&
-    (formData.latitude < -90 || formData.latitude > 90)
-  ) {
-    errors.latitude = "Latitude must be between -90 and 90.";
-  }
+const form = reactive({
+  title: "",
+  incident_type: "fire",
+  description: "",
+  severity_reported: "medium",
+  people_at_risk: false,
+  people_at_risk_details: "",
+  address: "",
+  barangay: "",
+  landmark: "",
+  media: [],
+});
 
-  if (
-    fieldName === "longitude" &&
-    (formData.longitude === null || formData.longitude === "")
-  ) {
-    errors.longitude = "Longitude is required.";
-  } else if (
-    fieldName === "longitude" &&
-    (formData.longitude < -180 || formData.longitude > 180)
-  ) {
-    errors.longitude = "Longitude must be between -180 and 180.";
-  }
-};
+const notification = reactive({
+  open: false,
+  variant: "info",
+  title: "",
+  message: "",
+  primaryAction: null,
+});
 
-const validateForm = () => {
-  let isValid = true;
+const isBusy = computed(() => busyAction.value !== null);
 
-  // Validate all fields
-  ["title", "location", "description", "latitude", "longitude"].forEach(
-    (field) => {
-      validateField(field);
-      if (errors[field]) isValid = false;
-    },
+const hasCoordinates = computed(
+  () =>
+    location.value?.lat != null &&
+    location.value?.lng != null,
+);
+
+const fileTotalPages = computed(() =>
+  Math.max(
+    1,
+    Math.ceil(form.media.length / FILES_PER_PAGE),
+  ),
+);
+
+const pagedFiles = computed(() => {
+  const start = (filePage.value - 1) * FILES_PER_PAGE;
+
+  return form.media
+    .slice(start, start + FILES_PER_PAGE)
+    .map((file, localIndex) => {
+      const index = start + localIndex;
+
+      return {
+        id: `${file.name}-${file.size}-${file.lastModified}-${index}`,
+        file,
+        index,
+        isVideo: String(file.type || "").startsWith("video/"),
+      };
+    });
+});
+
+function notify(
+  variant,
+  title,
+  message,
+  primaryAction = null,
+) {
+  Object.assign(notification, {
+    open: true,
+    variant,
+    title,
+    message,
+    primaryAction,
+  });
+}
+
+function fileSignature(file) {
+  return [
+    file.name,
+    file.size,
+    file.lastModified,
+    file.type,
+  ].join("|");
+}
+
+function chooseFiles(event) {
+  const selected = Array.from(event.target.files || []);
+  const existing = new Set(form.media.map(fileSignature));
+  const unique = selected.filter(
+    (file) => !existing.has(fileSignature(file)),
   );
 
-  return isValid;
-};
+  const available = Math.max(0, MAX_FILES - form.media.length);
+  const accepted = unique.slice(0, available);
 
-const getCurrentLocation = () => {
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        formData.latitude = parseFloat(position.coords.latitude.toFixed(4));
-        formData.longitude = parseFloat(position.coords.longitude.toFixed(4));
-        console.log(
-          "Location retrieved:",
-          formData.latitude,
-          formData.longitude,
-        );
-      },
-      (error) => {
-        alert(
-          "Unable to retrieve location. Please enter manually. Error: " +
-            error.message,
-        );
+  if (accepted.length) {
+    form.media.push(...accepted);
+    filePage.value = fileTotalPages.value;
+  }
+
+  if (
+    selected.length > accepted.length ||
+    unique.length > available
+  ) {
+    notify(
+      "warning",
+      t("report.tooManyFilesTitle"),
+      t("report.tooManyFilesMessage"),
+    );
+  }
+
+  /*
+    Recreate the native input so the same file can be selected again after it
+    has been removed from the evidence list.
+  */
+  fileInputKey.value += 1;
+}
+
+function removeFile(index) {
+  form.media.splice(index, 1);
+
+  filePage.value = Math.min(
+    filePage.value,
+    fileTotalPages.value,
+  );
+
+  fileInputKey.value += 1;
+}
+
+function formatFileSize(bytes) {
+  const size = Number(bytes) || 0;
+
+  if (size < 1024) return `${size} B`;
+
+  const kb = size / 1024;
+  if (kb < 1024) return `${kb.toFixed(kb >= 100 ? 0 : 1)} KB`;
+
+  const mb = kb / 1024;
+  return `${mb.toFixed(mb >= 10 ? 1 : 2)} MB`;
+}
+
+function validForSubmit() {
+  if (form.description.trim().length < 10) {
+    notify(
+      "error",
+      t("report.descriptionRequiredTitle"),
+      t("report.descriptionRequiredMessage"),
+    );
+    return false;
+  }
+
+  if (!hasCoordinates.value) {
+    notify(
+      "error",
+      t("report.locationRequiredTitle"),
+      t("report.locationRequiredMessage"),
+    );
+    return false;
+  }
+
+  return true;
+}
+
+function call911({ close } = {}) {
+  close?.();
+  callConfirmation.value = false;
+  window.location.href = "tel:911";
+}
+
+function confirmSubmit() {
+  if (validForSubmit()) {
+    confirmation.value = true;
+  }
+}
+
+async function saveDraft() {
+  if (isBusy.value) return;
+
+  busyAction.value = "draft";
+
+  try {
+    const data = await createCitizenReport({
+      ...form,
+      latitude: location.value?.lat ?? null,
+      longitude: location.value?.lng ?? null,
+      save_as_draft: true,
+    });
+
+    notify(
+      "success",
+      t("report.draftSaved"),
+      data.message,
+      {
+        label: t("report.viewMyReports"),
+        onClick: () => router.push("/citizen/my-reports"),
       },
     );
-  } else {
-    alert("Geolocation is not supported by your browser.");
+  } catch (error) {
+    notify(
+      "error",
+      t("report.draftFailed"),
+      firstApiError(
+        error,
+        t("report.draftFailedFallback"),
+      ),
+    );
+  } finally {
+    busyAction.value = null;
   }
-};
+}
 
-const handlePhotoUpload = (event) => {
-  const file = event.target.files?.[0];
-  if (file) {
-    formData.photo = file;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      photoPreview.value = e.target?.result;
-    };
-    reader.readAsDataURL(file);
+async function submit({ close }) {
+  if (!validForSubmit() || isBusy.value) return;
+
+  busyAction.value = "submit";
+
+  try {
+    const data = await createCitizenReport({
+      ...form,
+      latitude: location.value.lat,
+      longitude: location.value.lng,
+      save_as_draft: false,
+    });
+
+    close();
+
+    notify(
+      "success",
+      t("report.reportSubmitted"),
+      t("report.reportWaiting", {
+        reference: data.report.reference_number,
+      }),
+      {
+        label: t("report.trackReport"),
+        onClick: () =>
+          router.push(
+            `/citizen/my-reports/${data.report.id}`,
+          ),
+      },
+    );
+  } catch (error) {
+    notify(
+      "error",
+      t("report.submitFailed"),
+      firstApiError(
+        error,
+        t("report.submitFailedFallback"),
+      ),
+    );
+  } finally {
+    busyAction.value = null;
   }
-};
-
-const submitReport = () => {
-  if (!validateForm()) {
-    alert("Please fill in all required fields correctly.");
-    return;
-  }
-
-  loading.value = true;
-  console.log("Report submitted:", formData);
-
-  // Simulate API call
-  setTimeout(() => {
-    alert("Report submitted successfully!");
-    resetForm();
-    loading.value = false;
-  }, 1500);
-};
-
-const resetForm = () => {
-  formData.title = "";
-  formData.location = "";
-  formData.latitude = null;
-  formData.longitude = null;
-  formData.description = "";
-  formData.severity = "medium";
-  formData.photo = null;
-  photoPreview.value = null;
-
-  Object.keys(errors).forEach((key) => {
-    errors[key] = "";
-  });
-};
-
-onMounted(() => {
-  const savedTheme = localStorage.getItem("theme") || "light";
-  theme.value = savedTheme;
-  document.documentElement.setAttribute("data-theme", savedTheme);
-});
+}
 </script>
 
 <style scoped>
-.citizen-page {
+.page {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background-color: var(--bg-primary);
   overflow-y: auto;
-}
-
-.page-content {
-  flex: 1;
-  padding: 2rem;
-  background-color: var(--bg-primary);
-}
-
-.form-container {
-  max-width: 600px;
-  margin: 0 auto;
-}
-
-.form-container h2 {
-  margin: 0 0 2rem 0;
-  font-size: 1.5rem;
+  background: var(--bg-primary);
   color: var(--text-primary);
-  font-weight: 700;
+  font-size: var(--bfp-font-body);
+}
+
+.content {
+  box-sizing: border-box;
+  width: min(1080px, 100%);
+  min-width: 0;
+  flex: 0 0 auto;
+  margin: 0 auto;
+  padding: 1.35rem clamp(1rem, 2.4vw, 1.6rem) 2.5rem;
+}
+
+.emergency-card,
+.intro-card,
+.form-card,
+.submission-card {
+  border: 1px solid var(--border-light);
+  background: var(--bg-secondary);
+  box-shadow: var(--shadow-sm);
+}
+
+.emergency-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.9rem;
+  padding: 0.82rem 0.9rem;
+  border-color: rgba(217, 119, 6, 0.26);
+  border-radius: 0.9rem;
+  background: rgba(245, 158, 11, 0.055);
+}
+
+.emergency-icon {
+  display: inline-flex;
+  width: 2.55rem;
+  height: 2.55rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  background: rgba(217, 119, 6, 0.1);
+  color: #d97706;
+}
+
+.emergency-copy {
+  min-width: 0;
+}
+
+.emergency-label,
+.eyebrow,
+.section-eyebrow {
+  display: block;
+  color: #ff4444;
+  font-size: var(--bfp-font-small);
+  font-weight: 850;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+}
+
+.emergency-label {
+  color: #b45309;
+}
+
+.emergency-copy strong {
+  display: block;
+  margin-top: 0.08rem;
+  font-size: var(--bfp-font-label);
+}
+
+.emergency-copy p,
+.intro-main p,
+.section-heading p,
+.submission-copy p {
+  margin: 0.18rem 0 0;
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-secondary);
+  line-height: 1.5;
+}
+
+.call-btn {
+  display: inline-flex;
+  min-height: 2.45rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.72rem;
+  border: 1px solid #d97706;
+  border-radius: 0.62rem;
+  background: transparent;
+  color: #b45309;
+  font: inherit;
+  font-size: var(--bfp-font-label);
+  font-weight: 820;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.intro-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+  padding: 1rem;
+  border-radius: 1rem;
+}
+
+.intro-main {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.intro-icon,
+.section-icon,
+.submission-icon,
+.evidence-type-icon,
+.risk-icon,
+.upload-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.intro-icon {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.9rem;
+}
+
+.intro-main h2 {
+  margin: 0.14rem 0 0;
+  font-size: var(--bfp-font-hero);
+  line-height: 1.2;
+}
+
+.process-note {
+  display: flex;
+  max-width: 18rem;
+  align-items: flex-start;
+  gap: 0.45rem;
+  flex-shrink: 0;
+  padding: 0.58rem 0.64rem;
+  border: 1px solid rgba(22, 163, 74, 0.18);
+  border-radius: 0.72rem;
+  background: rgba(22, 163, 74, 0.055);
+  color: #15803d;
+}
+
+.process-note > span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.process-note strong {
+  font-size: var(--bfp-font-meta);
+}
+
+.process-note small {
+  margin-top: 0.12rem;
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-small);
+  line-height: 1.4;
 }
 
 .report-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.report-card {
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--border-light);
-  border-radius: 8px;
-  padding: 2rem;
-}
-
-.form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.form-row {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1rem;
+  gap: 0.9rem;
+  min-width: 0;
+  flex: 0 0 auto;
 }
 
-.form-group label {
-  font-weight: 600;
-  color: var(--text-primary);
-  font-size: 0.95rem;
+.form-card {
+  min-width: 0;
+  flex: 0 0 auto;
+  overflow: visible;
+  padding: 1rem;
+  border-radius: 1rem;
 }
 
-.form-group input,
-.form-group select,
-.form-group textarea {
-  padding: 0.75rem;
-  border: 1px solid var(--border-light);
-  border-radius: 6px;
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
-  font-family: inherit;
-  font-size: 0.95rem;
-  transition: border-color 0.2s ease;
-}
-
-.form-group input:focus,
-.form-group select:focus,
-.form-group textarea:focus {
-  outline: none;
-  border-color: #ff4444;
-  box-shadow: 0 0 0 2px rgba(255, 68, 68, 0.1);
-}
-
-.form-error {
-  color: #d32f2f;
-  font-size: 0.85rem;
-  font-weight: 500;
-}
-
-.btn-location {
+.section-heading {
   display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.section-heading-main {
+  display: flex;
+  min-width: 0;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.65rem 1rem;
-  background-color: var(--bg-secondary);
+  gap: 0.62rem;
+}
+
+.section-icon {
+  width: 2.45rem;
+  height: 2.45rem;
+  border-radius: 0.76rem;
+}
+
+.section-heading h3 {
+  margin: 0.08rem 0 0;
+  font-size: var(--bfp-font-section);
+}
+
+.required-note,
+.location-state,
+.file-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  flex-shrink: 0;
+  padding: 0.32rem 0.52rem;
   border: 1px solid var(--border-light);
-  border-radius: 6px;
-  color: var(--text-primary);
-  font-weight: 600;
-  cursor: pointer;
-  font-size: 0.9rem;
-  transition: all 0.2s ease;
-  align-self: flex-start;
+  border-radius: 999px;
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-meta);
+  font-weight: 760;
+  white-space: nowrap;
 }
 
-.btn-location:hover {
-  background-color: var(--bg-primary);
-  border-color: #ff4444;
-  color: #ff4444;
+.required-note {
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.18);
+  background: rgba(220, 38, 38, 0.055);
 }
 
-.file-input-wrapper {
+.location-state.captured {
+  color: #15803d;
+  border-color: rgba(22, 163, 74, 0.2);
+  background: rgba(22, 163, 74, 0.06);
+}
+
+.file-count {
+  color: #7c3aed;
+  border-color: rgba(124, 58, 237, 0.2);
+  background: rgba(124, 58, 237, 0.06);
+}
+
+.field-grid,
+.location-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, 270px), 1fr)
+  );
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.location-grid {
+  margin-top: 0.85rem;
+}
+
+.field {
   position: relative;
   display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-direction: column;
+  gap: 0.38rem;
+}
+
+.field.full-width {
+  grid-column: 1 / -1;
+}
+
+.field-label {
+  display: inline-flex;
   align-items: center;
-}
-
-.file-input-wrapper input[type="file"] {
-  position: absolute;
-  opacity: 0;
-  width: 0;
-  height: 0;
-  cursor: pointer;
-}
-
-.file-input-label {
-  padding: 0.75rem;
-  border: 1px solid var(--border-light);
-  border-radius: 6px;
-  background-color: var(--bg-secondary);
+  gap: 0.35rem;
   color: var(--text-primary);
-  cursor: pointer;
-  font-size: 0.95rem;
-  flex: 1;
-  transition: all 0.2s ease;
+  font-size: var(--bfp-font-label);
+  font-style: normal;
+  font-weight: 760;
 }
 
-.file-input-wrapper:hover .file-input-label {
-  border-color: #ff4444;
-  background-color: var(--bg-primary);
+.field-label svg {
+  flex-shrink: 0;
+  color: var(--text-tertiary);
 }
 
-.photo-preview {
-  margin-top: 1rem;
-  border-radius: 8px;
-  overflow: hidden;
-  max-height: 300px;
-  border: 2px solid var(--border-light);
+.field-label em {
+  color: #dc2626;
+  font-style: normal;
 }
 
-.photo-preview img {
+.field input,
+.field select,
+.field textarea {
+  box-sizing: border-box;
   width: 100%;
-  height: auto;
-  display: block;
+  min-width: 0;
+  border: 1px solid var(--border-light);
+  border-radius: 0.65rem;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--bfp-font-body);
+  outline: none;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
-.form-actions {
+.field input,
+.field select {
+  min-height: 2.75rem;
+  padding: 0.62rem 0.7rem;
+}
+
+.field textarea {
+  min-height: 7.5rem;
+  padding: 0.7rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  border-color: rgba(255, 68, 68, 0.58);
+  box-shadow: 0 0 0 3px rgba(255, 68, 68, 0.08);
+}
+
+.field-help,
+.character-count {
+  color: var(--text-tertiary);
+  font-size: var(--bfp-font-small);
+}
+
+.character-count {
+  align-self: flex-end;
+}
+
+.field-footer {
   display: flex;
-  gap: 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.7rem;
 }
 
-.submit-btn {
-  flex: 1;
-  padding: 0.85rem 1.5rem;
-  background-color: #ff4444;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  font-weight: 600;
+.field-footer .character-count {
+  flex-shrink: 0;
+}
+
+.risk-section {
+  position: relative;
+  min-width: 0;
+  margin-top: 0.9rem;
+  border: 1px solid rgba(220, 38, 38, 0.2);
+  border-radius: 0.78rem;
+  background: rgba(220, 38, 38, 0.045);
+  overflow: visible;
+  transition:
+    border-color 0.18s ease,
+    background 0.18s ease;
+}
+
+.risk-section:hover,
+.risk-section.active {
+  border-color: rgba(220, 38, 38, 0.36);
+  background: rgba(220, 38, 38, 0.07);
+}
+
+.risk-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 0.58rem;
+  align-items: center;
+  min-width: 0;
+  padding: 0.72rem;
   cursor: pointer;
-  font-size: 1rem;
-  transition: all 0.2s ease;
 }
 
-.submit-btn:hover:not(:disabled) {
-  background-color: #ff2222;
-  box-shadow: 0 4px 12px rgba(255, 68, 68, 0.3);
-  transform: translateY(-2px);
+.risk-card > input {
+  position: absolute;
+  inset: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 
-.submit-btn:disabled {
-  opacity: 0.6;
+.risk-check {
+  display: inline-grid;
+  width: 1.35rem;
+  height: 1.35rem;
+  place-items: center;
+  border: 1px solid rgba(220, 38, 38, 0.32);
+  border-radius: 0.36rem;
+  background: var(--bg-primary);
+  color: transparent;
+}
+
+.risk-section.active .risk-check {
+  border-color: #dc2626;
+  background: #dc2626;
+  color: #fff;
+}
+
+.risk-icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.7rem;
+  background: rgba(220, 38, 38, 0.09);
+  color: #dc2626;
+}
+
+.risk-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.risk-copy strong {
+  font-size: var(--bfp-font-label);
+}
+
+.risk-copy small {
+  margin-top: 0.12rem;
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-meta);
+  line-height: 1.45;
+}
+
+.risk-details {
+  min-width: 0;
+  padding: 0.72rem;
+  border-top: 1px solid rgba(220, 38, 38, 0.14);
+  background: transparent;
+}
+
+.risk-details .field {
+  min-width: 0;
+}
+
+.picker-shell {
+  overflow: hidden;
+  border: 1px solid var(--border-light);
+  border-radius: 0.8rem;
+  background: var(--bg-primary);
+}
+
+.upload-zone {
+  display: flex;
+  min-height: 9.5rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  border: 1px dashed rgba(124, 58, 237, 0.34);
+  border-radius: 0.82rem;
+  background: rgba(124, 58, 237, 0.035);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 0.18s ease,
+    background 0.18s ease;
+}
+
+.upload-zone:hover {
+  border-color: rgba(124, 58, 237, 0.58);
+  background: rgba(124, 58, 237, 0.06);
+}
+
+.upload-icon {
+  width: 2.7rem;
+  height: 2.7rem;
+  margin-bottom: 0.45rem;
+  border-radius: 0.82rem;
+  background: rgba(124, 58, 237, 0.09);
+  color: #7c3aed;
+}
+
+.upload-zone strong {
+  font-size: var(--bfp-font-label);
+}
+
+.upload-zone > span {
+  margin-top: 0.18rem;
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-secondary);
+}
+
+.upload-zone small {
+  margin-top: 0.35rem;
+  color: var(--text-tertiary);
+  font-size: var(--bfp-font-small);
+}
+
+.upload-zone input {
+  display: none;
+}
+
+.evidence-list-shell {
+  margin-top: 0.75rem;
+  padding: 0.7rem;
+  border: 1px solid var(--border-light);
+  border-radius: 0.78rem;
+  background: var(--bg-primary);
+}
+
+.evidence-list {
+  display: grid;
+  gap: 0.42rem;
+  min-height: 12rem;
+  align-content: start;
+}
+
+.evidence-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.55rem;
+  align-items: center;
+  min-width: 0;
+  min-height: 3.6rem;
+  padding: 0.55rem;
+  border: 1px solid var(--border-light);
+  border-radius: 0.68rem;
+  background: var(--bg-secondary);
+}
+
+.evidence-type-icon {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 0.68rem;
+}
+
+.evidence-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.evidence-copy strong {
+  overflow: hidden;
+  font-size: var(--bfp-font-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.evidence-copy small {
+  margin-top: 0.12rem;
+  color: var(--text-tertiary);
+  font-size: var(--bfp-font-meta);
+}
+
+.remove-file {
+  display: inline-flex;
+  min-height: 2.15rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0.42rem 0.55rem;
+  border: 1px solid rgba(220, 38, 38, 0.16);
+  border-radius: 0.55rem;
+  background: rgba(220, 38, 38, 0.045);
+  color: #dc2626;
+  font: inherit;
+  font-size: var(--bfp-font-meta);
+  font-weight: 760;
+  cursor: pointer;
+}
+
+.mini-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border-light);
+}
+
+.mini-pagination > span {
+  color: var(--text-tertiary);
+  font-size: var(--bfp-font-meta);
+}
+
+.mini-pagination > div {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.mini-pagination button {
+  display: inline-flex;
+  min-height: 2.1rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--border-light);
+  border-radius: 0.55rem;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--bfp-font-meta);
+  font-weight: 760;
+  cursor: pointer;
+}
+
+.mini-pagination button:disabled {
+  opacity: 0.42;
   cursor: not-allowed;
 }
 
-.cancel-btn {
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
+.submission-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1rem;
+  border-radius: 0.92rem;
+}
+
+.submission-copy {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.submission-icon {
+  width: 2.45rem;
+  height: 2.45rem;
+  border-radius: 0.75rem;
+  background: rgba(22, 163, 74, 0.09);
+  color: #16a34a;
+}
+
+.submission-copy strong {
+  font-size: var(--bfp-font-label);
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.55rem;
+}
+
+.btn {
+  display: inline-flex;
+  min-height: 2.55rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.55rem 0.78rem;
+  border-radius: 0.62rem;
+  font: inherit;
+  font-size: var(--bfp-font-label);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.btn.primary {
+  border: 1px solid #ff4444;
+  background: #ff4444;
+  color: #fff;
+}
+
+.btn.secondary {
   border: 1px solid var(--border-light);
+  background: var(--bg-primary);
+  color: var(--text-primary);
 }
 
-.cancel-btn:hover {
-  background-color: var(--bg-primary);
-  border-color: #ff4444;
-  color: #ff4444;
-  transform: translateY(-2px);
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
-@media (max-width: 768px) {
-  .page-header-bar {
-    flex-direction: row;
-    gap: 0.5rem;
-    padding: 1rem 1.5rem;
-    flex-wrap: wrap;
+.spin {
+  animation: spin 0.8s linear infinite;
+}
+
+.tone-red {
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.09);
+}
+
+.tone-blue {
+  color: #2563eb;
+  background: rgba(37, 99, 235, 0.09);
+}
+
+.tone-purple {
+  color: #7c3aed;
+  background: rgba(124, 58, 237, 0.09);
+}
+
+.compact-ui .content {
+  padding-top: 1rem;
+}
+
+.compact-ui .form-card,
+.compact-ui .intro-card {
+  padding: 0.82rem;
+}
+
+.compact-ui .report-form {
+  gap: 0.7rem;
+}
+
+.compact-ui .section-heading {
+  margin-bottom: 0.7rem;
+  padding-bottom: 0.65rem;
+}
+
+.compact-ui .field input,
+.compact-ui .field select {
+  min-height: 2.5rem;
+}
+
+.compact-ui .evidence-list {
+  min-height: 10.8rem;
+}
+
+.reduce-motion-ui *,
+.reduce-motion-ui *::before,
+.reduce-motion-ui *::after {
+  scroll-behavior: auto !important;
+  transition-duration: 0s !important;
+  animation-duration: 0s !important;
+  animation-iteration-count: 1 !important;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 850px) {
+  .intro-card,
+  .submission-card {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
-  .header-left {
-    flex: 1;
-    min-width: 100%;
+  .process-note {
+    max-width: none;
+    width: 100%;
+    box-sizing: border-box;
   }
 
-  .header-left h1 {
-    font-size: 1.3rem;
+  .actions {
+    align-self: stretch;
+    justify-content: flex-end;
   }
+}
 
-  .menu-btn {
-    display: flex;
-  }
-
-  .page-content {
+@media (max-width: 680px) {
+  .content {
     padding: 1rem;
   }
 
-  .form-container h2 {
-    font-size: 1.2rem;
+  .emergency-card {
+    grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .report-form {
-    gap: 1rem;
+  .call-btn {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .section-heading {
+    flex-direction: column;
+  }
+
+  .required-note,
+  .location-state,
+  .file-count {
+    margin-left: 3.05rem;
+  }
+
+  .field-grid,
+  .location-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .field.full-width {
+    grid-column: auto;
+  }
+
+  .actions {
+    width: 100%;
+  }
+
+  .actions .btn {
+    flex: 1;
   }
 }
 
-@media (max-width: 480px) {
-  .page-header-bar {
-    padding: 0.75rem;
+@media (max-width: 500px) {
+  .intro-main {
+    align-items: flex-start;
   }
 
-  .header-left h1 {
-    font-size: 1rem;
+  .evidence-row {
+    grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .menu-btn {
-    padding: 0.4rem;
+  .remove-file {
+    grid-column: 2;
+    justify-self: start;
   }
 
-  .page-content {
-    padding: 0.75rem;
+  .mini-pagination {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
-  .form-container h2 {
-    font-size: 1rem;
+  .mini-pagination > div {
+    width: 100%;
   }
 
-  .form-group label {
-    font-size: 0.9rem;
+  .mini-pagination button {
+    flex: 1;
   }
 
-  .form-group input,
-  .form-group select,
-  .form-group textarea {
-    font-size: 0.9rem;
-    padding: 0.65rem;
+  .submission-copy {
+    align-items: flex-start;
   }
 
-  .submit-btn {
-    padding: 0.75rem 1rem;
-    font-size: 0.95rem;
+  .actions {
+    flex-direction: column-reverse;
+  }
+
+  .actions .btn {
+    width: 100%;
   }
 }
 </style>
