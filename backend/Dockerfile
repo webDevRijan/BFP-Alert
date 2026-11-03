@@ -53,8 +53,8 @@ RUN composer install \
         bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R ug+rwx storage bootstrap/cache \
-    && sed -ri 's!^DocumentRoot /var/www/html$!DocumentRoot /var/www/html/public!' \
-        /etc/apache2/sites-available/000-default.conf
+    && sed -ri 's!^[[:space:]]*DocumentRoot[[:space:]]+/var/www/html/?[[:space:]]*$!    DocumentRoot /var/www/html/public!' \
+    /etc/apache2/sites-available/000-default.conf
 
 COPY docker/entrypoint.sh /usr/local/bin/laravel-entrypoint
 
