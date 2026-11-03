@@ -28,15 +28,29 @@ class IncidentRecordsController extends Controller
 
         $filters = $this->filters($request);
         $stations = $this->availableStations($actor)->get();
+        // The register is intentionally summary-only. Full report, personnel,
+        // dispatch actor, and timeline relationships belong to show()/export().
+        // Keeping the index lean avoids hydrating large relationship graphs for
+        // every row when the UI only needs counts and station/truck summaries.
         $query = $this->recordQuery($actor, $stations, $filters)
+            ->select([
+                'incidents.id',
+                'incidents.incident_number',
+                'incidents.title',
+                'incidents.incident_type',
+                'incidents.severity',
+                'incidents.status',
+                'incidents.barangay',
+                'incidents.station_id',
+                'incidents.verified_at',
+                'incidents.resolved_at',
+            ])
             ->with([
                 'station:id,name,municipality_city',
-                'reports:id,incident_id,reference_number,source,reporter_name,verification_status,submitted_at,is_primary',
-                'stationAssignments:id,incident_id,station_id,status,assignment_type,truck_ids,personnel_ids,assigned_at',
+                'stationAssignments:id,incident_id,station_id,assignment_type,truck_ids',
                 'stationAssignments.station:id,name,municipality_city',
-                'assignments:id,incident_id,user_id,station_id,status,role_on_incident',
             ])
-            ->withCount(['reports', 'assignments', 'stationAssignments'])
+            ->withCount(['reports', 'assignments'])
             ->latest('verified_at')
             ->latest('id');
 
@@ -187,6 +201,14 @@ class IncidentRecordsController extends Controller
     private function availableStations(User $actor): Builder
     {
         return Station::query()
+            ->select([
+                'id',
+                'code',
+                'name',
+                'address',
+                'municipality_city',
+                'province',
+            ])
             ->when(
                 $actor->isMunicipalBfpAdministrator() || $actor->isBfpPersonnel(),
                 fn (Builder $query) => $query->whereKey($actor->station_id),

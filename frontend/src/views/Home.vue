@@ -125,6 +125,15 @@
             </div>
           </div>
 
+          <div v-else-if="loadError" class="home-empty-state home-error-state">
+            <FileWarning :size="30" />
+            <strong>Unable to load verified incidents</strong>
+            <p>The public incident service could not be reached. No demo records are being shown.</p>
+            <button type="button" class="home-retry-button" @click="loadPublicIncidents()">
+              Try Again
+            </button>
+          </div>
+
           <div v-else-if="recentIncidents.length" class="home-incident-list">
             <button
               v-for="incident in recentIncidents"
@@ -208,8 +217,8 @@
             </p>
           </div>
 
-          <span class="home-data-badge" :class="{ 'home-data-badge--demo': usingDemoData }">
-            {{ usingDemoData ? "Demo map data" : "Public verified data" }}
+          <span class="home-data-badge" :class="{ 'home-data-badge--error': loadError }">
+            {{ loadError ? "Data unavailable" : "Public verified data" }}
           </span>
         </header>
 
@@ -318,7 +327,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import {
   ArrowRight,
   Camera,
@@ -346,10 +355,11 @@ import { fetchPublicIncidents } from "../services/incidents";
 
 const loading = ref(true);
 const liveIncidents = ref([]);
-const usingDemoData = ref(false);
+const loadError = ref(false);
 const selectedMapIncident = ref(null);
 const emergencyCallModalOpen = ref(false);
 const serverStats = ref({});
+let refreshTimer = null;
 
 const notification = reactive({
   open: false,
@@ -361,63 +371,11 @@ const notification = reactive({
 
 const mapLegend = [
   { label: "Active", color: "#dc2626", description: "Verified active incident" },
+  { label: "Dispatching", color: "#7c3aed", description: "BFP is selecting response stations" },
   { label: "Assigned", color: "#eab308", description: "Responders have been assigned" },
   { label: "Responding", color: "#f97316", description: "BFP responders are on the way" },
   { label: "Contained", color: "#2563eb", description: "Incident has been contained" },
   { label: "Resolved", color: "#16a34a", description: "Response has been completed" },
-];
-
-const demoIncidents = [
-  {
-    id: "demo-1",
-    incident_number: "INC-DEMO-001",
-    title: "Residential Fire",
-    status: "responding",
-    severity: "high",
-    location: { latitude: 13.3233, longitude: 121.3028, barangay: "Poblacion, Naujan" },
-    verified_at: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
-    updated_at: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "demo-2",
-    incident_number: "INC-DEMO-002",
-    title: "Grass Fire",
-    status: "assigned",
-    severity: "medium",
-    location: { latitude: 13.3508, longitude: 121.3195, barangay: "Barcenaga, Naujan" },
-    verified_at: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
-    updated_at: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "demo-3",
-    incident_number: "INC-DEMO-003",
-    title: "Electrical Fire",
-    status: "verified",
-    severity: "high",
-    location: { latitude: 13.3007, longitude: 121.2859, barangay: "San Isidro, Naujan" },
-    verified_at: new Date(Date.now() - 28 * 60 * 1000).toISOString(),
-    updated_at: new Date(Date.now() - 28 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "demo-4",
-    incident_number: "INC-DEMO-004",
-    title: "Vehicle Fire",
-    status: "contained",
-    severity: "medium",
-    location: { latitude: 13.3375, longitude: 121.2728, barangay: "Santiago, Naujan" },
-    verified_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
-    updated_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "demo-5",
-    incident_number: "INC-DEMO-005",
-    title: "Structure Fire",
-    status: "resolved",
-    severity: "low",
-    location: { latitude: 13.3653, longitude: 121.2917, barangay: "Bancuro, Naujan" },
-    verified_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-    updated_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-  },
 ];
 
 function normalizeIncident(incident) {
@@ -469,7 +427,7 @@ const recentIncidents = computed(() => liveIncidents.value.slice(0, 5));
 const publicStats = computed(() => {
   const incidents = liveIncidents.value;
   const active = incidents.filter((item) =>
-    ["verified", "assigned", "responding", "on_scene"].includes(item.status),
+    ["verified", "dispatching", "assigned", "responding", "on_scene"].includes(item.status),
   ).length;
   const responding = incidents.filter((item) =>
     ["responding", "on_scene"].includes(item.status),
@@ -487,6 +445,7 @@ const publicStats = computed(() => {
 function statusLabel(status) {
   const labels = {
     verified: "Active",
+    dispatching: "Dispatching",
     assigned: "Assigned",
     responding: "Responding",
     on_scene: "On Scene",
@@ -547,33 +506,54 @@ function showSafetyTips() {
     "Keep exits clear, know your evacuation route, avoid overloaded electrical outlets, and call 911 when there is an immediate emergency.";
 }
 
-async function loadPublicIncidents() {
-  loading.value = true;
+async function loadPublicIncidents({ silent = false } = {}) {
+  if (!silent) loading.value = true;
 
   try {
-    const payload = await fetchPublicIncidents({ status: "active" });
+    const payload = await fetchPublicIncidents();
     const incidents = Array.isArray(payload?.incidents) ? payload.incidents : [];
+    liveIncidents.value = incidents.map(normalizeIncident);
+    serverStats.value = payload?.stats || {};
+    loadError.value = false;
 
-    if (incidents.length) {
-      liveIncidents.value = incidents.map(normalizeIncident);
-      serverStats.value = payload.stats || {};
-      usingDemoData.value = false;
-    } else {
-      liveIncidents.value = demoIncidents.map(normalizeIncident);
-      serverStats.value = {};
-      usingDemoData.value = true;
+    if (selectedMapIncident.value) {
+      selectedMapIncident.value = liveIncidents.value.find(
+        (incident) => String(incident.id) === String(selectedMapIncident.value.id),
+      ) || null;
     }
   } catch (error) {
     console.error("Unable to load public incidents:", error);
-    liveIncidents.value = demoIncidents.map(normalizeIncident);
-    serverStats.value = {};
-    usingDemoData.value = true;
+    const shouldNotify = !silent || !loadError.value;
+    loadError.value = true;
+
+    if (!silent) {
+      liveIncidents.value = [];
+      serverStats.value = {};
+      selectedMapIncident.value = null;
+    }
+
+    if (shouldNotify) {
+      notification.open = true;
+      notification.variant = "error";
+      notification.title = "Incident data unavailable";
+      notification.message = "Verified incidents could not be loaded. Please check the backend service and try again.";
+    }
   } finally {
-    loading.value = false;
+    if (!silent) loading.value = false;
   }
 }
 
-onMounted(loadPublicIncidents);
+onMounted(() => {
+  loadPublicIncidents();
+  refreshTimer = window.setInterval(
+    () => loadPublicIncidents({ silent: true }),
+    30000,
+  );
+});
+
+onBeforeUnmount(() => {
+  if (refreshTimer) window.clearInterval(refreshTimer);
+});
 </script>
 
 <style>
@@ -991,6 +971,10 @@ onMounted(loadPublicIncidents);
   background: rgba(220, 38, 38, 0.12);
   color: #dc2626;
 }
+.home-status-chip--dispatching {
+  background: rgba(124, 58, 237, 0.13);
+  color: #7c3aed;
+}
 .home-status-chip--assigned {
   background: rgba(234, 179, 8, 0.16);
   color: #a16207;
@@ -1010,6 +994,7 @@ onMounted(loadPublicIncidents);
 }
 
 [data-theme="dark"] .home-status-chip--assigned { color: #fde047; }
+[data-theme="dark"] .home-status-chip--dispatching { color: #c4b5fd; }
 [data-theme="dark"] .home-status-chip--responding,
 [data-theme="dark"] .home-status-chip--on_scene { color: #fdba74; }
 [data-theme="dark"] .home-status-chip--contained { color: #93c5fd; }
@@ -1122,14 +1107,14 @@ button.home-quick-card {
   font-size: 0.66rem;
 }
 
-.home-data-badge--demo {
-  border-color: rgba(234, 179, 8, 0.3);
-  background: rgba(234, 179, 8, 0.1);
-  color: #a16207;
+.home-data-badge--error {
+  border-color: rgba(220, 38, 38, 0.3);
+  background: rgba(220, 38, 38, 0.1);
+  color: #b91c1c;
 }
 
 [data-theme="dark"] .home-data-badge { color: #86efac; }
-[data-theme="dark"] .home-data-badge--demo { color: #fde047; }
+[data-theme="dark"] .home-data-badge--error { color: #fca5a5; }
 
 .home-map-card {
   display: grid;
@@ -1317,6 +1302,23 @@ button.home-quick-card {
   margin: 0;
   font-size: 0.68rem;
 }
+
+.home-error-state svg { color: var(--home-red); }
+
+.home-retry-button {
+  margin-top: 4px;
+  padding: 7px 13px;
+  border: 1px solid rgba(220, 38, 38, 0.3);
+  border-radius: 8px;
+  background: var(--home-red-soft);
+  color: var(--home-red);
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.home-retry-button:hover { border-color: var(--home-red); }
 
 .home-skeleton-card,
 .home-incident-row--skeleton {

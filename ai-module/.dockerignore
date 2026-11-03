@@ -1,0 +1,24 @@
+﻿# Python virtual environments
+.venv/
+venv/
+
+# Python caches
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local environment and credentials
+.env
+.env.*
+
+# Model files are downloaded and checksum-verified during the image build
+models/*.pt
+
+# Tests are not needed in the production image
+tests/
+
+# Git files
+.git/

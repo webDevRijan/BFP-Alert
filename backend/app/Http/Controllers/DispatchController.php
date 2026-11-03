@@ -29,9 +29,29 @@ class DispatchController extends Controller
             $query->where(fn($q)=>$q->where('incident_number','like',"%{$search}%")->orWhere('title','like',"%{$search}%")->orWhere('barangay','like',"%{$search}%"));
         }
         $page=$query->paginate(min(max((int)$request->input('per_page',20),5),100));
+
+        // Sidebar attention count: only incidents that still need a provincial
+        // dispatch owner. Assigned/responding/contained incidents are not
+        // notification work even though they remain visible in the queue.
+        $attentionRequired = Incident::query()
+            ->whereIn('status', [
+                Incident::STATUS_VERIFIED,
+                Incident::STATUS_DISPATCHING,
+            ])
+            ->where(function ($builder) {
+                $builder
+                    ->whereNull('dispatch_claimed_by')
+                    ->orWhereNull('dispatch_claim_expires_at')
+                    ->orWhere('dispatch_claim_expires_at', '<=', now());
+            })
+            ->count();
+
         return response()->json([
             'incidents'=>IncidentResource::collection($page->getCollection())->resolve($request),
             'meta'=>['current_page'=>$page->currentPage(),'last_page'=>$page->lastPage(),'per_page'=>$page->perPage(),'total'=>$page->total()],
+            'counts'=>[
+                'attention_required'=>$attentionRequired,
+            ],
         ]);
     }
 

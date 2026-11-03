@@ -22,6 +22,7 @@ use App\Http\Controllers\UserNotificationController;
 use App\Http\Controllers\DispatchController;
 use App\Http\Controllers\StationOperationsController;
 use App\Http\Controllers\BfpCommunicationController;
+use App\Http\Controllers\BarangayController;
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\SocialAuthController;
 use Illuminate\Support\Facades\Route;
@@ -126,7 +127,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // Report decisions belong only to Provincial Operations and its supervisor.
-    Route::prefix('admin')->middleware('role:provincial_operations_admin,provincial_bfp_administrator')->group(function () {
+    Route::prefix('admin')->middleware('role:municipal_bfp_administrator,provincial_operations_admin,provincial_bfp_administrator')->group(function () {
         Route::post('/reports/manual', [AdminReportController::class, 'storeManual']);
         Route::post('/reports/{report}/ai-assessment/reanalyze', [AiAssessmentController::class, 'reanalyze']);
         Route::post('/reports/{report}/start-review', [AdminReportController::class, 'startReview']);
@@ -144,12 +145,30 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/dispatch/{incident}/stations', [DispatchController::class, 'assignStations']);
     });
 
-    // Provincial supervisors can explicitly take over stale or emergency work.
+    Route::prefix('admin')->middleware('role:municipal_bfp_administrator,provincial_operations_admin,provincial_bfp_administrator')->group(function () {
+        Route::post('/reports/{report}/verify-external', [AdminReportController::class, 'verifyExternal']);
+    });
+
+    Route::prefix('admin')->middleware('role:municipal_bfp_administrator,provincial_bfp_administrator')->group(function () {
+        Route::get('/backup-requests', [\App\Http\Controllers\BackupRequestController::class, 'index']);
+        Route::post('/backup-requests', [\App\Http\Controllers\BackupRequestController::class, 'store']);
+        Route::post('/backup-requests/{backupRequest}/approve', [\App\Http\Controllers\BackupRequestController::class, 'approve']);
+        Route::post('/backup-requests/{backupRequest}/reject', [\App\Http\Controllers\BackupRequestController::class, 'reject']);
+    });
+
+    // Provincial supervisors can explicitly take over stale or emergency work
+    // and maintain province-wide barangay coverage master data.
     Route::prefix('admin')->middleware('role:provincial_bfp_administrator')->group(function () {
         Route::post('/reports/{report}/take-over-review', [AdminReportController::class, 'takeOverReview']);
         Route::post('/dispatch/{incident}/take-over', [DispatchController::class, 'takeOver']);
         Route::post('/operations/stations', [StationOperationsController::class, 'store']);
         Route::put('/operations/stations/{station}', [StationOperationsController::class, 'update']);
+
+        Route::get('/barangays', [BarangayController::class, 'index']);
+        Route::post('/barangays', [BarangayController::class, 'store']);
+        Route::put('/barangays/{barangay}', [BarangayController::class, 'update']);
+        Route::patch('/barangays/{barangay}/toggle-active', [BarangayController::class, 'toggleActive']);
+        Route::delete('/barangays/{barangay}', [BarangayController::class, 'destroy']);
     });
 
     // Municipal administrators accept station dispatches and compose the team.
@@ -165,9 +184,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/operations/stations/{station}/resources', [StationOperationsController::class, 'upsertResource']);
     });
 
-    // Province-wide public operational announcements.
+    // Municipal administrators publish and manage their own announcements;
+    // Provincial BFP administrators retain province-wide management.
     Route::prefix('admin')
-        ->middleware('role:provincial_bfp_administrator')
+        ->middleware('role:municipal_bfp_administrator,bfp_administrator,provincial_bfp_administrator')
         ->group(function () {
             Route::get('/announcements', [AnnouncementController::class, 'adminIndex']);
             Route::post('/announcements', [AnnouncementController::class, 'store']);

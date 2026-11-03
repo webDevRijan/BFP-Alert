@@ -26,6 +26,7 @@ class UserManagementController extends Controller
         $manageableRoles = $actor->manageableRoles();
 
         $query = User::query()
+            ->with('station:id,name,code,municipality_city,province,is_active')
             ->whereIn('role', $manageableRoles)
             ->latest('id');
 
@@ -136,7 +137,7 @@ class UserManagementController extends Controller
 
         return response()->json([
             'message' => 'User account created successfully.',
-            'user' => $user,
+            'user' => $user->load('station:id,name,code,municipality_city,province,is_active'),
         ], 201);
     }
 
@@ -229,7 +230,7 @@ class UserManagementController extends Controller
             }
         });
 
-        $after = $user->fresh();
+        $after = $user->fresh()->load('station:id,name,code,municipality_city,province,is_active');
 
         $this->securityLogService->audit(
             $request,
@@ -284,7 +285,7 @@ class UserManagementController extends Controller
             'message' => $user->is_active
                 ? 'User account activated.'
                 : 'User account deactivated.',
-            'user' => $user->fresh(),
+            'user' => $user->fresh()->load('station:id,name,code,municipality_city,province,is_active'),
         ]);
     }
 

@@ -6,7 +6,9 @@ use App\Models\Report;
 use App\Services\ReportWorkflowService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 class CitizenReportController extends Controller
 {
  public function __construct(private readonly ReportWorkflowService $workflow){}
@@ -22,7 +24,14 @@ class CitizenReportController extends Controller
  public function store(Request $request): JsonResponse
  {
   $draft=$request->boolean('save_as_draft'); $v=$this->validateReport($request,$draft); $v['source']='citizen';
-  $report=$this->workflow->create($request,$v,$request->user(),$draft,$request->user());
+  if($existing=$this->existingSynchronizedReport($request,$v)) return $this->alreadyReceived($request,$existing);
+  try {
+   $report=$this->workflow->create($request,$v,$request->user(),$draft,$request->user());
+  } catch (UniqueConstraintViolationException $exception) {
+   $existing=$this->existingSynchronizedReport($request,$v);
+   if(!$existing) throw $exception;
+   return $this->alreadyReceived($request,$existing);
+  }
   return response()->json(['message'=>$draft?'Draft saved. BFP has not received it yet.':'Report submitted successfully and is awaiting BFP verification.','report'=>(new ReportResource($report))->resolve($request)],201);
  }
  public function show(Request $request,Report $report): JsonResponse
@@ -60,13 +69,47 @@ class CitizenReportController extends Controller
  private function validateReport(Request $request,bool $partial=false): array
  {
   $req=$partial?'sometimes':'required';
-  return $request->validate([
+  $data=$request->validate([
    'title'=>['nullable','string','max:255'],'incident_type'=>[$req,Rule::in(['fire','smoke','chemical','other'])],
    'description'=>[$req,'nullable','string','max:4000'],'severity_reported'=>[$req,Rule::in(['low','medium','high','critical'])],
    'people_at_risk'=>['sometimes','boolean'],'people_at_risk_details'=>['nullable','string','max:500'],
-   'latitude'=>[$req,'nullable','numeric','between:-90,90'],'longitude'=>[$req,'nullable','numeric','between:-180,180'],
-   'address'=>['nullable','string','max:500'],'barangay'=>['nullable','string','max:150'],'landmark'=>['nullable','string','max:255'],'additional_information'=>['nullable','string','max:3000'],
+   'latitude'=>['nullable','required_with:longitude','numeric','between:-90,90'],'longitude'=>['nullable','required_with:latitude','numeric','between:-180,180'],
+   'province'=>['nullable',Rule::in(['Oriental Mindoro'])],'municipality_city'=>['nullable','string','max:150'],'municipality_psgc_code'=>['nullable','digits:9'],
+   'address'=>['nullable','string','max:500'],'barangay'=>['nullable','string','max:150'],'barangay_psgc_code'=>['nullable','digits:9'],'landmark'=>['nullable','string','max:255'],'additional_information'=>['nullable','string','max:3000'],
    'media'=>['nullable','array','max:5'],'media.*'=>['file','max:25600','mimetypes:image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime'],'save_as_draft'=>['sometimes','boolean'],
+   'client_submission_id'=>['sometimes','uuid'],'original_reported_at'=>['sometimes','date','before_or_equal:now'],'offline_created_at'=>['sometimes','date','before_or_equal:now'],
+  ]);
+  if(!$partial) $this->ensureUsableLocation($data);
+  return $data;
+ }
+ private function ensureUsableLocation(array $data): void
+ {
+  $hasCoordinates=isset($data['latitude'],$data['longitude']);
+  $hasAdministrativeArea=filled($data['municipality_city']??null)&&filled($data['barangay']??null);
+  $hasWrittenLocation=filled($data['address']??null)||filled($data['landmark']??null);
+  if(!$hasCoordinates&&!$hasAdministrativeArea&&!$hasWrittenLocation) {
+   throw ValidationException::withMessages([
+    'location'=>['Select a municipality and barangay, provide a location description, or use GPS.'],
+   ]);
+  }
+ }
+ private function existingSynchronizedReport(Request $request,array $data): ?Report
+ {
+  $clientId=$data['client_submission_id']??null;
+  if(!$clientId) return null;
+  $report=Report::query()->where('client_submission_id',$clientId)->first();
+  if($report && (int)$report->reporter_user_id !== (int)$request->user()->id) {
+   throw ValidationException::withMessages(['client_submission_id'=>['This upload identifier is already in use.']]);
+  }
+  return $report;
+ }
+ private function alreadyReceived(Request $request,Report $report): JsonResponse
+ {
+  $report->loadMissing('media');
+  return response()->json([
+   'message'=>'This report was already received. No duplicate report was created.',
+   'already_received'=>true,
+   'report'=>(new ReportResource($report))->resolve($request),
   ]);
  }
 }

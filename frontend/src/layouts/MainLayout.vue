@@ -6,7 +6,6 @@
         <slot></slot>
       </div>
     </main>
-    <ChatBot />
     <footer class="footer">
       <div class="container">
         <p>
@@ -20,7 +19,6 @@
 
 <script setup>
 import Navbar from "../components/Navbar.vue";
-import ChatBot from "../components/ChatBot.vue";
 </script>
 
 <style scoped>

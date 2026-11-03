@@ -343,11 +343,24 @@
                   <span class="section-eyebrow">
                     {{ t("profile.securityEyebrow") }}
                   </span>
-                  <h2>{{ t("profile.changePassword") }}</h2>
-                  <p>{{ t("profile.changePasswordHelp") }}</p>
+                  <h2>
+                    {{
+                      canChangePassword
+                        ? t("profile.changePassword")
+                        : t("profile.socialPasswordTitle")
+                    }}
+                  </h2>
+                  <p>
+                    {{
+                      canChangePassword
+                        ? t("profile.changePasswordHelp")
+                        : t("profile.socialPasswordHelp")
+                    }}
+                  </p>
                 </div>
               </div>
 
+              <template v-if="canChangePassword">
               <div class="security-note">
                 <ShieldCheck :size="18" />
 
@@ -551,6 +564,52 @@
                   </button>
                 </div>
               </div>
+              </template>
+
+              <div v-else class="social-password-panel">
+                <div class="social-password-summary">
+                  <ShieldCheck :size="20" />
+                  <div>
+                    <strong>{{ t("profile.noLocalPassword") }}</strong>
+                    <p>{{ t("profile.noLocalPasswordHelp") }}</p>
+                  </div>
+                </div>
+
+                <div class="sign-in-methods">
+                  <article
+                    v-for="provider in socialProviders"
+                    :key="provider"
+                    class="sign-in-method"
+                  >
+                    <img
+                      class="provider-logo"
+                      :src="`/${provider}-logo.svg`"
+                      alt=""
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <strong>{{ providerLabel(provider) }}</strong>
+                      <small>{{ t("profile.connectedSignIn") }}</small>
+                    </div>
+                    <a
+                      :href="providerManageUrl(provider)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {{ t("profile.manageAccount") }}
+                      <ExternalLink :size="14" />
+                    </a>
+                  </article>
+                </div>
+
+                <div class="security-note social-security-note">
+                  <LockKeyhole :size="18" />
+                  <div>
+                    <strong>{{ t("profile.providerPasswordPrivate") }}</strong>
+                    <p>{{ t("profile.providerPasswordPrivateHelp") }}</p>
+                  </div>
+                </div>
+              </div>
             </section>
 
             <section class="account-tips card">
@@ -570,7 +629,13 @@
               <ul>
                 <li>
                   <LockKeyhole :size="16" />
-                  <span>{{ t("profile.tipPassword") }}</span>
+                  <span>
+                    {{
+                      canChangePassword
+                        ? t("profile.tipPassword")
+                        : t("profile.tipSocialPassword")
+                    }}
+                  </span>
                 </li>
 
                 <li>
@@ -635,6 +700,7 @@ import {
   CircleAlert,
   CircleDot,
   ContactRound,
+  ExternalLink,
   Eye,
   EyeOff,
   KeyRound,
@@ -706,6 +772,17 @@ const messages = {
     "profile.changePassword": "Change password",
     "profile.changePasswordHelp":
       "Use a password that is at least 8 characters long and keep it private.",
+    "profile.socialPasswordTitle": "Social sign-in security",
+    "profile.socialPasswordHelp":
+      "This session signed in through a connected provider.",
+    "profile.noLocalPassword": "Signed in with a connected provider",
+    "profile.noLocalPasswordHelp":
+      "BFP-Alert cannot view or change your Google or Facebook password. Manage that password through the connected provider.",
+    "profile.connectedSignIn": "Connected sign-in method",
+    "profile.manageAccount": "Manage account",
+    "profile.providerPasswordPrivate": "Your provider password stays private",
+    "profile.providerPasswordPrivateHelp":
+      "Password changes must be made in your Google or Facebook account settings, never inside BFP-Alert.",
     "profile.sessionSecurity": "Other sessions are protected",
     "profile.sessionSecurityHelp":
       "After a successful password change, the current authentication policy signs out your other active sessions.",
@@ -731,6 +808,8 @@ const messages = {
     "profile.accountTips": "Profile & security tips",
     "profile.tipPassword":
       "Do not share your BFP-Alert password with other people.",
+    "profile.tipSocialPassword":
+      "This session uses Google or Facebook sign-in. Provider passwords remain outside BFP-Alert.",
     "profile.tipPhone":
       "Keep your phone number current if you choose to provide one.",
     "profile.tipAddress":
@@ -822,6 +901,17 @@ const messages = {
     "profile.changePassword": "Palitan ang password",
     "profile.changePasswordHelp":
       "Gumamit ng password na hindi bababa sa 8 characters at panatilihin itong pribado.",
+    "profile.socialPasswordTitle": "Seguridad ng social sign-in",
+    "profile.socialPasswordHelp":
+      "Nag-sign in ang session na ito gamit ang connected provider.",
+    "profile.noLocalPassword": "Naka-sign in gamit ang connected provider",
+    "profile.noLocalPasswordHelp":
+      "Hindi nakikita o napapalitan ng BFP-Alert ang Google o Facebook password mo. Sa connected provider ito i-manage.",
+    "profile.connectedSignIn": "Connected na sign-in method",
+    "profile.manageAccount": "I-manage ang account",
+    "profile.providerPasswordPrivate": "Pribado ang provider password mo",
+    "profile.providerPasswordPrivateHelp":
+      "Sa Google o Facebook account settings lamang dapat palitan ang password, hindi sa BFP-Alert.",
     "profile.sessionSecurity": "Protektado ang ibang sessions",
     "profile.sessionSecurityHelp":
       "Pagkatapos ng successful password change, isi-sign out ng current authentication policy ang iba mong active sessions.",
@@ -847,6 +937,8 @@ const messages = {
     "profile.accountTips": "Profile at security tips",
     "profile.tipPassword":
       "Huwag ibahagi sa ibang tao ang iyong BFP-Alert password.",
+    "profile.tipSocialPassword":
+      "Gumagamit ang session na ito ng Google o Facebook sign-in. Nananatili sa provider ang password nito.",
     "profile.tipPhone":
       "Panatilihing current ang phone number kung pinili mong maglagay nito.",
     "profile.tipAddress":
@@ -911,6 +1003,9 @@ const savingProfile = ref(false);
 const changingPassword = ref(false);
 const loadError = ref(false);
 const usingLocalFallback = ref(false);
+const hasLocalPassword = ref(true);
+const socialProviders = ref([]);
+const currentSignInMethod = ref("password");
 
 const showCurrent = ref(false);
 const showNew = ref(false);
@@ -1017,6 +1112,12 @@ const passwordReady = computed(
     passwordChecks.value.different,
 );
 
+const canChangePassword = computed(
+  () =>
+    currentSignInMethod.value === "password" &&
+    hasLocalPassword.value,
+);
+
 function notify(variant, title, message) {
   Object.assign(notice, {
     open: true,
@@ -1057,10 +1158,52 @@ function profilePayload(source) {
   };
 }
 
+function applyAuthMethods(userData) {
+  const providers = Array.isArray(userData?.social_providers)
+    ? userData.social_providers
+    : Array.isArray(userData?.auth_methods?.social)
+      ? userData.auth_methods.social
+      : [];
+
+  socialProviders.value = providers.filter((provider) =>
+    ["google", "facebook"].includes(provider),
+  );
+
+  if (typeof userData?.has_local_password === "boolean") {
+    hasLocalPassword.value = userData.has_local_password;
+  } else if (typeof userData?.auth_methods?.password === "boolean") {
+    hasLocalPassword.value = userData.auth_methods.password;
+  }
+
+  const signInMethod = String(
+    userData?.current_sign_in_method || "",
+  ).toLowerCase();
+
+  if (["password", "google", "facebook", "social"].includes(signInMethod)) {
+    currentSignInMethod.value = signInMethod;
+  } else {
+    currentSignInMethod.value =
+      socialProviders.value.length && !hasLocalPassword.value
+        ? "social"
+        : "password";
+  }
+}
+
+function providerLabel(provider) {
+  return provider === "facebook" ? "Facebook" : "Google";
+}
+
+function providerManageUrl(provider) {
+  return provider === "facebook"
+    ? "https://www.facebook.com/settings?tab=security"
+    : "https://myaccount.google.com/security";
+}
+
 function applyProfile(userData, { snapshot = true } = {}) {
   const next = profilePayload(userData);
 
   Object.assign(profile, next);
+  applyAuthMethods(userData);
 
   if (snapshot) {
     Object.assign(originalProfile, next);
@@ -1071,6 +1214,7 @@ async function loadProfile(showNotice = true) {
   profileLoading.value = true;
   loadError.value = false;
   usingLocalFallback.value = false;
+  applyProfile(null);
 
   try {
     const userData =
@@ -1081,34 +1225,14 @@ async function loadProfile(showNotice = true) {
   } catch (error) {
     loadError.value = true;
 
-    const savedUser =
-      localStorage.getItem("user");
-
-    let fallbackLoaded = false;
-
-    if (savedUser) {
-      try {
-        const parsed = JSON.parse(savedUser);
-        applyProfile(parsed);
-        fallbackLoaded = true;
-        usingLocalFallback.value = true;
-      } catch {
-        // Ignore an invalid local fallback.
-      }
-    }
-
     if (showNotice) {
       notify(
-        fallbackLoaded ? "warning" : "error",
-        fallbackLoaded
-          ? t("profile.fallbackTitle")
-          : t("profile.loadErrorNoticeTitle"),
-        fallbackLoaded
-          ? t("profile.fallbackHelp")
-          : apiError(
-              error,
-              t("profile.loadErrorNoticeMessage"),
-            ),
+        "error",
+        t("profile.loadErrorNoticeTitle"),
+        apiError(
+          error,
+          t("profile.loadErrorNoticeMessage"),
+        ),
       );
     }
   } finally {
@@ -1780,6 +1904,88 @@ onMounted(() => loadProfile(true));
   flex-shrink: 0;
   margin-top: 0.05rem;
   color: #2563eb;
+}
+
+.social-password-panel {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.social-password-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.72rem;
+  border: 1px solid rgba(22, 163, 74, 0.2);
+  border-radius: 0.7rem;
+  background: rgba(22, 163, 74, 0.055);
+}
+
+.social-password-summary > svg {
+  flex-shrink: 0;
+  color: #16a34a;
+}
+
+.social-password-summary strong,
+.sign-in-method strong {
+  display: block;
+  font-size: var(--bfp-font-label);
+}
+
+.social-password-summary p {
+  margin: 0.12rem 0 0;
+  color: var(--text-secondary);
+  font-size: var(--bfp-font-meta);
+  line-height: 1.45;
+}
+
+.sign-in-methods {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.sign-in-method {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.62rem;
+  border: 1px solid var(--border-light);
+  border-radius: 0.68rem;
+  background: var(--bg-primary);
+}
+
+.provider-logo {
+  display: block;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 2rem;
+  object-fit: contain;
+}
+
+.sign-in-method small {
+  display: block;
+  margin-top: 0.08rem;
+  color: var(--text-tertiary);
+  font-size: var(--bfp-font-small);
+}
+
+.sign-in-method a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: #2563eb;
+  font-size: var(--bfp-font-small);
+  font-weight: 760;
+  text-decoration: none;
+}
+
+.sign-in-method a:hover {
+  text-decoration: underline;
+}
+
+.social-security-note {
+  margin: 0;
 }
 
 .security-card .field + .field {

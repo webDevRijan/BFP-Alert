@@ -20,41 +20,22 @@
             :disabled="initialLoading || refreshing"
             @click="refreshHistory"
           >
-            <RefreshCw
-              :size="17"
-              :class="{ spinning: refreshing }"
-            />
+            <RefreshCw :size="17" :class="{ spinning: refreshing }" />
             <span>
-              {{
-                refreshing
-                  ? t("history.refreshing")
-                  : t("history.refresh")
-              }}
+              {{ refreshing ? t("history.refreshing") : t("history.refresh") }}
             </span>
           </button>
 
           <button
             class="action-btn header-action primary-action"
             type="button"
-            :disabled="
-              initialLoading ||
-              exporting ||
-              !filteredEvents.length
-            "
+            :disabled="initialLoading || exporting || !filteredEvents.length"
             @click="exportHistory"
           >
-            <LoaderCircle
-              v-if="exporting"
-              :size="17"
-              class="spinning"
-            />
+            <LoaderCircle v-if="exporting" :size="17" class="spinning" />
             <Download v-else :size="17" />
             <span>
-              {{
-                exporting
-                  ? t("history.exporting")
-                  : t("history.export")
-              }}
+              {{ exporting ? t("history.exporting") : t("history.export") }}
             </span>
           </button>
         </template>
@@ -96,20 +77,13 @@
             <p>{{ t("history.loadErrorHelp") }}</p>
           </div>
 
-          <button
-            type="button"
-            class="secondary-btn"
-            @click="retryLoad"
-          >
+          <button type="button" class="secondary-btn" @click="retryLoad">
             <RefreshCw :size="16" />
             {{ t("common.retry") }}
           </button>
         </section>
 
-        <section
-          class="summary-grid"
-          :aria-label="t('history.summaryAria')"
-        >
+        <section class="summary-grid" :aria-label="t('history.summaryAria')">
           <article class="summary-card">
             <span class="summary-icon tone-red">
               <FileText :size="19" />
@@ -173,11 +147,7 @@
                 class="skeleton summary-value-skeleton"
               ></span>
               <strong v-else>
-                {{
-                  loadError && !incidents.size
-                    ? "—"
-                    : activeIncidentCount
-                }}
+                {{ loadError && !incidents.size ? "—" : activeIncidentCount }}
               </strong>
 
               <small>{{ t("history.activeResponsesHelp") }}</small>
@@ -199,11 +169,7 @@
                 class="skeleton summary-value-skeleton"
               ></span>
               <strong v-else>
-                {{
-                  loadError && !incidents.size
-                    ? "—"
-                    : resolvedIncidentCount
-                }}
+                {{ loadError && !incidents.size ? "—" : resolvedIncidentCount }}
               </strong>
 
               <small>{{ t("history.resolvedIncidentsHelp") }}</small>
@@ -345,21 +311,12 @@
             </div>
 
             <div class="results-meta">
-              <span
-                v-if="refreshing"
-                class="refreshing-label"
-              >
-                <RefreshCw
-                  :size="14"
-                  class="spinning"
-                />
+              <span v-if="refreshing" class="refreshing-label">
+                <RefreshCw :size="14" class="spinning" />
                 {{ t("history.updating") }}
               </span>
 
-              <span
-                v-if="hasFilters"
-                class="filtered-label"
-              >
+              <span v-if="hasFilters" class="filtered-label">
                 <Filter :size="14" />
                 {{ t("history.filteredResults") }}
               </span>
@@ -386,10 +343,7 @@
                     <span class="skeleton marker-skeleton"></span>
                   </div>
 
-                  <div
-                    v-if="n < EVENTS_PER_PAGE"
-                    class="line"
-                  ></div>
+                  <div v-if="n < EVENTS_PER_PAGE" class="line"></div>
                 </div>
 
                 <div class="event-card">
@@ -406,29 +360,21 @@
                     <span class="skeleton event-time-skeleton"></span>
                   </div>
 
-                  <span
-                    class="skeleton event-description-skeleton"
-                  ></span>
+                  <span class="skeleton event-description-skeleton"></span>
                   <span
                     class="skeleton event-description-skeleton short"
                   ></span>
 
                   <div class="event-context">
                     <div class="context-main">
-                      <span
-                        class="skeleton context-ref-skeleton"
-                      ></span>
-                      <span
-                        class="skeleton context-title-skeleton"
-                      ></span>
+                      <span class="skeleton context-ref-skeleton"></span>
+                      <span class="skeleton context-title-skeleton"></span>
                     </div>
 
                     <div class="context-meta">
                       <span>
                         <Flame :size="14" />
-                        <span
-                          class="skeleton context-meta-skeleton"
-                        ></span>
+                        <span class="skeleton context-meta-skeleton"></span>
                       </span>
                       <span>
                         <MapPin :size="14" />
@@ -458,10 +404,7 @@
                 class="timeline-row"
               >
                 <div class="spine" aria-hidden="true">
-                  <div
-                    class="marker"
-                    :class="eventTone(event.status)"
-                  >
+                  <div class="marker" :class="eventTone(event.status)">
                     <component
                       :is="eventIcon(event.status)"
                       :size="18"
@@ -478,29 +421,21 @@
                 <div
                   class="event-card"
                   :class="{
-                    latest:
-                      currentPage === 1 &&
-                      index === 0,
+                    latest: currentPage === 1 && index === 0,
                   }"
                 >
                   <div class="event-top">
                     <div class="event-title-area">
                       <div class="event-badges">
                         <span
-                          v-if="
-                            currentPage === 1 &&
-                            index === 0
-                          "
+                          v-if="currentPage === 1 && index === 0"
                           class="latest-badge"
                         >
                           <Sparkles :size="12" />
                           {{ t("history.latest") }}
                         </span>
 
-                        <span
-                          class="source-badge"
-                          :class="event.source"
-                        >
+                        <span class="source-badge" :class="event.source">
                           {{
                             event.source === "incident"
                               ? t("history.officialIncident")
@@ -580,10 +515,7 @@
               class="empty-state error-empty"
             >
               <div class="empty-icon tone-red">
-                <CircleAlert
-                  :size="34"
-                  stroke-width="1.8"
-                />
+                <CircleAlert :size="34" stroke-width="1.8" />
               </div>
               <h3>{{ t("history.unavailableTitle") }}</h3>
               <p>{{ t("history.unavailableHelp") }}</p>
@@ -600,17 +532,12 @@
 
             <section v-else class="empty-state">
               <div class="empty-icon tone-purple">
-                <ClipboardList
-                  :size="34"
-                  stroke-width="1.8"
-                />
+                <ClipboardList :size="34" stroke-width="1.8" />
               </div>
 
               <h3>
                 {{
-                  hasFilters
-                    ? t("history.noMatching")
-                    : t("history.noHistory")
+                  hasFilters ? t("history.noMatching") : t("history.noHistory")
                 }}
               </h3>
 
@@ -631,11 +558,7 @@
                 {{ t("history.clearFilters") }}
               </button>
 
-              <RouterLink
-                v-else
-                to="/citizen/report"
-                class="empty-action"
-              >
+              <RouterLink v-else to="/citizen/report" class="empty-action">
                 <Flame :size="16" />
                 {{ t("history.reportIncident") }}
               </RouterLink>
@@ -643,10 +566,7 @@
           </div>
 
           <div
-            v-if="
-              !initialLoading &&
-              filteredEvents.length > 0
-            "
+            v-if="!initialLoading && filteredEvents.length > 0"
             class="pagination"
             :aria-label="t('history.paginationAria')"
           >
@@ -682,10 +602,7 @@
                 <span>{{ t("common.previous") }}</span>
               </button>
 
-              <div
-                class="page-indicator"
-                aria-hidden="true"
-              >
+              <div class="page-indicator" aria-hidden="true">
                 <button
                   v-for="pageNumber in visiblePageNumbers"
                   :key="pageNumber"
@@ -765,10 +682,7 @@ import NotificationModal from "../components/NotificationModal.vue";
 import { useTheme } from "../composables/useTheme";
 import { useI18n } from "../composables/useI18n";
 import { useAuth } from "../composables/useAuth";
-import {
-  fetchMyReport,
-  fetchMyReports,
-} from "../services/reports";
+import { fetchMyReport, fetchMyReports } from "../services/reports";
 import { fetchCitizenIncident } from "../services/incidents";
 import { subscribeUser } from "../realtime/echo";
 import { firstApiError } from "../utils/incidentUi";
@@ -843,8 +757,7 @@ const messages = {
     "history.paginationAria": "Citizen history pagination",
     "history.showingRange": "Showing {start}–{end} of {total}",
     "history.pageOf": "Page {page} of {total}",
-    "history.loadErrorFallback":
-      "Your citizen history could not be loaded.",
+    "history.loadErrorFallback": "Your citizen history could not be loaded.",
     "history.nothingToExportTitle": "Nothing to export",
     "history.nothingToExportMessage":
       "There are no history records matching the current filters.",
@@ -852,8 +765,7 @@ const messages = {
     "history.exportedMessage":
       "Your filtered citizen history was exported as a CSV file.",
     "history.exportErrorTitle": "Unable to export history",
-    "history.exportErrorMessage":
-      "The history CSV could not be created.",
+    "history.exportErrorMessage": "The history CSV could not be created.",
     "history.reportFallback": "Report #{id}",
     "history.incidentFallback": "Incident #{id}",
     "history.officialIncidentFallback": "Official BFP incident",
@@ -892,34 +804,25 @@ const messages = {
     "status.cancelled": "Cancelled",
     "description.draft":
       "This report is saved privately and has not yet been sent to BFP.",
-    "description.pending":
-      "The report is waiting for BFP verification.",
-    "description.submitted":
-      "The report was submitted to BFP-Alert.",
+    "description.pending": "The report is waiting for BFP verification.",
+    "description.submitted": "The report was submitted to BFP-Alert.",
     "description.under_review":
       "BFP personnel are reviewing the submitted report.",
     "description.needs_information":
       "BFP requested additional information about the report.",
-    "description.verified":
-      "BFP verified the report or incident.",
+    "description.verified": "BFP verified the report or incident.",
     "description.duplicate":
       "BFP matched the report to an existing official incident.",
-    "description.rejected":
-      "BFP did not verify the submitted report.",
-    "description.assigned":
-      "BFP personnel were assigned to the incident.",
+    "description.rejected": "BFP did not verify the submitted report.",
+    "description.assigned": "BFP personnel were assigned to the incident.",
     "description.responding":
       "Assigned BFP personnel are responding to the incident.",
-    "description.on_scene":
-      "BFP personnel arrived at the incident location.",
-    "description.contained":
-      "BFP marked the incident as contained.",
-    "description.resolved":
-      "BFP completed the incident response.",
+    "description.on_scene": "BFP personnel arrived at the incident location.",
+    "description.contained": "BFP marked the incident as contained.",
+    "description.resolved": "BFP completed the incident response.",
     "description.cancelled":
       "The official incident response record was cancelled.",
-    "description.default":
-      "The report or incident record was updated.",
+    "description.default": "The report or incident record was updated.",
   },
 
   fil: {
@@ -986,11 +889,9 @@ const messages = {
     "history.clearFilters": "I-clear ang mga filter",
     "history.reportIncident": "Mag-ulat ng insidente",
     "history.paginationAria": "Paglipat ng pahina ng kasaysayan",
-    "history.showingRange":
-      "Ipinapakita ang {start}–{end} sa {total}",
+    "history.showingRange": "Ipinapakita ang {start}–{end} sa {total}",
     "history.pageOf": "Pahina {page} ng {total}",
-    "history.loadErrorFallback":
-      "Hindi ma-load ang iyong kasaysayan.",
+    "history.loadErrorFallback": "Hindi ma-load ang iyong kasaysayan.",
     "history.nothingToExportTitle": "Walang mae-export",
     "history.nothingToExportMessage":
       "Walang rekord ng kasaysayan na tumutugma sa kasalukuyang filter.",
@@ -998,8 +899,7 @@ const messages = {
     "history.exportedMessage":
       "Na-export bilang CSV file ang na-filter mong kasaysayan.",
     "history.exportErrorTitle": "Hindi ma-export ang kasaysayan",
-    "history.exportErrorMessage":
-      "Hindi magawa ang history CSV file.",
+    "history.exportErrorMessage": "Hindi magawa ang history CSV file.",
     "history.reportFallback": "Ulat #{id}",
     "history.incidentFallback": "Insidente #{id}",
     "history.officialIncidentFallback": "Opisyal na insidente ng BFP",
@@ -1038,43 +938,30 @@ const messages = {
     "status.cancelled": "Kinansela",
     "description.draft":
       "Pribadong naka-save ang ulat na ito at hindi pa naipapadala sa BFP.",
-    "description.pending":
-      "Naghihintay ang ulat ng beripikasyon ng BFP.",
-    "description.submitted":
-      "Naisumite ang ulat sa BFP-Alert.",
+    "description.pending": "Naghihintay ang ulat ng beripikasyon ng BFP.",
+    "description.submitted": "Naisumite ang ulat sa BFP-Alert.",
     "description.under_review":
       "Sinusuri ng mga tauhan ng BFP ang naisumiteng ulat.",
     "description.needs_information":
       "Humiling ang BFP ng karagdagang impormasyon tungkol sa ulat.",
-    "description.verified":
-      "Beripikado ng BFP ang ulat o insidente.",
+    "description.verified": "Beripikado ng BFP ang ulat o insidente.",
     "description.duplicate":
       "Itinugma ng BFP ang ulat sa isang umiiral na opisyal na insidente.",
-    "description.rejected":
-      "Hindi beripikado ng BFP ang naisumiteng ulat.",
-    "description.assigned":
-      "Naitalaga ang mga tauhan ng BFP sa insidente.",
+    "description.rejected": "Hindi beripikado ng BFP ang naisumiteng ulat.",
+    "description.assigned": "Naitalaga ang mga tauhan ng BFP sa insidente.",
     "description.responding":
       "Tumutugon ang mga nakatalagang tauhan ng BFP sa insidente.",
     "description.on_scene":
       "Dumating ang mga tauhan ng BFP sa lokasyon ng insidente.",
-    "description.contained":
-      "Minarkahan ng BFP na kontrolado ang insidente.",
-    "description.resolved":
-      "Nakumpleto ng BFP ang pagtugon sa insidente.",
+    "description.contained": "Minarkahan ng BFP na kontrolado ang insidente.",
+    "description.resolved": "Nakumpleto ng BFP ang pagtugon sa insidente.",
     "description.cancelled":
       "Kinansela ang opisyal na rekord ng pagtugon sa insidente.",
-    "description.default":
-      "Na-update ang rekord ng ulat o insidente.",
+    "description.default": "Na-update ang rekord ng ulat o insidente.",
   },
 };
 
-const {
-  theme,
-  toggleTheme,
-  compactLayout,
-  reducedMotion,
-} = useTheme();
+const { theme, toggleTheme, compactLayout, reducedMotion } = useTheme();
 
 const { t, locale } = useI18n(messages);
 const { user } = useAuth();
@@ -1140,45 +1027,32 @@ const activeIncidentCount = computed(() => {
     "contained",
   ]);
 
-  return [...incidents.value.values()].filter(
-    (incident) =>
-      active.has(
-        normalizeStatus(incident?.status),
-      ),
+  return [...incidents.value.values()].filter((incident) =>
+    active.has(normalizeStatus(incident?.status)),
   ).length;
 });
 
-const resolvedIncidentCount = computed(() =>
-  [...incidents.value.values()].filter(
-    (incident) =>
-      normalizeStatus(incident?.status) ===
-      "resolved",
-  ).length,
+const resolvedIncidentCount = computed(
+  () =>
+    [...incidents.value.values()].filter(
+      (incident) => normalizeStatus(incident?.status) === "resolved",
+    ).length,
 );
 
 const filteredEvents = computed(() => {
   const search = filters.search.toLowerCase();
-  const from = filters.from
-    ? startOfDay(filters.from)
-    : null;
-  const to = filters.to
-    ? endOfDay(filters.to)
-    : null;
+  const from = filters.from ? startOfDay(filters.from) : null;
+  const to = filters.to ? endOfDay(filters.to) : null;
 
   return historyEvents.value.filter((event) => {
     if (
       filters.type &&
-      normalizeIncidentType(event.incidentType) !==
-        filters.type
+      normalizeIncidentType(event.incidentType) !== filters.type
     ) {
       return false;
     }
 
-    if (
-      filters.status &&
-      normalizeStatus(event.status) !==
-        filters.status
-    ) {
+    if (filters.status && normalizeStatus(event.status) !== filters.status) {
       return false;
     }
 
@@ -1219,61 +1093,36 @@ const activityCountLabel = computed(() =>
 );
 
 const totalPages = computed(() =>
-  Math.max(
-    1,
-    Math.ceil(
-      filteredEvents.value.length /
-        EVENTS_PER_PAGE,
-    ),
-  ),
+  Math.max(1, Math.ceil(filteredEvents.value.length / EVENTS_PER_PAGE)),
 );
 
 const pagedEvents = computed(() => {
-  const start =
-    (currentPage.value - 1) *
-    EVENTS_PER_PAGE;
+  const start = (currentPage.value - 1) * EVENTS_PER_PAGE;
 
-  return filteredEvents.value.slice(
-    start,
-    start + EVENTS_PER_PAGE,
-  );
+  return filteredEvents.value.slice(start, start + EVENTS_PER_PAGE);
 });
 
 const pageStart = computed(() =>
   filteredEvents.value.length
-    ? (currentPage.value - 1) *
-        EVENTS_PER_PAGE +
-      1
+    ? (currentPage.value - 1) * EVENTS_PER_PAGE + 1
     : 0,
 );
 
 const pageEnd = computed(() =>
-  Math.min(
-    currentPage.value * EVENTS_PER_PAGE,
-    filteredEvents.value.length,
-  ),
+  Math.min(currentPage.value * EVENTS_PER_PAGE, filteredEvents.value.length),
 );
 
 const visiblePageNumbers = computed(() => {
   if (totalPages.value <= 5) {
-    return Array.from(
-      { length: totalPages.value },
-      (_, index) => index + 1,
-    );
+    return Array.from({ length: totalPages.value }, (_, index) => index + 1);
   }
 
   const start = Math.max(
     1,
-    Math.min(
-      currentPage.value - 2,
-      totalPages.value - 4,
-    ),
+    Math.min(currentPage.value - 2, totalPages.value - 4),
   );
 
-  return Array.from(
-    { length: 5 },
-    (_, index) => start + index,
-  );
+  return Array.from({ length: 5 }, (_, index) => start + index);
 });
 
 watch(
@@ -1316,40 +1165,28 @@ async function fetchAllReportSummaries() {
     });
 
     all.push(...(payload?.reports || []));
-    lastPage = Number(
-      payload?.meta?.last_page || 1,
-    );
+    lastPage = Number(payload?.meta?.last_page || 1);
     page += 1;
   } while (page <= lastPage);
 
   return all;
 }
 
-async function mapLimit(
-  items,
-  limit,
-  worker,
-) {
+async function mapLimit(items, limit, worker) {
   const results = new Array(items.length);
   let cursor = 0;
 
   async function runner() {
     while (cursor < items.length) {
       const index = cursor++;
-      results[index] = await worker(
-        items[index],
-        index,
-      );
+      results[index] = await worker(items[index], index);
     }
   }
 
   await Promise.all(
     Array.from(
       {
-        length: Math.min(
-          limit,
-          items.length,
-        ),
+        length: Math.min(limit, items.length),
       },
       runner,
     ),
@@ -1358,10 +1195,7 @@ async function mapLimit(
   return results;
 }
 
-async function loadHistory({
-  initial = false,
-  silent = false,
-} = {}) {
+async function loadHistory({ initial = false, silent = false } = {}) {
   if (initial) {
     initialLoading.value = true;
   } else if (!silent) {
@@ -1369,71 +1203,46 @@ async function loadHistory({
   }
 
   try {
-    const summaries =
-      await fetchAllReportSummaries();
+    const summaries = await fetchAllReportSummaries();
 
-    const detailResults = await mapLimit(
-      summaries,
-      6,
-      async (summary) => {
-        try {
-          const payload = await fetchMyReport(
-            summary.id,
-          );
+    const detailResults = await mapLimit(summaries, 6, async (summary) => {
+      try {
+        const payload = await fetchMyReport(summary.id);
 
-          return payload?.report || summary;
-        } catch (error) {
-          console.warn(
-            `Unable to load full history for report ${summary.id}:`,
-            error,
-          );
+        return payload?.report || summary;
+      } catch (error) {
+        console.warn(
+          `Unable to load full history for report ${summary.id}:`,
+          error,
+        );
 
-          return summary;
-        }
-      },
-    );
+        return summary;
+      }
+    });
 
     const incidentIds = [
       ...new Set(
-        detailResults
-          .map((report) => report?.incident_id)
-          .filter(Boolean),
+        detailResults.map((report) => report?.incident_id).filter(Boolean),
       ),
     ];
 
     const incidentMap = new Map();
 
-    await mapLimit(
-      incidentIds,
-      4,
-      async (incidentId) => {
-        try {
-          const payload =
-            await fetchCitizenIncident(
-              incidentId,
-            );
+    await mapLimit(incidentIds, 4, async (incidentId) => {
+      try {
+        const payload = await fetchCitizenIncident(incidentId);
 
-          if (payload?.incident) {
-            incidentMap.set(
-              incidentId,
-              payload.incident,
-            );
-          }
-        } catch (error) {
-          console.warn(
-            `Unable to load linked incident ${incidentId}:`,
-            error,
-          );
+        if (payload?.incident) {
+          incidentMap.set(incidentId, payload.incident);
         }
-      },
-    );
+      } catch (error) {
+        console.warn(`Unable to load linked incident ${incidentId}:`, error);
+      }
+    });
 
     reports.value = summaries;
     incidents.value = incidentMap;
-    historyEvents.value = buildHistory(
-      detailResults,
-      incidentMap,
-    );
+    historyEvents.value = buildHistory(detailResults, incidentMap);
 
     loadError.value = false;
   } catch (error) {
@@ -1443,10 +1252,7 @@ async function loadHistory({
       notify(
         "error",
         t("history.loadErrorTitle"),
-        firstApiError(
-          error,
-          t("history.loadErrorFallback"),
-        ),
+        firstApiError(error, t("history.loadErrorFallback")),
       );
     }
   } finally {
@@ -1468,10 +1274,7 @@ async function refreshHistory() {
 }
 
 async function retryLoad() {
-  if (
-    !reports.value.length &&
-    !historyEvents.value.length
-  ) {
+  if (!reports.value.length && !historyEvents.value.length) {
     await loadHistory({
       initial: true,
       silent: false,
@@ -1482,17 +1285,12 @@ async function retryLoad() {
   await refreshHistory();
 }
 
-function buildHistory(
-  reportDetails,
-  incidentMap,
-) {
+function buildHistory(reportDetails, incidentMap) {
   const events = [];
 
   for (const report of reportDetails) {
     const reportLocation = locationData(report);
-    const reportHistory = Array.isArray(
-      report?.status_history,
-    )
+    const reportHistory = Array.isArray(report?.status_history)
       ? report.status_history
       : [];
 
@@ -1504,20 +1302,14 @@ function buildHistory(
         source: "report",
         reportId: report.id,
         incidentId: report.incident_id || null,
-        referenceNumber:
-          report.reference_number || "",
+        referenceNumber: report.reference_number || "",
         referenceFallbackId: report.id,
         reportTitle: report.title || "",
-        incidentType:
-          report.incident_type || "other",
+        incidentType: report.incident_type || "other",
         location: reportLocation,
-        status: normalizeStatus(
-          event.status ||
-            report.verification_status,
-        ),
+        status: normalizeStatus(event.status || report.verification_status),
         title: event.title || "",
-        description:
-          event.description || "",
+        description: event.description || "",
         occurredAt:
           event.occurred_at ||
           event.created_at ||
@@ -1533,17 +1325,12 @@ function buildHistory(
         source: "report",
         reportId: report.id,
         incidentId: report.incident_id || null,
-        referenceNumber:
-          report.reference_number || "",
+        referenceNumber: report.reference_number || "",
         referenceFallbackId: report.id,
         reportTitle: report.title || "",
-        incidentType:
-          report.incident_type || "other",
+        incidentType: report.incident_type || "other",
         location: reportLocation,
-        status: normalizeStatus(
-          report.verification_status ||
-            "pending",
-        ),
+        status: normalizeStatus(report.verification_status || "pending"),
         title: "",
         description: "",
         occurredAt:
@@ -1559,9 +1346,7 @@ function buildHistory(
 
     if (!incident) continue;
 
-    for (
-      const event of incident.status_history || []
-    ) {
+    for (const event of incident.status_history || []) {
       events.push({
         key:
           `incident-${incident.id}-` +
@@ -1571,28 +1356,14 @@ function buildHistory(
         reportId: report.id,
         incidentId: incident.id,
         referenceNumber:
-          incident.incident_number ||
-          report.reference_number ||
-          "",
+          incident.incident_number || report.reference_number || "",
         referenceFallbackId: incident.id,
-        reportTitle:
-          incident.title ||
-          report.title ||
-          "",
-        incidentType:
-          incident.incident_type ||
-          report.incident_type ||
-          "other",
-        location:
-          locationData(incident) ||
-          reportLocation,
-        status: normalizeStatus(
-          event.status ||
-            incident.status,
-        ),
+        reportTitle: incident.title || report.title || "",
+        incidentType: incident.incident_type || report.incident_type || "other",
+        location: locationData(incident) || reportLocation,
+        status: normalizeStatus(event.status || incident.status),
         title: event.title || "",
-        description:
-          event.description || "",
+        description: event.description || "",
         occurredAt:
           event.occurred_at ||
           event.created_at ||
@@ -1603,9 +1374,7 @@ function buildHistory(
   }
 
   return events.sort(
-    (a, b) =>
-      timestamp(b.occurredAt) -
-      timestamp(a.occurredAt),
+    (a, b) => timestamp(b.occurredAt) - timestamp(a.occurredAt),
   );
 }
 
@@ -1619,23 +1388,16 @@ function normalizeStatus(status) {
 
 function statusLabel(status) {
   const normalized = normalizeStatus(status);
-  const translated = t(
-    `status.${normalized}`,
-  );
+  const translated = t(`status.${normalized}`);
 
-  if (
-    translated !== `status.${normalized}`
-  ) {
+  if (translated !== `status.${normalized}`) {
     return translated;
   }
 
   return normalized
     ? normalized
         .replaceAll("_", " ")
-        .replace(
-          /\b\w/g,
-          (char) => char.toUpperCase(),
-        )
+        .replace(/\b\w/g, (char) => char.toUpperCase())
     : t("history.updated");
 }
 
@@ -1644,11 +1406,7 @@ function normalizeIncidentType(type) {
     .trim()
     .toLowerCase();
 
-  if (
-    ["fire", "smoke", "chemical", "other"].includes(
-      value,
-    )
-  ) {
+  if (["fire", "smoke", "chemical", "other"].includes(value)) {
     return value;
   }
 
@@ -1656,17 +1414,11 @@ function normalizeIncidentType(type) {
 }
 
 function incidentTypeLabel(type) {
-  const normalized =
-    normalizeIncidentType(type);
+  const normalized = normalizeIncidentType(type);
 
-  const translated = t(
-    `type.${normalized}`,
-  );
+  const translated = t(`type.${normalized}`);
 
-  return translated ===
-    `type.${normalized}`
-    ? t("type.emergency")
-    : translated;
+  return translated === `type.${normalized}` ? t("type.emergency") : translated;
 }
 
 function locationData(item) {
@@ -1683,10 +1435,7 @@ function locationData(item) {
 }
 
 function eventLocation(event) {
-  return (
-    event?.location ||
-    t("history.locationNotSpecified")
-  );
+  return event?.location || t("history.locationNotSpecified");
 }
 
 function eventReference(event) {
@@ -1696,18 +1445,12 @@ function eventReference(event) {
 
   if (event?.source === "incident") {
     return t("history.incidentFallback", {
-      id:
-        event?.referenceFallbackId ||
-        event?.incidentId ||
-        "—",
+      id: event?.referenceFallbackId || event?.incidentId || "—",
     });
   }
 
   return t("history.reportFallback", {
-    id:
-      event?.referenceFallbackId ||
-      event?.reportId ||
-      "—",
+    id: event?.referenceFallbackId || event?.reportId || "—",
   });
 }
 
@@ -1717,28 +1460,18 @@ function eventReportTitle(event) {
   }
 
   if (event?.source === "incident") {
-    return t(
-      "history.officialIncidentFallback",
-    );
+    return t("history.officialIncidentFallback");
   }
 
-  return incidentTypeLabel(
-    event?.incidentType,
-  );
+  return incidentTypeLabel(event?.incidentType);
 }
 
 function eventTitle(event) {
-  return (
-    event?.title ||
-    statusLabel(event?.status)
-  );
+  return event?.title || statusLabel(event?.status);
 }
 
 function eventDescription(event) {
-  return (
-    event?.description ||
-    defaultDescription(event?.status)
-  );
+  return event?.description || defaultDescription(event?.status);
 }
 
 function eventTone(status) {
@@ -1748,19 +1481,11 @@ function eventTone(status) {
     return "tone-green";
   }
 
-  if (
-    ["contained", "under_review"].includes(
-      normalized,
-    )
-  ) {
+  if (["contained", "under_review"].includes(normalized)) {
     return "tone-blue";
   }
 
-  if (
-    ["assigned", "pending", "submitted"].includes(
-      normalized,
-    )
-  ) {
+  if (["assigned", "pending", "submitted"].includes(normalized)) {
     return "tone-yellow";
   }
 
@@ -1768,11 +1493,7 @@ function eventTone(status) {
     return "tone-orange";
   }
 
-  if (
-    ["verified", "on_scene"].includes(
-      normalized,
-    )
-  ) {
+  if (["verified", "on_scene"].includes(normalized)) {
     return "tone-red";
   }
 
@@ -1780,11 +1501,7 @@ function eventTone(status) {
     return "tone-purple";
   }
 
-  if (
-    ["rejected", "cancelled"].includes(
-      normalized,
-    )
-  ) {
+  if (["rejected", "cancelled"].includes(normalized)) {
     return "tone-rose";
   }
 
@@ -1798,33 +1515,19 @@ function eventIcon(status) {
     return CheckCircle2;
   }
 
-  if (
-    ["responding", "assigned", "on_scene"].includes(
-      normalized,
-    )
-  ) {
+  if (["responding", "assigned", "on_scene"].includes(normalized)) {
     return Truck;
   }
 
-  if (
-    ["verified", "contained"].includes(
-      normalized,
-    )
-  ) {
+  if (["verified", "contained"].includes(normalized)) {
     return ShieldCheck;
   }
 
-  if (
-    ["rejected", "cancelled"].includes(
-      normalized,
-    )
-  ) {
+  if (["rejected", "cancelled"].includes(normalized)) {
     return XCircle;
   }
 
-  if (
-    normalized === "needs_information"
-  ) {
+  if (normalized === "needs_information") {
     return CircleAlert;
   }
 
@@ -1833,14 +1536,9 @@ function eventIcon(status) {
 
 function defaultDescription(status) {
   const normalized = normalizeStatus(status);
-  const translated = t(
-    `description.${normalized}`,
-  );
+  const translated = t(`description.${normalized}`);
 
-  if (
-    translated !==
-    `description.${normalized}`
-  ) {
+  if (translated !== `description.${normalized}`) {
     return translated;
   }
 
@@ -1852,21 +1550,15 @@ function timestamp(value) {
 
   const parsed = new Date(value).getTime();
 
-  return Number.isFinite(parsed)
-    ? parsed
-    : 0;
+  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 function startOfDay(date) {
-  return new Date(
-    `${date}T00:00:00`,
-  ).getTime();
+  return new Date(`${date}T00:00:00`).getTime();
 }
 
 function endOfDay(date) {
-  return new Date(
-    `${date}T23:59:59.999`,
-  ).getTime();
+  return new Date(`${date}T23:59:59.999`).getTime();
 }
 
 function formatDateTime(value) {
@@ -1880,16 +1572,17 @@ function formatDateTime(value) {
     return t("history.timeUnavailable");
   }
 
-  return new Intl.DateTimeFormat(
-    locale.value,
-    {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    },
-  ).format(date);
+  const datePart = new Intl.DateTimeFormat(locale.value, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(date);
+  const timePart = new Intl.DateTimeFormat(locale.value, {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+
+  return `${datePart}, ${timePart}`;
 }
 
 function clearFilters() {
@@ -1905,17 +1598,11 @@ function clearFilters() {
 }
 
 function changePage(pageNumber) {
-  currentPage.value = Math.min(
-    totalPages.value,
-    Math.max(1, pageNumber),
-  );
+  currentPage.value = Math.min(totalPages.value, Math.max(1, pageNumber));
 }
 
 function csvCell(value) {
-  return `"${String(value ?? "").replaceAll(
-    '"',
-    '""',
-  )}"`;
+  return `"${String(value ?? "").replaceAll('"', '""')}"`;
 }
 
 async function exportHistory() {
@@ -1958,39 +1645,28 @@ async function exportHistory() {
       ]),
     ];
 
-    const csv =
-      `\uFEFF${rows
-        .map((row) =>
-          row.map(csvCell).join(","),
-        )
-        .join("\r\n")}`;
+    const csv = `\uFEFF${rows
+      .map((row) => row.map(csvCell).join(","))
+      .join("\r\n")}`;
 
     const blob = new Blob([csv], {
       type: "text/csv;charset=utf-8",
     });
 
-    const url =
-      URL.createObjectURL(blob);
-    const anchor =
-      document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
 
     anchor.href = url;
     anchor.download =
       `bfp-alert-citizen-history-` +
-      `${new Date()
-        .toISOString()
-        .slice(0, 10)}.csv`;
+      `${new Date().toISOString().slice(0, 10)}.csv`;
 
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
 
-    notify(
-      "success",
-      t("history.exportedTitle"),
-      t("history.exportedMessage"),
-    );
+    notify("success", t("history.exportedTitle"), t("history.exportedMessage"));
   } catch (error) {
     notify(
       "error",
@@ -2008,25 +1684,18 @@ onMounted(async () => {
     silent: false,
   });
 
-  unsubscribe = subscribeUser(
-    user.value?.id,
-    {
-      onNotification: ({ notification }) => {
-        const type =
-          notification?.type || "";
+  unsubscribe = subscribeUser(user.value?.id, {
+    onNotification: ({ notification }) => {
+      const type = notification?.type || "";
 
-        if (
-          type.startsWith("report.") ||
-          type.startsWith("incident.")
-        ) {
-          loadHistory({
-            initial: false,
-            silent: true,
-          });
-        }
-      },
+      if (type.startsWith("report.") || type.startsWith("incident.")) {
+        loadHistory({
+          initial: false,
+          silent: true,
+        });
+      }
     },
-  );
+  });
 });
 
 onBeforeUnmount(() => unsubscribe?.());
@@ -2256,11 +1925,7 @@ onBeforeUnmount(() => unsubscribe?.());
 
 .summary-grid {
   display: grid;
-  grid-template-columns:
-    repeat(
-      auto-fit,
-      minmax(min(100%, 220px), 1fr)
-    );
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 0.65rem;
   margin-bottom: 0.9rem;
 }
@@ -2573,12 +2238,11 @@ onBeforeUnmount(() => unsubscribe?.());
 
 .event-card.latest {
   border-color: rgba(255, 68, 68, 0.3);
-  background:
-    linear-gradient(
-      135deg,
-      rgba(255, 68, 68, 0.045),
-      var(--bg-primary) 40%
-    );
+  background: linear-gradient(
+    135deg,
+    rgba(255, 68, 68, 0.045),
+    var(--bg-primary) 40%
+  );
 }
 
 .event-card.latest::before {
@@ -2944,13 +2608,12 @@ onBeforeUnmount(() => unsubscribe?.());
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background:
-    linear-gradient(
-      90deg,
-      transparent,
-      rgba(148, 163, 184, 0.16),
-      transparent
-    );
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(148, 163, 184, 0.16),
+    transparent
+  );
   animation: shimmer 1.2s infinite;
 }
 

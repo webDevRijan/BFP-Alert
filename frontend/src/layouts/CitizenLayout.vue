@@ -15,13 +15,11 @@
       @click="sidebarOpen = false"
     ></div>
   </div>
-  <ChatBot />
 </template>
 
 <script setup>
 import { ref } from "vue";
 import CitizenSidebar from "../components/CitizenSidebar.vue";
-import ChatBot from "../components/ChatBot.vue";
 
 const sidebarOpen = ref(true);
 

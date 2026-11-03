@@ -51,125 +51,107 @@ defineProps({
 
 <style scoped>
 .page-header-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1.5rem 2rem;
-  background-color: var(--bg-secondary);
-  border-bottom: 1px solid var(--border-light);
   position: sticky;
   top: 0;
   z-index: 50;
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
   height: 75px;
+  min-height: 75px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0 2rem;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border-light);
+  background-color: var(--bg-secondary);
   flex-shrink: 0;
-  min-height: 72px;
-  overflow: hidden; /* avoid horizontal overflow */
 }
 
 .header-left {
   display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
   align-items: center;
-  gap: 1rem;
-  flex: 1;
-  min-width: 0; /* allow title to shrink */
+  gap: 0.8rem;
+  overflow: hidden;
 }
 
 .header-left h1 {
+  min-width: 0;
   margin: 0;
-  font-size: 1.25rem;
-  color: var(--text-primary);
-  font-weight: 700;
-  white-space: nowrap;
   overflow: hidden;
+  color: var(--text-primary);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-btn,
+.theme-toggle-btn {
+  display: inline-flex;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 38px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease;
 }
 
 .menu-btn {
-  background: none;
-  border: none;
-  color: var(--text-primary);
-  cursor: pointer;
+  display: none;
   padding: 0;
-  border-radius: 6px;
-  transition: all 0.2s ease;
-  flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  display: none; /* shown only on mobile */
-  align-items: center;
-  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
 }
 
 .menu-btn:hover {
   background-color: var(--bg-primary);
 }
 
-/* ✅ Keep theme button pinned to the far right */
 .header-right {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-shrink: 0;
   min-width: 0;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.55rem;
 }
 
-/* ✅ Actions area can shrink/wrap without pushing the theme button */
 .header-actions {
   display: flex;
-  align-items: center;
-  gap: 0.6rem;
   min-width: 0;
-  flex: 1;
+  flex: 0 1 auto;
+  align-items: center;
   justify-content: flex-end;
+  gap: 0.45rem;
+  overflow: hidden;
 }
 
-/* ✅ Make action buttons more mobile-friendly WITHOUT changing each page CSS.
-   Targets typical action button markup used in your pages. */
-.header-actions :deep(.action-btn) {
+.header-actions :deep(.action-btn),
+.header-actions :deep(.header-btn) {
+  box-sizing: border-box;
+  max-width: 100%;
   white-space: nowrap;
 }
 
-/* If action buttons have an icon + span, shrink text on smaller screens */
-@media (max-width: 768px) {
-  .header-actions :deep(.action-btn) {
-    padding: 0.5rem 0.7rem !important;
-    font-size: 0.8rem !important;
-    border-radius: 10px;
-    gap: 0.4rem;
-  }
-
-  .header-actions :deep(.action-btn span) {
-    font-size: 0.8rem !important;
-  }
-}
-
-/* Extra tight phones: hide long text but keep icon */
-@media (max-width: 420px) {
-  .header-actions :deep(.action-btn span) {
-    display: none !important;
-  }
-
-  .header-actions :deep(.action-btn) {
-    padding: 0.5rem 0.6rem !important;
-  }
-}
-
 .theme-toggle-btn {
-  background: none;
-  border: none;
-  background-color: rgba(255, 68, 68, 0.1);
-  border: 1px solid #ff4444;
-  color: #ff4444;
-  cursor: pointer;
   padding: 0.5rem;
-  border-radius: 10px;
-  transition: all 0.2s ease;
-  flex-shrink: 0; /* ✅ never shrink/collapse */
-  width: 38px; /* ✅ fixed tap target */
-  height: 38px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  border: 1px solid #ff4444;
+  background-color: rgba(255, 68, 68, 0.1);
+  color: #ff4444;
 }
 
 .theme-toggle-btn:hover {
@@ -177,10 +159,10 @@ defineProps({
   color: #ffffff;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .page-header-bar {
-    padding: 0.75rem 1rem;
-    gap: 0.5rem;
+    gap: 0.55rem;
+    padding: 0 1rem;
   }
 
   .menu-btn {
@@ -188,7 +170,7 @@ defineProps({
   }
 
   .header-left {
-    gap: 0.5rem;
+    gap: 0.45rem;
   }
 
   .header-left h1 {
@@ -196,13 +178,113 @@ defineProps({
   }
 
   .header-right {
-    gap: 0.5rem;
+    gap: 0.4rem;
   }
 
+  .header-actions {
+    gap: 0.35rem;
+  }
+
+  .header-actions :deep(.action-btn),
+  .header-actions :deep(.header-btn) {
+    min-height: 36px !important;
+    padding: 0.45rem 0.58rem !important;
+    border-radius: 9px !important;
+    font-size: 0.78rem !important;
+    gap: 0.32rem !important;
+  }
+
+  .header-actions :deep(.action-btn span),
+  .header-actions :deep(.header-btn span) {
+    font-size: inherit !important;
+  }
+
+  .menu-btn,
   .theme-toggle-btn {
     width: 36px;
     height: 36px;
-    padding: 0.45rem;
+    min-width: 36px;
+    min-height: 36px;
+    flex-basis: 36px;
+  }
+}
+
+@media (max-width: 640px) {
+  .page-header-bar {
+    gap: 0.38rem;
+    padding: 0 0.7rem;
+  }
+
+  .header-left {
+    gap: 0.32rem;
+  }
+
+  .header-left h1 {
+    font-size: 0.96rem;
+  }
+
+  .header-right,
+  .header-actions {
+    gap: 0.28rem;
+  }
+
+  /* Keep slotted page actions usable without letting long labels consume
+     the entire header. The icons remain visible and tappable. */
+  .header-actions :deep(.action-btn span),
+  .header-actions :deep(.header-btn span) {
+    display: none !important;
+  }
+
+  .header-actions :deep(.action-btn),
+  .header-actions :deep(.header-btn) {
+    width: 36px !important;
+    min-width: 36px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+    flex: 0 0 36px !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .page-header-bar {
+    padding: 0 0.55rem;
+  }
+
+  .header-left h1 {
+    font-size: 0.9rem;
+  }
+
+  .menu-btn,
+  .theme-toggle-btn,
+  .header-actions :deep(.action-btn),
+  .header-actions :deep(.header-btn) {
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    flex-basis: 34px !important;
+  }
+}
+
+@media (max-width: 340px) {
+  .page-header-bar {
+    gap: 0.25rem;
+    padding: 0 0.4rem;
+  }
+
+  .header-left {
+    gap: 0.2rem;
+  }
+
+  .header-left h1 {
+    font-size: 0.84rem;
+  }
+
+  .header-right,
+  .header-actions {
+    gap: 0.2rem;
   }
 }
 </style>

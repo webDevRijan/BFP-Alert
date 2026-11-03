@@ -20,10 +20,7 @@
             :disabled="initialLoading || refreshing"
             @click="refreshHistory"
           >
-            <RefreshCw
-              :size="17"
-              :class="{ spinning: refreshing }"
-            />
+            <RefreshCw :size="17" :class="{ spinning: refreshing }" />
             <span>
               {{
                 refreshing
@@ -125,11 +122,7 @@
               ></span>
 
               <strong v-else>
-                {{
-                  loadError && !logs.length
-                    ? "—"
-                    : successfulCount
-                }}
+                {{ loadError && !logs.length ? "—" : successfulCount }}
               </strong>
 
               <small>{{ t("loginHistory.successfulEventsHelp") }}</small>
@@ -152,11 +145,7 @@
               ></span>
 
               <strong v-else>
-                {{
-                  loadError && !logs.length
-                    ? "—"
-                    : warningCount
-                }}
+                {{ loadError && !logs.length ? "—" : warningCount }}
               </strong>
 
               <small>{{ t("loginHistory.warningsHelp") }}</small>
@@ -178,10 +167,7 @@
                 class="skeleton latest-value-skeleton"
               ></span>
 
-              <strong
-                v-else
-                class="latest-login-value"
-              >
+              <strong v-else class="latest-login-value">
                 {{ latestSuccessfulLoginText }}
               </strong>
 
@@ -241,10 +227,7 @@
                 }"
                 @click="activeFilter = option.value"
               >
-                <component
-                  :is="option.icon"
-                  :size="15"
-                />
+                <component :is="option.icon" :size="15" />
                 <span>{{ option.label }}</span>
               </button>
             </div>
@@ -275,21 +258,12 @@
             </div>
 
             <div class="results-meta">
-              <span
-                v-if="refreshing"
-                class="refreshing-label"
-              >
-                <RefreshCw
-                  :size="14"
-                  class="spinning"
-                />
+              <span v-if="refreshing" class="refreshing-label">
+                <RefreshCw :size="14" class="spinning" />
                 {{ t("loginHistory.updating") }}
               </span>
 
-              <span
-                v-if="hasFilters"
-                class="filtered-label"
-              >
+              <span v-if="hasFilters" class="filtered-label">
                 <Filter :size="14" />
                 {{ t("loginHistory.filteredResults") }}
               </span>
@@ -408,14 +382,8 @@
                   warning: isWarning(log),
                 }"
               >
-                <div
-                  class="event-icon"
-                  :class="eventTone(log)"
-                >
-                  <component
-                    :is="eventIcon(log.action)"
-                    :size="20"
-                  />
+                <div class="event-icon" :class="eventTone(log)">
+                  <component :is="eventIcon(log.action)" :size="20" />
                 </div>
 
                 <div class="event-main">
@@ -424,19 +392,13 @@
                       <div class="title-row">
                         <h3>{{ eventLabel(log.action) }}</h3>
 
-                        <span
-                          class="status-badge"
-                          :class="eventTone(log)"
-                        >
+                        <span class="status-badge" :class="eventTone(log)">
                           {{ eventStatus(log) }}
                         </span>
                       </div>
 
                       <p class="event-message">
-                        {{
-                          log.message ||
-                          defaultEventMessage(log)
-                        }}
+                        {{ log.message || defaultEventMessage(log) }}
                       </p>
                     </div>
 
@@ -472,10 +434,7 @@
                       <Network :size="16" />
                       <span>
                         <strong>{{ t("loginHistory.ipAddress") }}</strong>
-                        {{
-                          log.ip ||
-                          t("loginHistory.notAvailable")
-                        }}
+                        {{ log.ip || t("loginHistory.notAvailable") }}
                       </span>
                     </div>
 
@@ -483,10 +442,7 @@
                       <Mail :size="16" />
                       <span>
                         <strong>{{ t("loginHistory.account") }}</strong>
-                        {{
-                          log.email ||
-                          t("loginHistory.notAvailable")
-                        }}
+                        {{ log.email || t("loginHistory.notAvailable") }}
                       </span>
                     </div>
                   </div>
@@ -509,10 +465,7 @@
           </div>
 
           <div
-            v-if="
-              !initialLoading &&
-              filteredLogs.length > 0
-            "
+            v-if="!initialLoading && filteredLogs.length > 0"
             class="pagination"
             :aria-label="t('loginHistory.paginationAria')"
           >
@@ -548,10 +501,7 @@
                 <span>{{ t("common.previous") }}</span>
               </button>
 
-              <div
-                class="page-indicator"
-                aria-hidden="true"
-              >
+              <div class="page-indicator" aria-hidden="true">
                 <button
                   v-for="pageNumber in visiblePageNumbers"
                   :key="pageNumber"
@@ -600,10 +550,7 @@
                 <ArrowRight :size="15" />
               </RouterLink>
 
-              <RouterLink
-                to="/citizen/settings"
-                class="security-link"
-              >
+              <RouterLink to="/citizen/settings" class="security-link">
                 <Settings :size="16" />
                 {{ t("loginHistory.reviewSettings") }}
                 <ArrowRight :size="15" />
@@ -624,13 +571,7 @@
 </template>
 
 <script setup>
-import {
-  computed,
-  onMounted,
-  reactive,
-  ref,
-  watch,
-} from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import {
   Activity,
@@ -691,7 +632,8 @@ const messages = {
     "loginHistory.warnings": "Warnings",
     "loginHistory.warningsHelp": "Failed, denied, or blocked attempts",
     "loginHistory.latestSuccessfulLogin": "Latest successful login",
-    "loginHistory.latestSuccessfulLoginHelp": "Most recent recorded account access",
+    "loginHistory.latestSuccessfulLoginHelp":
+      "Most recent recorded account access",
     "loginHistory.noLoginRecorded": "No login recorded",
     "loginHistory.recordsEyebrow": "Security records",
     "loginHistory.recordsTitle": "Login and logout history",
@@ -751,6 +693,7 @@ const messages = {
       "A security event was recorded for your account.",
     "event.loginSuccess": "Successful login",
     "event.registrationLogin": "Registration and login",
+    "event.socialLoginSuccess": "Social account login",
     "event.logout": "Logged out",
     "event.loginBlocked": "Blocked login",
     "event.loginDenied": "Denied login",
@@ -787,7 +730,8 @@ const messages = {
     "loginHistory.warnings": "Mga babala",
     "loginHistory.warningsHelp": "Failed, denied, o blocked attempts",
     "loginHistory.latestSuccessfulLogin": "Pinakabagong successful login",
-    "loginHistory.latestSuccessfulLoginHelp": "Pinakahuling naitalang account access",
+    "loginHistory.latestSuccessfulLoginHelp":
+      "Pinakahuling naitalang account access",
     "loginHistory.noLoginRecorded": "Walang naitalang login",
     "loginHistory.recordsEyebrow": "Security records",
     "loginHistory.recordsTitle": "Kasaysayan ng login at logout",
@@ -819,8 +763,7 @@ const messages = {
     "loginHistory.notAvailable": "Hindi available",
     "loginHistory.failureReason": "Dahilan ng failure",
     "loginHistory.paginationAria": "Paglipat ng page ng login history",
-    "loginHistory.showingRange":
-      "Ipinapakita ang {start}–{end} sa {total}",
+    "loginHistory.showingRange": "Ipinapakita ang {start}–{end} sa {total}",
     "loginHistory.pageOf": "Pahina {page} ng {total}",
     "loginHistory.securityEyebrow": "Account security",
     "loginHistory.unfamiliarActivity": "May hindi ka bang kilalang aktibidad?",
@@ -848,6 +791,7 @@ const messages = {
       "May naitalang security event para sa iyong account.",
     "event.loginSuccess": "Successful login",
     "event.registrationLogin": "Registration at login",
+    "event.socialLoginSuccess": "Login gamit ang social account",
     "event.logout": "Nag-logout",
     "event.loginBlocked": "Blocked login",
     "event.loginDenied": "Denied login",
@@ -865,12 +809,7 @@ const messages = {
   },
 };
 
-const {
-  theme,
-  toggleTheme,
-  compactLayout,
-  reducedMotion,
-} = useTheme();
+const { theme, toggleTheme, compactLayout, reducedMotion } = useTheme();
 
 const { t, locale } = useI18n(messages);
 
@@ -914,39 +853,26 @@ const filterOptions = computed(() => [
 ]);
 
 const filteredLogs = computed(() => {
-  const query = searchQuery.value
-    .trim()
-    .toLowerCase();
+  const query = searchQuery.value.trim().toLowerCase();
 
   return logs.value.filter((log) => {
     if (
       activeFilter.value === "successful" &&
-      !(
-        log.metadata?.success === true &&
-        log.action !== "logout"
-      )
+      !(log.metadata?.success === true && log.action !== "logout")
     ) {
       return false;
     }
 
-    if (
-      activeFilter.value === "warning" &&
-      !isWarning(log)
-    ) {
+    if (activeFilter.value === "warning" && !isWarning(log)) {
       return false;
     }
 
-    if (
-      activeFilter.value === "logout" &&
-      log.action !== "logout"
-    ) {
+    if (activeFilter.value === "logout" && log.action !== "logout") {
       return false;
     }
 
     if (query) {
-      const agent = parseUserAgent(
-        log.user_agent,
-      );
+      const agent = parseUserAgent(log.user_agent);
 
       const haystack = [
         eventLabel(log.action),
@@ -972,18 +898,11 @@ const filteredLogs = computed(() => {
 });
 
 const successfulCount = computed(
-  () =>
-    logs.value.filter(
-      (log) =>
-        log.metadata?.success === true,
-    ).length,
+  () => logs.value.filter((log) => log.metadata?.success === true).length,
 );
 
 const warningCount = computed(
-  () =>
-    logs.value.filter((log) =>
-      isWarning(log),
-    ).length,
+  () => logs.value.filter((log) => isWarning(log)).length,
 );
 
 const latestSuccessfulLog = computed(
@@ -995,106 +914,67 @@ const latestSuccessfulLog = computed(
           [
             "login_success",
             "registration_login",
+            "social_login_success",
           ].includes(log.action),
       )
       .sort(
-        (a, b) =>
-          eventTimestamp(b.timestamp) -
-          eventTimestamp(a.timestamp),
+        (a, b) => eventTimestamp(b.timestamp) - eventTimestamp(a.timestamp),
       )[0] || null,
 );
 
-const latestSuccessfulLoginText = computed(
-  () =>
-    latestSuccessfulLog.value
-      ? formatDateTime(
-          latestSuccessfulLog.value.timestamp,
-        )
-      : t("loginHistory.noLoginRecorded"),
+const latestSuccessfulLoginText = computed(() =>
+  latestSuccessfulLog.value
+    ? formatDateTime(latestSuccessfulLog.value.timestamp)
+    : t("loginHistory.noLoginRecorded"),
 );
 
 const hasFilters = computed(
-  () =>
-    Boolean(searchQuery.value.trim()) ||
-    activeFilter.value !== "all",
+  () => Boolean(searchQuery.value.trim()) || activeFilter.value !== "all",
 );
 
-const activityCountLabel = computed(
-  () =>
-    filteredLogs.value.length === 1
-      ? t("loginHistory.activity")
-      : t("loginHistory.activities"),
+const activityCountLabel = computed(() =>
+  filteredLogs.value.length === 1
+    ? t("loginHistory.activity")
+    : t("loginHistory.activities"),
 );
 
 const totalPages = computed(() =>
-  Math.max(
-    1,
-    Math.ceil(
-      filteredLogs.value.length /
-        LOGS_PER_PAGE,
-    ),
-  ),
+  Math.max(1, Math.ceil(filteredLogs.value.length / LOGS_PER_PAGE)),
 );
 
 const pagedLogs = computed(() => {
-  const start =
-    (currentPage.value - 1) *
-    LOGS_PER_PAGE;
+  const start = (currentPage.value - 1) * LOGS_PER_PAGE;
 
-  return filteredLogs.value.slice(
-    start,
-    start + LOGS_PER_PAGE,
-  );
+  return filteredLogs.value.slice(start, start + LOGS_PER_PAGE);
 });
 
 const pageStart = computed(() =>
-  filteredLogs.value.length
-    ? (currentPage.value - 1) *
-        LOGS_PER_PAGE +
-      1
-    : 0,
+  filteredLogs.value.length ? (currentPage.value - 1) * LOGS_PER_PAGE + 1 : 0,
 );
 
 const pageEnd = computed(() =>
-  Math.min(
-    currentPage.value * LOGS_PER_PAGE,
-    filteredLogs.value.length,
-  ),
+  Math.min(currentPage.value * LOGS_PER_PAGE, filteredLogs.value.length),
 );
 
 const visiblePageNumbers = computed(() => {
   if (totalPages.value <= 5) {
-    return Array.from(
-      { length: totalPages.value },
-      (_, index) => index + 1,
-    );
+    return Array.from({ length: totalPages.value }, (_, index) => index + 1);
   }
 
   const start = Math.max(
     1,
-    Math.min(
-      currentPage.value - 2,
-      totalPages.value - 4,
-    ),
+    Math.min(currentPage.value - 2, totalPages.value - 4),
   );
 
-  return Array.from(
-    { length: 5 },
-    (_, index) => start + index,
-  );
+  return Array.from({ length: 5 }, (_, index) => start + index);
 });
 
 const displayError = computed(
-  () =>
-    errorMessage.value ||
-    t("loginHistory.loadErrorHelp"),
+  () => errorMessage.value || t("loginHistory.loadErrorHelp"),
 );
 
 watch(
-  () => [
-    activeFilter.value,
-    searchQuery.value,
-  ],
+  () => [activeFilter.value, searchQuery.value],
   () => {
     currentPage.value = 1;
   },
@@ -1124,16 +1004,10 @@ function errorForRequest(error) {
     return t("loginHistory.forbidden");
   }
 
-  return (
-    error?.response?.data?.message ||
-    t("loginHistory.connectionError")
-  );
+  return error?.response?.data?.message || t("loginHistory.connectionError");
 }
 
-async function requestHistory({
-  initial = false,
-  silent = false,
-} = {}) {
+async function requestHistory({ initial = false, silent = false } = {}) {
   if (initial) {
     initialLoading.value = true;
   } else if (!silent) {
@@ -1145,14 +1019,11 @@ async function requestHistory({
   }
 
   try {
-    const data =
-      await fetchMyLoginHistory();
+    const data = await fetchMyLoginHistory();
 
     logs.value = Array.isArray(data?.logs)
       ? [...data.logs].sort(
-          (a, b) =>
-            eventTimestamp(b.timestamp) -
-            eventTimestamp(a.timestamp),
+          (a, b) => eventTimestamp(b.timestamp) - eventTimestamp(a.timestamp),
         )
       : [];
 
@@ -1160,15 +1031,10 @@ async function requestHistory({
     errorMessage.value = "";
   } catch (error) {
     loadError.value = true;
-    errorMessage.value =
-      errorForRequest(error);
+    errorMessage.value = errorForRequest(error);
 
     if (!silent || !logs.value.length) {
-      notify(
-        "error",
-        t("loginHistory.loadNoticeTitle"),
-        errorMessage.value,
-      );
+      notify("error", t("loginHistory.loadNoticeTitle"), errorMessage.value);
     }
   } finally {
     if (initial) {
@@ -1199,11 +1065,7 @@ function isWarning(log) {
   return (
     log?.type === "warning" ||
     log?.metadata?.success === false ||
-    [
-      "login_blocked",
-      "login_denied",
-      "login_failed",
-    ].includes(log?.action)
+    ["login_blocked", "login_denied", "login_failed"].includes(log?.action)
   );
 }
 
@@ -1223,6 +1085,7 @@ function eventIcon(action) {
   const icons = {
     login_success: LogIn,
     registration_login: UserPlus,
+    social_login_success: LogIn,
     logout: LogOut,
     login_blocked: ShieldAlert,
     login_denied: ShieldAlert,
@@ -1235,25 +1098,15 @@ function eventIcon(action) {
 function eventLabel(action) {
   const labels = {
     login_success: t("event.loginSuccess"),
-    registration_login: t(
-      "event.registrationLogin",
-    ),
+    registration_login: t("event.registrationLogin"),
+    social_login_success: t("event.socialLoginSuccess"),
     logout: t("event.logout"),
-    login_blocked: t(
-      "event.loginBlocked",
-    ),
-    login_denied: t(
-      "event.loginDenied",
-    ),
-    login_failed: t(
-      "event.loginFailed",
-    ),
+    login_blocked: t("event.loginBlocked"),
+    login_denied: t("event.loginDenied"),
+    login_failed: t("event.loginFailed"),
   };
 
-  return (
-    labels[action] ||
-    t("loginHistory.defaultActivity")
-  );
+  return labels[action] || t("loginHistory.defaultActivity");
 }
 
 function eventStatus(log) {
@@ -1277,9 +1130,7 @@ function eventTimestamp(value) {
 
   const parsed = new Date(value).getTime();
 
-  return Number.isFinite(parsed)
-    ? parsed
-    : 0;
+  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 function formatDateTime(timestamp) {
@@ -1289,13 +1140,18 @@ function formatDateTime(timestamp) {
     return t("loginHistory.timeUnavailable");
   }
 
-  return new Intl.DateTimeFormat(
-    locale.value,
-    {
-      dateStyle: "medium",
-      timeStyle: "short",
-    },
-  ).format(new Date(value));
+  const date = new Date(value);
+  const datePart = new Intl.DateTimeFormat(locale.value, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(date);
+  const timePart = new Intl.DateTimeFormat(locale.value, {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+
+  return `${datePart}, ${timePart}`;
 }
 
 function relativeTime(timestamp) {
@@ -1338,12 +1194,8 @@ function relativeTime(timestamp) {
 function parseUserAgent(userAgent) {
   if (!userAgent) {
     return {
-      browser: t(
-        "loginHistory.notAvailable",
-      ),
-      device: t(
-        "loginHistory.notAvailable",
-      ),
+      browser: t("loginHistory.notAvailable"),
+      device: t("loginHistory.notAvailable"),
     };
   }
 
@@ -1353,10 +1205,7 @@ function parseUserAgent(userAgent) {
 
   if (value.includes("edg/")) {
     browser = "Microsoft Edge";
-  } else if (
-    value.includes("opr/") ||
-    value.includes("opera")
-  ) {
+  } else if (value.includes("opr/") || value.includes("opera")) {
     browser = "Opera";
   } else if (value.includes("firefox/")) {
     browser = "Mozilla Firefox";
@@ -1384,10 +1233,7 @@ function parseUserAgent(userAgent) {
     operatingSystem = "Windows";
   } else if (value.includes("android")) {
     operatingSystem = "Android";
-  } else if (
-    value.includes("iphone") ||
-    value.includes("ipad")
-  ) {
+  } else if (value.includes("iphone") || value.includes("ipad")) {
     operatingSystem = "iOS";
   } else if (value.includes("mac os")) {
     operatingSystem = "macOS";
@@ -1397,9 +1243,7 @@ function parseUserAgent(userAgent) {
 
   return {
     browser,
-    device: operatingSystem
-      ? `${device} · ${operatingSystem}`
-      : device,
+    device: operatingSystem ? `${device} · ${operatingSystem}` : device,
   };
 }
 
@@ -1410,10 +1254,7 @@ function clearFilters() {
 }
 
 function changePage(page) {
-  currentPage.value = Math.min(
-    totalPages.value,
-    Math.max(1, page),
-  );
+  currentPage.value = Math.min(totalPages.value, Math.max(1, page));
 }
 
 onMounted(loadHistory);
@@ -1616,11 +1457,7 @@ onMounted(loadHistory);
 
 .summary-grid {
   display: grid;
-  grid-template-columns:
-    repeat(
-      auto-fit,
-      minmax(min(100%, 220px), 1fr)
-    );
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 0.65rem;
   margin-bottom: 0.85rem;
 }
@@ -1945,11 +1782,7 @@ onMounted(loadHistory);
 
 .details-grid {
   display: grid;
-  grid-template-columns:
-    repeat(
-      auto-fit,
-      minmax(min(100%, 185px), 1fr)
-    );
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
   gap: 0.5rem;
   min-width: 0;
   margin-top: 0.6rem;
@@ -2243,13 +2076,12 @@ onMounted(loadHistory);
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background:
-    linear-gradient(
-      90deg,
-      transparent,
-      rgba(148, 163, 184, 0.16),
-      transparent
-    );
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(148, 163, 184, 0.16),
+    transparent
+  );
   animation: shimmer 1.2s infinite;
 }
 

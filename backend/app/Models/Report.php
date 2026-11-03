@@ -26,11 +26,16 @@ class Report extends Model
         'reporter_phone', 'reporter_email', 'title', 'incident_type',
         'description', 'severity_reported', 'people_at_risk',
         'people_at_risk_details', 'latitude', 'longitude', 'address',
-        'barangay', 'landmark', 'verification_status', 'reviewed_by',
+        'province', 'municipality_city', 'municipality_psgc_code',
+        'barangay', 'barangay_psgc_code', 'landmark',
+        'location_source', 'location_accuracy', 'geocoding_status',
+        'geocoding_provider', 'geocoding_query', 'geocoded_at',
+        'verification_status', 'reviewed_by',
         'reviewed_at', 'verified_by', 'verified_at', 'rejection_reason',
         'information_request', 'additional_information',
-        'duplicate_of_report_id', 'incident_id', 'is_primary',
+        'duplicate_of_report_id', 'incident_id', 'station_id', 'is_primary',
         'submitted_at', 'original_reported_at', 'ip_address',
+        'client_submission_id', 'offline_created_at', 'synced_at',
         'review_claimed_at', 'review_claim_expires_at',
         'review_name_snapshot', 'review_role_snapshot', 'review_position_snapshot',
         'review_station_id_snapshot', 'decision_by', 'decision_action',
@@ -48,6 +53,9 @@ class Report extends Model
             'verified_at' => 'datetime',
             'submitted_at' => 'datetime',
             'original_reported_at' => 'datetime',
+            'offline_created_at' => 'datetime',
+            'synced_at' => 'datetime',
+            'geocoded_at' => 'datetime',
             'is_primary' => 'boolean',
             'review_claimed_at' => 'datetime',
             'review_claim_expires_at' => 'datetime',
@@ -59,6 +67,10 @@ class Report extends Model
     public function reviewer(): BelongsTo { return $this->belongsTo(User::class, 'reviewed_by'); }
     public function verifier(): BelongsTo { return $this->belongsTo(User::class, 'verified_by'); }
     public function decisionMaker(): BelongsTo { return $this->belongsTo(User::class, 'decision_by'); }
+    public function station(): BelongsTo
+    {
+        return $this->belongsTo(Station::class);
+    }
     public function incident(): BelongsTo { return $this->belongsTo(Incident::class); }
     public function duplicateOf(): BelongsTo { return $this->belongsTo(Report::class, 'duplicate_of_report_id'); }
     public function media(): HasMany { return $this->hasMany(ReportMedia::class)->latest('id'); }

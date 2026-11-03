@@ -40,6 +40,18 @@ return [
         ),
     ],
 
+    'geocoding' => [
+        'enabled' => env('GEOCODING_ENABLED', true),
+        'base_url' => env('GEOCODING_BASE_URL', 'https://nominatim.openstreetmap.org/search'),
+        'contact_email' => env('GEOCODING_CONTACT_EMAIL'),
+        'user_agent' => env(
+            'GEOCODING_USER_AGENT',
+            'BFP-Alert/1.0 ('.env('APP_URL', 'http://localhost:8000').')'
+        ),
+        'timeout' => env('GEOCODING_TIMEOUT', 6),
+        'requests_per_minute' => env('GEOCODING_REQUESTS_PER_MINUTE', 4),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

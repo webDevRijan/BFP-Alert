@@ -115,6 +115,62 @@ class IncidentRecordsAccessTest extends TestCase
             ->assertJsonPath('record.personnel_assignments.0.personnel.id', $responder->id);
     }
 
+    public function test_index_keeps_summary_counts_and_truck_totals_after_query_optimization(): void
+    {
+        $station = $this->station('NJN', 'Naujan Fire Station', 'Oriental Mindoro', 'Naujan');
+        $operations = $this->user(Roles::PROVINCIAL_OPERATIONS_ADMIN, 'Oriental Mindoro');
+        $responder = $this->user(Roles::BFP_PERSONNEL, 'Oriental Mindoro', $station->id);
+        $incident = $this->incident($station);
+        $truck = FireTruck::query()->create([
+            'station_id' => $station->id,
+            'unit_code' => 'ENGINE-02',
+            'name' => 'Engine 02',
+            'type' => 'fire_engine',
+            'status' => 'available',
+            'is_active' => true,
+        ]);
+
+        Report::query()->create([
+            'reference_number' => 'RPT-SUMMARY-001',
+            'reporter_name' => 'Summary Reporter',
+            'source' => 'citizen',
+            'verification_status' => Report::STATUS_VERIFIED,
+            'incident_id' => $incident->id,
+            'is_primary' => true,
+            'submitted_at' => now(),
+        ]);
+
+        IncidentStationAssignment::query()->create([
+            'incident_id' => $incident->id,
+            'station_id' => $station->id,
+            'assigned_by' => $operations->id,
+            'assignment_type' => 'primary',
+            'status' => 'assigned',
+            'assigned_at' => now(),
+            'truck_ids' => [$truck->id],
+            'personnel_ids' => [$responder->id],
+        ]);
+
+        IncidentAssignment::query()->create([
+            'incident_id' => $incident->id,
+            'user_id' => $responder->id,
+            'station_id' => $station->id,
+            'assigned_by' => $operations->id,
+            'role_on_incident' => 'Responder',
+            'status' => 'assigned',
+            'assigned_at' => now(),
+        ]);
+
+        $this->actingAs($operations)
+            ->getJson('/api/admin/records')
+            ->assertOk()
+            ->assertJsonPath('records.0.id', $incident->id)
+            ->assertJsonPath('records.0.report_count', 1)
+            ->assertJsonPath('records.0.personnel_count', 1)
+            ->assertJsonPath('records.0.truck_count', 1)
+            ->assertJsonPath('records.0.primary_station', 'Naujan Fire Station');
+    }
+
     private function user(string $role, string $province, ?int $stationId = null): User
     {
         return User::query()->create([

@@ -21,11 +21,7 @@
             :disabled="initialLoading || markingAll"
             @click="askMarkAllRead"
           >
-            <LoaderCircle
-              v-if="markingAll"
-              :size="17"
-              class="spinning"
-            />
+            <LoaderCircle v-if="markingAll" :size="17" class="spinning" />
             <CheckCheck v-else :size="17" />
             <span>
               {{
@@ -42,10 +38,7 @@
             :disabled="initialLoading || refreshing"
             @click="refreshNotifications"
           >
-            <RefreshCw
-              :size="17"
-              :class="{ spinning: refreshing }"
-            />
+            <RefreshCw :size="17" :class="{ spinning: refreshing }" />
             <span>{{ t("notifications.refresh") }}</span>
           </button>
         </template>
@@ -89,11 +82,7 @@
             <p>{{ t("notifications.loadErrorHelp") }}</p>
           </div>
 
-          <button
-            type="button"
-            class="secondary-btn"
-            @click="retryLoad"
-          >
+          <button type="button" class="secondary-btn" @click="retryLoad">
             <RefreshCw :size="15" />
             {{ t("common.retry") }}
           </button>
@@ -114,10 +103,7 @@
               <strong v-if="!initialLoading">
                 {{ loadError ? "—" : unreadCount }}
               </strong>
-              <span
-                v-else
-                class="skeleton summary-value-skeleton"
-              ></span>
+              <span v-else class="skeleton summary-value-skeleton"></span>
               <small>{{ t("notifications.unreadHelp") }}</small>
             </div>
           </article>
@@ -133,10 +119,7 @@
               <strong v-if="!initialLoading">
                 {{ loadError ? "—" : notifications.length }}
               </strong>
-              <span
-                v-else
-                class="skeleton summary-value-skeleton"
-              ></span>
+              <span v-else class="skeleton summary-value-skeleton"></span>
               <small>{{ t("notifications.allHelp") }}</small>
             </div>
           </article>
@@ -152,10 +135,7 @@
               <strong v-if="!initialLoading">
                 {{ loadError ? "—" : emergencyCount }}
               </strong>
-              <span
-                v-else
-                class="skeleton summary-value-skeleton"
-              ></span>
+              <span v-else class="skeleton summary-value-skeleton"></span>
               <small>{{ t("notifications.emergencyHelp") }}</small>
             </div>
           </article>
@@ -171,10 +151,7 @@
               <strong v-if="!initialLoading">
                 {{ loadError ? "—" : todayCount }}
               </strong>
-              <span
-                v-else
-                class="skeleton summary-value-skeleton"
-              ></span>
+              <span v-else class="skeleton summary-value-skeleton"></span>
               <small>{{ t("notifications.todayHelp") }}</small>
             </div>
           </article>
@@ -204,10 +181,7 @@
                   })
                 }}
               </span>
-              <span
-                v-else
-                class="skeleton panel-count-skeleton"
-              ></span>
+              <span v-else class="skeleton panel-count-skeleton"></span>
             </div>
           </div>
 
@@ -227,9 +201,7 @@
                 {{ option.label }}
                 <span
                   v-if="
-                    option.value === 'unread' &&
-                    !initialLoading &&
-                    unreadCount
+                    option.value === 'unread' && !initialLoading && unreadCount
                   "
                 >
                   {{ unreadCount }}
@@ -311,12 +283,8 @@
               <div class="notification-content">
                 <div class="notification-top">
                   <div class="title-row">
-                    <span
-                      class="skeleton skeleton-category"
-                    ></span>
-                    <span
-                      class="skeleton skeleton-new-badge"
-                    ></span>
+                    <span class="skeleton skeleton-category"></span>
+                    <span class="skeleton skeleton-new-badge"></span>
                   </div>
 
                   <span class="skeleton skeleton-relative-time"></span>
@@ -349,11 +317,7 @@
             </div>
             <h3>{{ t("notifications.unavailableTitle") }}</h3>
             <p>{{ t("notifications.unavailableHelp") }}</p>
-            <button
-              class="empty-action"
-              type="button"
-              @click="retryLoad"
-            >
+            <button class="empty-action" type="button" @click="retryLoad">
               <RefreshCw :size="16" />
               {{ t("common.retry") }}
             </button>
@@ -396,10 +360,7 @@
               class="notification-card"
               :class="{ unread: !notification.read_at }"
             >
-              <div
-                class="notification-icon"
-                :class="toneClass(notification)"
-              >
+              <div class="notification-icon" :class="toneClass(notification)">
                 <component
                   :is="notificationIcon(notification)"
                   :size="21"
@@ -416,10 +377,7 @@
                     >
                       {{ categoryLabel(notification) }}
                     </span>
-                    <span
-                      v-if="!notification.read_at"
-                      class="new-badge"
-                    >
+                    <span v-if="!notification.read_at" class="new-badge">
                       {{ t("notifications.new") }}
                     </span>
                   </div>
@@ -430,22 +388,15 @@
                 </div>
 
                 <h3>
-                  {{
-                    notification.title ||
-                    t("notifications.defaultTitle")
-                  }}
+                  {{ notification.title || t("notifications.defaultTitle") }}
                 </h3>
                 <p>
                   {{
-                    notification.message ||
-                    t("notifications.defaultMessage")
+                    notification.message || t("notifications.defaultMessage")
                   }}
                 </p>
 
-                <div
-                  v-if="contextSummary(notification)"
-                  class="context-line"
-                >
+                <div v-if="contextSummary(notification)" class="context-line">
                   <Info :size="14" />
                   <span>{{ contextSummary(notification) }}</span>
                 </div>
@@ -483,10 +434,7 @@
                       type="button"
                       @click="openNotification(notification)"
                     >
-                      <component
-                        :is="targetIcon(notification)"
-                        :size="15"
-                      />
+                      <component :is="targetIcon(notification)" :size="15" />
                       {{ targetLabel(notification) }}
                       <ChevronRight :size="15" />
                     </button>
@@ -498,9 +446,7 @@
 
           <div
             v-if="
-              !initialLoading &&
-              !loadError &&
-              filteredNotifications.length > 0
+              !initialLoading && !loadError && filteredNotifications.length > 0
             "
             class="pagination"
             :aria-label="t('notifications.paginationAria')"
@@ -645,8 +591,7 @@ const notificationMessages = {
     "notifications.updating": "Updating...",
     "notifications.refresh": "Refresh",
     "notifications.inboxEyebrow": "Your notification inbox",
-    "notifications.inboxTitle":
-      "Stay updated when something important changes",
+    "notifications.inboxTitle": "Stay updated when something important changes",
     "notifications.inboxDescription":
       "Report updates, official incident response activity, nearby verified-fire alerts, advisories, and safety information are kept here so you can review them even after a push notification is dismissed.",
     "notifications.private": "Only visible to you",
@@ -781,8 +726,7 @@ const notificationMessages = {
     "notifications.defaultMessage": "May bagong update.",
     "notifications.markAsRead": "Markahang nabasa",
     "notifications.paginationAria": "Paglipat ng pahina ng mga abiso",
-    "notifications.showingRange":
-      "Ipinapakita ang {start}–{end} sa {total}",
+    "notifications.showingRange": "Ipinapakita ang {start}–{end} sa {total}",
     "notifications.pageOf": "Pahina {page} ng {total}",
     "notifications.markAllConfirmTitle":
       "Markahan bang nabasa ang lahat ng abiso?",
@@ -793,12 +737,9 @@ const notificationMessages = {
     "notifications.updatedMessage":
       "Namarkahan nang nabasa ang lahat ng abiso.",
     "notifications.updateErrorTitle": "Hindi ma-update ang abiso",
-    "notifications.updateErrorMessage":
-      "Hindi mamarkahang nabasa ang abiso.",
-    "notifications.markAllErrorTitle":
-      "Hindi mamarkahang nabasa ang lahat",
-    "notifications.markAllErrorMessage":
-      "Hindi ma-update ang iyong mga abiso.",
+    "notifications.updateErrorMessage": "Hindi mamarkahang nabasa ang abiso.",
+    "notifications.markAllErrorTitle": "Hindi mamarkahang nabasa ang lahat",
+    "notifications.markAllErrorMessage": "Hindi ma-update ang iyong mga abiso.",
     "notifications.loadErrorFallback":
       "Hindi ma-load ang iyong mga abiso. Subukan muli.",
     "notifications.timeUnavailable": "Hindi available ang oras",
@@ -824,12 +765,7 @@ const notificationMessages = {
 
 const router = useRouter();
 
-const {
-  theme,
-  toggleTheme,
-  compactLayout,
-  reducedMotion,
-} = useTheme();
+const { theme, toggleTheme, compactLayout, reducedMotion } = useTheme();
 
 const { t, locale } = useI18n(notificationMessages);
 const { user } = useAuth();
@@ -877,23 +813,21 @@ const unreadCount = computed(() => {
     (notification) => !notification.read_at,
   ).length;
 
-  return Math.max(
-    local,
-    Number(serverUnreadCount.value || 0),
-  );
+  return Math.max(local, Number(serverUnreadCount.value || 0));
 });
 
-const emergencyCount = computed(() =>
-  notifications.value.filter(
-    (notification) =>
-      notificationCategory(notification) === "emergency",
-  ).length,
+const emergencyCount = computed(
+  () =>
+    notifications.value.filter(
+      (notification) => notificationCategory(notification) === "emergency",
+    ).length,
 );
 
-const todayCount = computed(() =>
-  notifications.value.filter((notification) =>
-    isToday(notification.created_at),
-  ).length,
+const todayCount = computed(
+  () =>
+    notifications.value.filter((notification) =>
+      isToday(notification.created_at),
+    ).length,
 );
 
 const hasFilters = computed(
@@ -907,32 +841,19 @@ const filteredNotifications = computed(() => {
   const query = search.value.toLowerCase();
 
   return [...notifications.value]
-    .sort(
-      (a, b) =>
-        timestamp(b.created_at) -
-        timestamp(a.created_at),
-    )
+    .sort((a, b) => timestamp(b.created_at) - timestamp(a.created_at))
     .filter((notification) => {
-      if (
-        readFilter.value === "unread" &&
-        notification.read_at
-      ) {
+      if (readFilter.value === "unread" && notification.read_at) {
         return false;
       }
 
-      if (
-        readFilter.value === "read" &&
-        !notification.read_at
-      ) {
+      if (readFilter.value === "read" && !notification.read_at) {
         return false;
       }
 
       const category = notificationCategory(notification);
 
-      if (
-        categoryFilter.value !== "all" &&
-        category !== categoryFilter.value
-      ) {
+      if (categoryFilter.value !== "all" && category !== categoryFilter.value) {
         return false;
       }
 
@@ -960,17 +881,12 @@ const filteredNotifications = computed(() => {
 const totalPages = computed(() =>
   Math.max(
     1,
-    Math.ceil(
-      filteredNotifications.value.length /
-        NOTIFICATIONS_PER_PAGE,
-    ),
+    Math.ceil(filteredNotifications.value.length / NOTIFICATIONS_PER_PAGE),
   ),
 );
 
 const pagedNotifications = computed(() => {
-  const start =
-    (currentPage.value - 1) *
-    NOTIFICATIONS_PER_PAGE;
+  const start = (currentPage.value - 1) * NOTIFICATIONS_PER_PAGE;
 
   return filteredNotifications.value.slice(
     start,
@@ -980,9 +896,7 @@ const pagedNotifications = computed(() => {
 
 const pageStart = computed(() =>
   filteredNotifications.value.length
-    ? (currentPage.value - 1) *
-        NOTIFICATIONS_PER_PAGE +
-      1
+    ? (currentPage.value - 1) * NOTIFICATIONS_PER_PAGE + 1
     : 0,
 );
 
@@ -995,10 +909,7 @@ const pageEnd = computed(() =>
 
 const visiblePageNumbers = computed(() => {
   if (totalPages.value <= 5) {
-    return Array.from(
-      { length: totalPages.value },
-      (_, index) => index + 1,
-    );
+    return Array.from({ length: totalPages.value }, (_, index) => index + 1);
   }
 
   const start = Math.max(
@@ -1006,18 +917,12 @@ const visiblePageNumbers = computed(() => {
     Math.min(currentPage.value - 2, totalPages.value - 4),
   );
 
-  return Array.from(
-    { length: 5 },
-    (_, index) => start + index,
-  );
+  return Array.from({ length: 5 }, (_, index) => start + index);
 });
 
-watch(
-  [readFilter, categoryFilter, search],
-  () => {
-    currentPage.value = 1;
-  },
-);
+watch([readFilter, categoryFilter, search], () => {
+  currentPage.value = 1;
+});
 
 watch(totalPages, (value) => {
   if (currentPage.value > value) {
@@ -1034,10 +939,7 @@ function notify(variant, title, message) {
   });
 }
 
-async function loadNotifications({
-  silent = false,
-  refresh = false,
-} = {}) {
+async function loadNotifications({ silent = false, refresh = false } = {}) {
   if (!silent) {
     if (refresh && notifications.value.length) {
       refreshing.value = true;
@@ -1050,9 +952,7 @@ async function loadNotifications({
     const payload = await fetchAllUserNotifications();
 
     notifications.value = payload?.notifications || [];
-    serverUnreadCount.value = Number(
-      payload?.unread_count || 0,
-    );
+    serverUnreadCount.value = Number(payload?.unread_count || 0);
     loadError.value = false;
   } catch (error) {
     loadError.value = true;
@@ -1061,10 +961,7 @@ async function loadNotifications({
       notify(
         "error",
         t("notifications.loadErrorTitle"),
-        firstApiError(
-          error,
-          t("notifications.loadErrorFallback"),
-        ),
+        firstApiError(error, t("notifications.loadErrorFallback")),
       );
     }
   } finally {
@@ -1101,15 +998,11 @@ async function markOneRead(notification) {
   markingOne.value = notification.id;
 
   try {
-    const payload = await markNotificationRead(
-      notification.id,
-    );
+    const payload = await markNotificationRead(notification.id);
 
     const updated = payload?.notification;
 
-    notification.read_at =
-      updated?.read_at ||
-      new Date().toISOString();
+    notification.read_at = updated?.read_at || new Date().toISOString();
 
     serverUnreadCount.value = Math.max(
       0,
@@ -1119,10 +1012,7 @@ async function markOneRead(notification) {
     notify(
       "error",
       t("notifications.updateErrorTitle"),
-      firstApiError(
-        error,
-        t("notifications.updateErrorMessage"),
-      ),
+      firstApiError(error, t("notifications.updateErrorMessage")),
     );
   } finally {
     markingOne.value = null;
@@ -1130,11 +1020,7 @@ async function markOneRead(notification) {
 }
 
 function askMarkAllRead() {
-  if (
-    unreadCount.value === 0 ||
-    markingAll.value ||
-    initialLoading.value
-  ) {
+  if (unreadCount.value === 0 || markingAll.value || initialLoading.value) {
     return;
   }
 
@@ -1142,10 +1028,7 @@ function askMarkAllRead() {
 }
 
 async function confirmMarkAllRead({ close } = {}) {
-  if (
-    unreadCount.value === 0 ||
-    markingAll.value
-  ) {
+  if (unreadCount.value === 0 || markingAll.value) {
     close?.();
     markAllConfirmation.value = false;
     return;
@@ -1158,11 +1041,10 @@ async function confirmMarkAllRead({ close } = {}) {
 
     const now = new Date().toISOString();
 
-    notifications.value =
-      notifications.value.map((notification) => ({
-        ...notification,
-        read_at: notification.read_at || now,
-      }));
+    notifications.value = notifications.value.map((notification) => ({
+      ...notification,
+      read_at: notification.read_at || now,
+    }));
 
     serverUnreadCount.value = 0;
 
@@ -1178,10 +1060,7 @@ async function confirmMarkAllRead({ close } = {}) {
     notify(
       "error",
       t("notifications.markAllErrorTitle"),
-      firstApiError(
-        error,
-        t("notifications.markAllErrorMessage"),
-      ),
+      firstApiError(error, t("notifications.markAllErrorMessage")),
     );
   } finally {
     markingAll.value = false;
@@ -1201,9 +1080,7 @@ async function openNotification(notification) {
 }
 
 function notificationCategory(notification) {
-  const type = String(
-    notification?.type || "",
-  ).toLowerCase();
+  const type = String(notification?.type || "").toLowerCase();
 
   const text = `${type} ${notification?.title || ""} ${
     notification?.message || ""
@@ -1217,17 +1094,11 @@ function notificationCategory(notification) {
     return "emergency";
   }
 
-  if (
-    type.startsWith("report.") ||
-    type.includes("report")
-  ) {
+  if (type.startsWith("report.") || type.includes("report")) {
     return "report";
   }
 
-  if (
-    type.startsWith("incident.") ||
-    type.includes("incident")
-  ) {
+  if (type.startsWith("incident.") || type.includes("incident")) {
     return "incident";
   }
 
@@ -1251,9 +1122,7 @@ function notificationCategory(notification) {
 }
 
 function categoryLabel(notification) {
-  return t(
-    `category.${notificationCategory(notification)}`,
-  );
+  return t(`category.${notificationCategory(notification)}`);
 }
 
 function notificationIcon(notification) {
@@ -1287,9 +1156,7 @@ function notificationTarget(notification) {
     return "/citizen/announcements";
   }
 
-  const safePath = String(
-    data.path || data.url || "",
-  );
+  const safePath = String(data.path || data.url || "");
 
   if (safePath.startsWith("/citizen/")) {
     return safePath;
@@ -1328,9 +1195,7 @@ function targetLabel(notification) {
     return t("target.viewAnnouncements");
   }
 
-  if (
-    notificationCategory(notification) === "safety"
-  ) {
+  if (notificationCategory(notification) === "safety") {
     return t("target.viewSafetyTips");
   }
 
@@ -1355,9 +1220,7 @@ function targetIcon(notification) {
     return Megaphone;
   }
 
-  if (
-    notificationCategory(notification) === "safety"
-  ) {
+  if (notificationCategory(notification) === "safety") {
     return ShieldCheck;
   }
 
@@ -1376,10 +1239,7 @@ function contextSummary(notification) {
     pieces.push(data.incident_number);
   }
 
-  if (
-    data.distance_km !== undefined &&
-    data.distance_km !== null
-  ) {
+  if (data.distance_km !== undefined && data.distance_km !== null) {
     pieces.push(
       t("notifications.distanceAway", {
         distance: Number(data.distance_km).toFixed(1),
@@ -1418,10 +1278,7 @@ function clearFilters() {
 }
 
 function changePage(pageNumber) {
-  currentPage.value = Math.min(
-    totalPages.value,
-    Math.max(1, pageNumber),
-  );
+  currentPage.value = Math.min(totalPages.value, Math.max(1, pageNumber));
 }
 
 function timestamp(value) {
@@ -1429,9 +1286,7 @@ function timestamp(value) {
 
   const parsed = new Date(value).getTime();
 
-  return Number.isFinite(parsed)
-    ? parsed
-    : 0;
+  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 function isToday(value) {
@@ -1504,22 +1359,23 @@ function formatDateTime(value) {
     return t("notifications.timeUnavailable");
   }
 
-  return new Intl.DateTimeFormat(locale.value, {
+  const datePart = new Intl.DateTimeFormat(locale.value, {
     year: "numeric",
-    month: "short",
+    month: "long",
     day: "numeric",
+  }).format(date);
+  const timePart = new Intl.DateTimeFormat(locale.value, {
     hour: "numeric",
     minute: "2-digit",
   }).format(date);
+
+  return `${datePart}, ${timePart}`;
 }
 
 function humanize(value) {
   return String(value || "")
     .replace(/[_-]+/g, " ")
-    .replace(
-      /\b\w/g,
-      (letter) => letter.toUpperCase(),
-    );
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function handleNotificationsChanged() {
@@ -1534,20 +1390,13 @@ onMounted(async () => {
     handleNotificationsChanged,
   );
 
-  unsubscribeRealtime = subscribeUser(
-    user.value?.id,
-    {
-      onNotification: () => {
-        loadNotifications({ silent: true });
+  unsubscribeRealtime = subscribeUser(user.value?.id, {
+    onNotification: () => {
+      loadNotifications({ silent: true });
 
-        window.dispatchEvent(
-          new CustomEvent(
-            NOTIFICATIONS_CHANGED_EVENT,
-          ),
-        );
-      },
+      window.dispatchEvent(new CustomEvent(NOTIFICATIONS_CHANGED_EVENT));
     },
-  );
+  });
 });
 
 onBeforeUnmount(() => {
@@ -1996,21 +1845,13 @@ onBeforeUnmount(() => {
 
 .notification-card.unread {
   background:
-    linear-gradient(
-      90deg,
-      rgba(255, 68, 68, 0.07),
-      transparent 34%
-    ),
+    linear-gradient(90deg, rgba(255, 68, 68, 0.07), transparent 34%),
     var(--bg-secondary);
 }
 
 .notification-card.unread:hover {
   background:
-    linear-gradient(
-      90deg,
-      rgba(255, 68, 68, 0.09),
-      transparent 34%
-    ),
+    linear-gradient(90deg, rgba(255, 68, 68, 0.09), transparent 34%),
     var(--bg-primary);
 }
 
@@ -2342,13 +2183,12 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background:
-    linear-gradient(
-      90deg,
-      transparent,
-      rgba(148, 163, 184, 0.16),
-      transparent
-    );
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(148, 163, 184, 0.16),
+    transparent
+  );
   animation: shimmer 1.2s infinite;
 }
 

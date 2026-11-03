@@ -131,6 +131,7 @@ class SocialAuthController extends Controller
                         'email' => $email,
                         'email_verified_at' => now(),
                         'password' => Str::password(48),
+                        'password_login_enabled' => false,
                         'role' => Roles::CITIZEN,
                         'is_active' => true,
                     ]);
@@ -204,8 +205,15 @@ class SocialAuthController extends Controller
             ]);
         }
 
+        $provider = in_array($payload['provider'] ?? null, self::PROVIDERS, true)
+            ? $payload['provider']
+            : 'social';
+
         $user->forceFill(['last_login_at' => now()])->save();
-        $token = $user->createToken('social-auth-token')->plainTextToken;
+        $token = $user->createToken(
+            "social-auth-{$provider}",
+            ["auth:social:{$provider}"]
+        )->plainTextToken;
 
         $this->securityLogService->login(
             $request,
@@ -216,9 +224,20 @@ class SocialAuthController extends Controller
 
         return response()->json([
             'message' => 'Social sign-in successful',
-            'user' => $user->fresh(),
+            'user' => $this->userPayload($user->fresh(), $provider),
             'token' => $token,
         ]);
+    }
+
+    private function userPayload(User $user, string $signInMethod): User
+    {
+        $payload = $user
+            ->loadMissing('socialAccounts')
+            ->append(['has_local_password', 'social_providers', 'auth_methods']);
+
+        $payload->setAttribute('current_sign_in_method', $signInMethod);
+
+        return $payload;
     }
 
     private function ensureProvider(string $provider): void

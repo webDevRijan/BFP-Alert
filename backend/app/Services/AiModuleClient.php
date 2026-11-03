@@ -7,22 +7,41 @@ use App\Models\Report;
 use App\Models\ReportMedia;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 class AiModuleClient
 {
-    public function health(): array
+    private const HEALTH_CACHE_SECONDS = 30;
+
+    public function health(bool $fresh = false): array
     {
         if (!config('ai.enabled')) {
             return [
                 'available' => false,
                 'ready' => false,
                 'message' => 'AI service is disabled in Laravel configuration.',
+                'checked_at' => now()->toIso8601String(),
             ];
         }
 
+        $cacheKey = $this->healthCacheKey();
+
+        if ($fresh) {
+            Cache::forget($cacheKey);
+        }
+
+        return Cache::remember(
+            $cacheKey,
+            now()->addSeconds(self::HEALTH_CACHE_SECONDS),
+            fn (): array => $this->requestHealth(),
+        );
+    }
+
+    private function requestHealth(): array
+    {
         try {
             $response = Http::connectTimeout(config('ai.connect_timeout'))
                 ->timeout(min(config('ai.timeout'), 15))
@@ -35,20 +54,32 @@ class AiModuleClient
                     'available' => false,
                     'ready' => false,
                     'message' => 'AI service returned HTTP '.$response->status().'.',
+                    'checked_at' => now()->toIso8601String(),
                 ];
             }
 
             return array_merge(
-                ['available' => true],
+                [
+                    'available' => true,
+                    'checked_at' => now()->toIso8601String(),
+                ],
                 $response->json() ?: [],
             );
         } catch (Throwable $error) {
+            report($error);
+
             return [
                 'available' => false,
                 'ready' => false,
-                'message' => 'AI service is unreachable: '.$error->getMessage(),
+                'message' => 'AI service is unreachable.',
+                'checked_at' => now()->toIso8601String(),
             ];
         }
+    }
+
+    private function healthCacheKey(): string
+    {
+        return 'bfp_alert:ai_health:'.sha1((string) config('ai.url'));
     }
 
     public function analyze(Report $report, Collection $media): array
@@ -79,7 +110,9 @@ class AiModuleClient
         try {
             foreach ($media->values() as $index => $item) {
                 /** @var ReportMedia $item */
-                if (!Storage::disk('local')->exists($item->path)) {
+                $disk = app(ReportMediaStorage::class)->diskFor($item->path);
+
+                if ($disk === null) {
                     throw new AiModuleException(
                         "Evidence file #{$item->id} is missing from private storage.",
                         'evidence_missing',
@@ -87,8 +120,9 @@ class AiModuleClient
                     );
                 }
 
-                $stream = fopen(Storage::disk('local')->path($item->path), 'rb');
-                if ($stream === false) {
+                $stream = Storage::disk($disk)->readStream($item->path);
+
+                if (!is_resource($stream)) {
                     throw new AiModuleException(
                         "Evidence file #{$item->id} could not be opened.",
                         'evidence_unreadable',

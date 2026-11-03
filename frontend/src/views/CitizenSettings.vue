@@ -14,10 +14,7 @@
         :toggle-theme="toggleTheme"
       >
         <template #actions>
-          <span
-            v-if="settingsLoaded && settingsDirty"
-            class="unsaved-chip"
-          >
+          <span v-if="settingsLoaded && settingsDirty" class="unsaved-chip">
             <CircleDot :size="14" />
             {{ t("settings.unsaved") }}
           </span>
@@ -26,26 +23,15 @@
             type="button"
             class="action-btn save-action"
             :disabled="
-              initialLoading ||
-              !settingsLoaded ||
-              saving ||
-              !settingsDirty
+              initialLoading || !settingsLoaded || saving || !settingsDirty
             "
             @click="saveSettings"
           >
-            <LoaderCircle
-              v-if="saving"
-              :size="17"
-              class="spinning"
-            />
+            <LoaderCircle v-if="saving" :size="17" class="spinning" />
             <Save v-else :size="17" />
 
             <span>
-              {{
-                saving
-                  ? t("settings.saving")
-                  : t("settings.save")
-              }}
+              {{ saving ? t("settings.saving") : t("settings.save") }}
             </span>
           </button>
         </template>
@@ -105,10 +91,7 @@
 
           <div class="hero-visual" aria-hidden="true">
             <div class="visual-core">
-              <SlidersHorizontal
-                :size="52"
-                stroke-width="1.7"
-              />
+              <SlidersHorizontal :size="52" stroke-width="1.7" />
             </div>
 
             <span class="visual-node node-bell">
@@ -146,14 +129,8 @@
               :class="{ active: activeCategory === category.key }"
               @click="activeCategory = category.key"
             >
-              <span
-                class="category-icon"
-                :class="category.tone"
-              >
-                <component
-                  :is="category.icon"
-                  :size="18"
-                />
+              <span class="category-icon" :class="category.tone">
+                <component :is="category.icon" :size="18" />
               </span>
 
               <span class="category-copy">
@@ -180,10 +157,7 @@
             </div>
           </nav>
 
-          <section
-            class="settings-content"
-            :aria-label="activeCategoryLabel"
-          >
+          <section class="settings-content" :aria-label="activeCategoryLabel">
             <!-- Notifications -->
             <template v-if="activeCategory === 'notifications'">
               <div class="content-heading">
@@ -216,20 +190,12 @@
                     :key="item.key"
                     class="toggle-row"
                     :class="{
-                      disabled:
-                        item.disabledWhen &&
-                        item.disabledWhen(),
+                      disabled: item.disabledWhen && item.disabledWhen(),
                     }"
                   >
                     <div class="toggle-copy">
-                      <span
-                        class="row-icon"
-                        :class="item.tone"
-                      >
-                        <component
-                          :is="item.icon"
-                          :size="17"
-                        />
+                      <span class="row-icon" :class="item.tone">
+                        <component :is="item.icon" :size="17" />
                       </span>
 
                       <span>
@@ -251,17 +217,12 @@
                       class="skeleton toggle-skeleton"
                     ></span>
 
-                    <span
-                      v-else
-                      class="switch"
-                    >
+                    <span v-else class="switch">
                       <input
                         v-model="settings[item.key]"
                         type="checkbox"
                         :disabled="
-                          saving ||
-                          (item.disabledWhen &&
-                            item.disabledWhen())
+                          saving || (item.disabledWhen && item.disabledWhen())
                         "
                       />
                       <span class="switch-track"></span>
@@ -290,8 +251,7 @@
                         v-else
                         class="capability-badge"
                         :class="{
-                          available:
-                            capabilities.email_delivery_available,
+                          available: capabilities.email_delivery_available,
                         }"
                       >
                         {{
@@ -323,8 +283,7 @@
                         v-else
                         class="capability-badge"
                         :class="{
-                          available:
-                            capabilities.sms_delivery_available,
+                          available: capabilities.sms_delivery_available,
                         }"
                       >
                         {{
@@ -338,9 +297,7 @@
                 </div>
 
                 <PushSettingsCard
-                  :delivery-available="
-                    capabilities.push_delivery_available
-                  "
+                  :delivery-available="capabilities.push_delivery_available"
                   :parent-loading="initialLoading"
                   @updated="handlePushUpdated"
                 />
@@ -440,14 +397,8 @@
                     class="toggle-row"
                   >
                     <div class="toggle-copy">
-                      <span
-                        class="row-icon"
-                        :class="item.tone"
-                      >
-                        <component
-                          :is="item.icon"
-                          :size="17"
-                        />
+                      <span class="row-icon" :class="item.tone">
+                        <component :is="item.icon" :size="17" />
                       </span>
 
                       <span>
@@ -461,10 +412,7 @@
                       class="skeleton toggle-skeleton"
                     ></span>
 
-                    <span
-                      v-else
-                      class="switch"
-                    >
+                    <span v-else class="switch">
                       <input
                         v-model="settings[item.key]"
                         type="checkbox"
@@ -523,11 +471,7 @@
                       class="skeleton control-skeleton"
                     ></span>
 
-                    <select
-                      v-else
-                      v-model="settings.theme"
-                      :disabled="saving"
-                    >
+                    <select v-else v-model="settings.theme" :disabled="saving">
                       <option value="light">
                         {{ t("settings.themeLight") }}
                       </option>
@@ -589,14 +533,8 @@
                     class="toggle-row"
                   >
                     <div class="toggle-copy">
-                      <span
-                        class="row-icon"
-                        :class="item.tone"
-                      >
-                        <component
-                          :is="item.icon"
-                          :size="17"
-                        />
+                      <span class="row-icon" :class="item.tone">
+                        <component :is="item.icon" :size="17" />
                       </span>
 
                       <span>
@@ -610,10 +548,7 @@
                       class="skeleton toggle-skeleton"
                     ></span>
 
-                    <span
-                      v-else
-                      class="switch"
-                    >
+                    <span v-else class="switch">
                       <input
                         v-model="settings[item.key]"
                         type="checkbox"
@@ -624,10 +559,7 @@
                   </label>
                 </div>
 
-                <div
-                  v-if="settingsDirty"
-                  class="preview-warning"
-                >
+                <div v-if="settingsDirty" class="preview-warning">
                   <CircleAlert :size="17" />
                   <p>{{ t("settings.previewUnsaved") }}</p>
                 </div>
@@ -706,11 +638,7 @@
                     <p>{{ t("settings.exportDataHelp") }}</p>
                   </div>
 
-                  <LoaderCircle
-                    v-if="exporting"
-                    :size="18"
-                    class="spinning"
-                  />
+                  <LoaderCircle v-if="exporting" :size="18" class="spinning" />
                   <ChevronRight v-else :size="18" />
                 </button>
 
@@ -718,9 +646,7 @@
                   type="button"
                   class="security-action-card"
                   :disabled="
-                    initialLoading ||
-                    !settingsLoaded ||
-                    confirm.loading
+                    initialLoading || !settingsLoaded || confirm.loading
                   "
                   @click="openConfirmation('reset')"
                 >
@@ -759,10 +685,7 @@
                 </div>
               </div>
 
-              <div
-                v-if="initialLoading"
-                class="deletion-loading"
-              >
+              <div v-if="initialLoading" class="deletion-loading">
                 <div class="deletion-loading-copy">
                   <span class="skeleton deletion-title-skeleton"></span>
                   <span class="skeleton deletion-line-skeleton"></span>
@@ -772,19 +695,13 @@
                 <span class="skeleton deletion-button-skeleton"></span>
               </div>
 
-              <div
-                v-else-if="!settingsLoaded"
-                class="unavailable-state"
-              >
+              <div v-else-if="!settingsLoaded" class="unavailable-state">
                 <CircleAlert :size="28" />
                 <h3>{{ t("settings.unavailableTitle") }}</h3>
                 <p>{{ t("settings.unavailableHelp") }}</p>
               </div>
 
-              <div
-                v-else-if="deletionRequest"
-                class="pending-deletion"
-              >
+              <div v-else-if="deletionRequest" class="pending-deletion">
                 <div class="pending-icon">
                   <Clock3 :size="22" />
                 </div>
@@ -799,9 +716,7 @@
                   <p>
                     {{
                       t("settings.scheduledReview", {
-                        date: formatDate(
-                          deletionRequest.scheduled_for
-                        ),
+                        date: formatDate(deletionRequest.scheduled_for),
                       })
                     }}
                   </p>
@@ -838,9 +753,7 @@
                       {{ t("settings.deletionReason") }}
                     </span>
 
-                    <small>
-                      {{ deletionReason.length }}/1000
-                    </small>
+                    <small> {{ deletionReason.length }}/1000 </small>
                   </span>
 
                   <textarea
@@ -864,16 +777,10 @@
             </template>
 
             <footer
-              v-if="
-                settingsLoaded &&
-                activeCategory !== 'deletion'
-              "
+              v-if="settingsLoaded && activeCategory !== 'deletion'"
               class="content-footer"
             >
-              <div
-                class="footer-state"
-                :class="{ changed: settingsDirty }"
-              >
+              <div class="footer-state" :class="{ changed: settingsDirty }">
                 <CircleDot :size="14" />
                 <span>
                   {{
@@ -890,18 +797,10 @@
                 :disabled="saving || !settingsDirty"
                 @click="saveSettings"
               >
-                <LoaderCircle
-                  v-if="saving"
-                  :size="16"
-                  class="spinning"
-                />
+                <LoaderCircle v-if="saving" :size="16" class="spinning" />
                 <Save v-else :size="16" />
 
-                {{
-                  saving
-                    ? t("settings.saving")
-                    : t("settings.saveChanges")
-                }}
+                {{ saving ? t("settings.saving") : t("settings.saveChanges") }}
               </button>
             </footer>
           </section>
@@ -1072,7 +971,8 @@ const messages = {
     "settings.shareLocation": "Share precise location when submitting a report",
     "settings.shareLocationHelp":
       "Adds your selected GPS or map-pin location to an incident report.",
-    "settings.currentLocation": "Use current location only while the app is open",
+    "settings.currentLocation":
+      "Use current location only while the app is open",
     "settings.currentLocationHelp":
       "BFP-Alert will not continuously track your location in the background.",
     "settings.locationPrivacyNote":
@@ -1158,7 +1058,8 @@ const messages = {
     "settings.deletionCanceledTitle": "Deletion canceled",
     "settings.deletionCanceledMessage": "Your deletion request was canceled.",
     "settings.actionErrorTitle": "Unable to complete action",
-    "settings.actionErrorMessage": "The requested account action could not be completed.",
+    "settings.actionErrorMessage":
+      "The requested account action could not be completed.",
     "settings.exportSuccessTitle": "Account export ready",
     "settings.exportSuccessMessage": "Your account data export was downloaded.",
     "settings.exportErrorTitle": "Export failed",
@@ -1260,10 +1161,12 @@ const messages = {
     "settings.savedBarangay": "Naka-save na barangay",
     "settings.optional": "Optional",
     "settings.barangayPlaceholder": "Halimbawa: Barangay Poblacion",
-    "settings.shareLocation": "I-share ang precise location kapag nagsusumite ng report",
+    "settings.shareLocation":
+      "I-share ang precise location kapag nagsusumite ng report",
     "settings.shareLocationHelp":
       "Idinadagdag ang napiling GPS o map-pin location sa incident report.",
-    "settings.currentLocation": "Gamitin ang current location habang bukas lamang ang app",
+    "settings.currentLocation":
+      "Gamitin ang current location habang bukas lamang ang app",
     "settings.currentLocationHelp":
       "Hindi tuloy-tuloy na ita-track ng BFP-Alert ang location mo sa background.",
     "settings.locationPrivacyNote":
@@ -1345,13 +1248,16 @@ const messages = {
     "settings.resetSuccess": "Matagumpay na na-reset ang iyong preferences.",
     "settings.revokeSuccess": "Na-sign out ang ibang devices.",
     "settings.deletionRequestedTitle": "Naisumite ang deletion request",
-    "settings.deletionRequestedMessage": "Naisumite ang iyong deletion request.",
+    "settings.deletionRequestedMessage":
+      "Naisumite ang iyong deletion request.",
     "settings.deletionCanceledTitle": "Nakansela ang deletion",
     "settings.deletionCanceledMessage": "Nakansela ang iyong deletion request.",
     "settings.actionErrorTitle": "Hindi makumpleto ang aksyon",
-    "settings.actionErrorMessage": "Hindi makumpleto ang hinihinging account action.",
+    "settings.actionErrorMessage":
+      "Hindi makumpleto ang hinihinging account action.",
     "settings.exportSuccessTitle": "Handa na ang account export",
-    "settings.exportSuccessMessage": "Na-download ang iyong account data export.",
+    "settings.exportSuccessMessage":
+      "Na-download ang iyong account data export.",
     "settings.exportErrorTitle": "Hindi ma-export",
     "settings.exportErrorMessage": "Hindi ma-export ang iyong account data.",
     "settings.dateUnavailable": "Hindi available",
@@ -1375,13 +1281,8 @@ const messages = {
   },
 };
 
-const {
-  theme,
-  toggleTheme,
-  compactLayout,
-  reducedMotion,
-  applyPreferences,
-} = useTheme();
+const { theme, toggleTheme, compactLayout, reducedMotion, applyPreferences } =
+  useTheme();
 
 const { t, locale } = useI18n(messages);
 
@@ -1507,9 +1408,8 @@ const categories = computed(() => [
 
 const activeCategoryLabel = computed(
   () =>
-    categories.value.find(
-      (category) => category.key === activeCategory.value,
-    )?.label || t("settings.pageTitle"),
+    categories.value.find((category) => category.key === activeCategory.value)
+      ?.label || t("settings.pageTitle"),
 );
 
 const notificationToggles = computed(() => [
@@ -1566,8 +1466,7 @@ const notificationToggles = computed(() => [
     badgeTone: capabilities.sms_delivery_available
       ? "badge-green"
       : "badge-slate",
-    disabledWhen: () =>
-      !capabilities.sms_delivery_available,
+    disabledWhen: () => !capabilities.sms_delivery_available,
   },
 ]);
 
@@ -1615,28 +1514,21 @@ const appearanceToggles = computed(() => [
 const settingsDirty = computed(() =>
   SETTING_KEYS.some(
     (key) =>
-      normalizeValue(settings[key]) !==
-      normalizeValue(savedSettings[key]),
+      normalizeValue(settings[key]) !== normalizeValue(savedSettings[key]),
   ),
 );
 
 watch(
-  () =>
-    APPEARANCE_KEYS.map((key) => settings[key]),
+  () => APPEARANCE_KEYS.map((key) => settings[key]),
   () => {
-    if (
-      settingsLoaded.value &&
-      !initialLoading.value
-    ) {
+    if (settingsLoaded.value && !initialLoading.value) {
       applyPreferences(settings);
     }
   },
 );
 
 function normalizeValue(value) {
-  return value === null || value === undefined
-    ? ""
-    : String(value);
+  return value === null || value === undefined ? "" : String(value);
 }
 
 function cleanSettings(source) {
@@ -1646,8 +1538,7 @@ function cleanSettings(source) {
     next[key] = source?.[key] ?? settings[key];
   }
 
-  next.saved_barangay =
-    next.saved_barangay ?? "";
+  next.saved_barangay = next.saved_barangay ?? "";
 
   return next;
 }
@@ -1661,11 +1552,7 @@ function assignSettings(data, { snapshot = false } = {}) {
   }
 }
 
-function showNotice(
-  variant,
-  title,
-  message,
-) {
+function showNotice(variant, title, message) {
   Object.assign(notification, {
     open: true,
     variant,
@@ -1675,25 +1562,15 @@ function showNotice(
 }
 
 function apiError(error, fallback) {
-  const errors =
-    error?.response?.data?.errors;
+  const errors = error?.response?.data?.errors;
 
-  if (
-    errors &&
-    typeof errors === "object"
-  ) {
-    const first = Object.values(errors)
-      .flat()
-      .find(Boolean);
+  if (errors && typeof errors === "object") {
+    const first = Object.values(errors).flat().find(Boolean);
 
     if (first) return String(first);
   }
 
-  return (
-    error?.response?.data?.message ||
-    error?.message ||
-    fallback
-  );
+  return error?.response?.data?.message || error?.message || fallback;
 }
 
 async function loadSettings() {
@@ -1708,39 +1585,25 @@ async function loadSettings() {
       snapshot: true,
     });
 
-    Object.assign(
-      capabilities,
-      data.capabilities ?? {},
-    );
+    Object.assign(capabilities, data.capabilities ?? {});
 
-    deletionRequest.value =
-      data.deletion_request ?? null;
+    deletionRequest.value = data.deletion_request ?? null;
 
     settingsLoaded.value = true;
     applyPreferences(settings);
   } catch (error) {
     settingsLoaded.value = false;
     loadError.value = true;
-    loadErrorMessage.value = apiError(
-      error,
-      t("settings.loadErrorFallback"),
-    );
+    loadErrorMessage.value = apiError(error, t("settings.loadErrorFallback"));
 
-    showNotice(
-      "error",
-      t("settings.loadErrorTitle"),
-      loadErrorMessage.value,
-    );
+    showNotice("error", t("settings.loadErrorTitle"), loadErrorMessage.value);
   } finally {
     initialLoading.value = false;
   }
 }
 
 async function saveSettings() {
-  if (
-    !settingsLoaded.value ||
-    !settingsDirty.value
-  ) {
+  if (!settingsLoaded.value || !settingsDirty.value) {
     return;
   }
 
@@ -1755,27 +1618,20 @@ async function saveSettings() {
       snapshot: true,
     });
 
-    Object.assign(
-      capabilities,
-      data.capabilities ?? {},
-    );
+    Object.assign(capabilities, data.capabilities ?? {});
 
     applyPreferences(settings);
 
     showNotice(
       "success",
       t("settings.savedTitle"),
-      data.message ||
-        t("settings.savedMessage"),
+      data.message || t("settings.savedMessage"),
     );
   } catch (error) {
     showNotice(
       "error",
       t("settings.saveErrorTitle"),
-      apiError(
-        error,
-        t("settings.saveErrorMessage"),
-      ),
+      apiError(error, t("settings.saveErrorMessage")),
     );
   } finally {
     saving.value = false;
@@ -1823,9 +1679,7 @@ function openConfirmation(action) {
   Object.assign(confirm, config);
 }
 
-async function performConfirmedAction(
-  { close } = {},
-) {
+async function performConfirmedAction({ close } = {}) {
   if (!pendingAction.value) {
     return;
   }
@@ -1840,64 +1694,44 @@ async function performConfirmedAction(
         snapshot: true,
       });
 
-      Object.assign(
-        capabilities,
-        data.capabilities ?? {},
-      );
+      Object.assign(capabilities, data.capabilities ?? {});
 
       applyPreferences(settings);
 
       showNotice(
         "success",
         t("settings.success"),
-        data.message ||
-          t("settings.resetSuccess"),
+        data.message || t("settings.resetSuccess"),
       );
-    } else if (
-      pendingAction.value === "revoke"
-    ) {
-      const data =
-        await signOutOtherDevices();
+    } else if (pendingAction.value === "revoke") {
+      const data = await signOutOtherDevices();
 
       showNotice(
         "success",
         t("settings.success"),
-        data.message ||
-          t("settings.revokeSuccess"),
+        data.message || t("settings.revokeSuccess"),
       );
-    } else if (
-      pendingAction.value === "delete"
-    ) {
-      const data =
-        await requestAccountDeletion(
-          deletionReason.value,
-        );
+    } else if (pendingAction.value === "delete") {
+      const data = await requestAccountDeletion(deletionReason.value);
 
-      deletionRequest.value =
-        data.deletion_request;
+      deletionRequest.value = data.deletion_request;
 
       deletionReason.value = "";
 
       showNotice(
         "success",
         t("settings.deletionRequestedTitle"),
-        data.message ||
-          t("settings.deletionRequestedMessage"),
+        data.message || t("settings.deletionRequestedMessage"),
       );
-    } else if (
-      pendingAction.value ===
-      "cancelDeletion"
-    ) {
-      const data =
-        await cancelAccountDeletion();
+    } else if (pendingAction.value === "cancelDeletion") {
+      const data = await cancelAccountDeletion();
 
       deletionRequest.value = null;
 
       showNotice(
         "success",
         t("settings.deletionCanceledTitle"),
-        data.message ||
-          t("settings.deletionCanceledMessage"),
+        data.message || t("settings.deletionCanceledMessage"),
       );
     }
 
@@ -1907,10 +1741,7 @@ async function performConfirmedAction(
     showNotice(
       "error",
       t("settings.actionErrorTitle"),
-      apiError(
-        error,
-        t("settings.actionErrorMessage"),
-      ),
+      apiError(error, t("settings.actionErrorMessage")),
     );
   } finally {
     confirm.loading = false;
@@ -1935,10 +1766,7 @@ async function downloadExport() {
     showNotice(
       "error",
       t("settings.exportErrorTitle"),
-      apiError(
-        error,
-        t("settings.exportErrorMessage"),
-      ),
+      apiError(error, t("settings.exportErrorMessage")),
     );
   } finally {
     exporting.value = false;
@@ -1946,11 +1774,9 @@ async function downloadExport() {
 }
 
 function handlePushUpdated(enabled) {
-  settings.push_notifications =
-    Boolean(enabled);
+  settings.push_notifications = Boolean(enabled);
 
-  savedSettings.push_notifications =
-    Boolean(enabled);
+  savedSettings.push_notifications = Boolean(enabled);
 }
 
 function formatDate(value) {
@@ -1964,22 +1790,23 @@ function formatDate(value) {
     return t("settings.dateUnavailable");
   }
 
-  return new Intl.DateTimeFormat(
-    locale.value,
-    {
-      dateStyle: "medium",
-      timeStyle: "short",
-    },
-  ).format(date);
+  const datePart = new Intl.DateTimeFormat(locale.value, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(date);
+  const timePart = new Intl.DateTimeFormat(locale.value, {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+
+  return `${datePart}, ${timePart}`;
 }
 
 onMounted(loadSettings);
 
 onBeforeUnmount(() => {
-  if (
-    settingsLoaded.value &&
-    settingsDirty.value
-  ) {
+  if (settingsLoaded.value && settingsDirty.value) {
     applyPreferences(savedSettings);
   }
 });
@@ -2558,11 +2385,7 @@ onBeforeUnmount(() => {
 
 .delivery-grid {
   display: grid;
-  grid-template-columns:
-    repeat(
-      auto-fit,
-      minmax(min(100%, 280px), 1fr)
-    );
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 0.55rem;
   margin-top: 0.65rem;
 }
@@ -2627,11 +2450,7 @@ onBeforeUnmount(() => {
 
 .form-grid {
   display: grid;
-  grid-template-columns:
-    repeat(
-      auto-fit,
-      minmax(min(100%, 240px), 1fr)
-    );
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   gap: 0.65rem;
   margin-top: 0.72rem;
 }
@@ -2800,11 +2619,7 @@ onBeforeUnmount(() => {
 
 .security-grid {
   display: grid;
-  grid-template-columns:
-    repeat(
-      auto-fit,
-      minmax(min(100%, 280px), 1fr)
-    );
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 0.58rem;
   margin-top: 0.75rem;
 }
@@ -3098,13 +2913,12 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background:
-    linear-gradient(
-      90deg,
-      transparent,
-      rgba(148, 163, 184, 0.16),
-      transparent
-    );
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(148, 163, 184, 0.16),
+    transparent
+  );
   animation: shimmer 1.2s infinite;
 }
 

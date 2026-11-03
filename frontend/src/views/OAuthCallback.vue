@@ -55,6 +55,23 @@ const message = computed(() => detail.value || (state.value === "loading" ? "Ple
 onMounted(async () => {
   const providerError = typeof route.query.error === "string" ? route.query.error : null;
   const code = typeof route.query.code === "string" ? route.query.code : null;
+  const provider = typeof route.query.provider === "string" ? route.query.provider : null;
+
+  // The callback must replace any previous browser session. Leaving stale
+  // credentials here can make the previous Citizen appear after social login.
+  AuthService.clearLocalSession();
+
+  try {
+    await router.replace({ path: route.path, hash: route.hash });
+    const currentRoute = router.currentRoute.value;
+    if (currentRoute.path !== route.path || Object.keys(currentRoute.query).length > 0) {
+      throw new Error("The callback URL could not be cleaned.");
+    }
+  } catch {
+    state.value = "error";
+    detail.value = "Could not securely prepare social sign-in. Please start again.";
+    return;
+  }
 
   if (providerError) {
     state.value = "error";
@@ -70,8 +87,15 @@ onMounted(async () => {
 
   try {
     const result = await AuthService.exchangeSocialCode(code);
-    login(result.user);
-    const profileIncomplete = !result.user.phone || !result.user.address;
+    const verifiedUser = await AuthService.getCurrentUser();
+
+    if (String(verifiedUser.id) !== String(result.user.id)) {
+      AuthService.clearLocalSession();
+      throw new Error("The social session did not match the verified account.");
+    }
+
+    login(verifiedUser);
+    const profileIncomplete = !verifiedUser.phone || !verifiedUser.address;
     destination.value = profileIncomplete ? "/citizen/profile?complete=1" : "/citizen/dashboard";
     detail.value = profileIncomplete
       ? "Your Citizen account is ready. Complete your phone number and address before submitting account-based reports."

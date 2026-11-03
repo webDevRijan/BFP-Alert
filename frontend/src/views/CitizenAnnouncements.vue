@@ -20,16 +20,9 @@
             :disabled="initialLoading || refreshing"
             @click="refreshAnnouncements"
           >
-            <RefreshCw
-              :size="17"
-              :class="{ spinning: refreshing }"
-            />
+            <RefreshCw :size="17" :class="{ spinning: refreshing }" />
             <span>
-              {{
-                refreshing
-                  ? t("ann.refreshing")
-                  : t("ann.refresh")
-              }}
+              {{ refreshing ? t("ann.refreshing") : t("ann.refresh") }}
             </span>
           </button>
         </template>
@@ -81,10 +74,7 @@
           </button>
         </section>
 
-        <section
-          class="summary-grid"
-          :aria-label="t('ann.summaryAria')"
-        >
+        <section class="summary-grid" :aria-label="t('ann.summaryAria')">
           <article class="summary-card">
             <span class="summary-icon tone-red">
               <Megaphone :size="19" />
@@ -126,11 +116,7 @@
                 class="skeleton summary-value-skeleton"
               ></span>
               <strong v-else>
-                {{
-                  loadError && !announcements.length
-                    ? "—"
-                    : urgentCount
-                }}
+                {{ loadError && !announcements.length ? "—" : urgentCount }}
               </strong>
 
               <small>{{ t("ann.urgentPostsHelp") }}</small>
@@ -152,11 +138,7 @@
                 class="skeleton summary-value-skeleton"
               ></span>
               <strong v-else>
-                {{
-                  loadError && !announcements.length
-                    ? "—"
-                    : importantCount
-                }}
+                {{ loadError && !announcements.length ? "—" : importantCount }}
               </strong>
 
               <small>{{ t("ann.importantPostsHelp") }}</small>
@@ -178,11 +160,7 @@
                 class="skeleton summary-value-skeleton"
               ></span>
               <strong v-else>
-                {{
-                  loadError && !announcements.length
-                    ? "—"
-                    : recentCount
-                }}
+                {{ loadError && !announcements.length ? "—" : recentCount }}
               </strong>
 
               <small>{{ t("ann.newPostsHelp") }}</small>
@@ -274,21 +252,12 @@
             </div>
 
             <div class="results-meta">
-              <span
-                v-if="refreshing"
-                class="refreshing-label"
-              >
-                <RefreshCw
-                  :size="14"
-                  class="spinning"
-                />
+              <span v-if="refreshing" class="refreshing-label">
+                <RefreshCw :size="14" class="spinning" />
                 {{ t("ann.updating") }}
               </span>
 
-              <span
-                v-if="hasFilters"
-                class="filtered-label"
-              >
+              <span v-if="hasFilters" class="filtered-label">
                 <Filter :size="14" />
                 {{ t("ann.filteredResults") }}
               </span>
@@ -317,61 +286,42 @@
                     </div>
 
                     <div class="skeleton-author-copy">
-                      <span
-                        class="skeleton author-name-skeleton"
-                      ></span>
-                      <span
-                        class="skeleton author-meta-skeleton"
-                      ></span>
+                      <span class="skeleton author-name-skeleton"></span>
+                      <span class="skeleton author-meta-skeleton"></span>
                     </div>
                   </div>
                 </header>
 
                 <div class="post-body">
                   <div class="title-row">
-                    <span
-                      class="skeleton post-title-skeleton"
-                    ></span>
-                    <span
-                      class="skeleton priority-skeleton"
-                    ></span>
+                    <span class="skeleton post-title-skeleton"></span>
+                    <span class="skeleton priority-skeleton"></span>
                   </div>
 
                   <span class="skeleton content-skeleton"></span>
                   <span class="skeleton content-skeleton"></span>
-                  <span
-                    class="skeleton content-skeleton short"
-                  ></span>
+                  <span class="skeleton content-skeleton short"></span>
                 </div>
 
                 <div class="social-bar skeleton-social">
                   <div class="social-action skeleton-action">
                     <Heart :size="18" />
-                    <span
-                      class="skeleton social-text-skeleton"
-                    ></span>
+                    <span class="skeleton social-text-skeleton"></span>
                   </div>
                   <div class="social-action skeleton-action">
                     <MessageCircle :size="18" />
-                    <span
-                      class="skeleton social-text-skeleton"
-                    ></span>
+                    <span class="skeleton social-text-skeleton"></span>
                   </div>
                   <div class="social-action skeleton-action">
                     <Share2 :size="18" />
-                    <span
-                      class="skeleton social-text-skeleton"
-                    ></span>
+                    <span class="skeleton social-text-skeleton"></span>
                   </div>
                 </div>
               </article>
             </div>
 
             <div
-              v-else-if="
-                loadError &&
-                !announcements.length
-              "
+              v-else-if="loadError && !announcements.length"
               class="empty-state error-empty"
             >
               <div class="empty-icon tone-red">
@@ -403,9 +353,7 @@
 
               <p>
                 {{
-                  hasFilters
-                    ? t("ann.noFilteredHelp")
-                    : t("ann.noPostsHelp")
+                  hasFilters ? t("ann.noFilteredHelp") : t("ann.noPostsHelp")
                 }}
               </p>
 
@@ -427,12 +375,9 @@
                 :key="announcement.id"
                 class="post-card"
                 :class="[
-                  `priority-${normalizedPriority(
-                    announcement.priority
-                  )}`,
+                  `priority-${normalizedPriority(announcement.priority)}`,
                   {
-                    highlighted:
-                      highlightedId === announcement.id,
+                    highlighted: highlightedId === announcement.id,
                   },
                 ]"
               >
@@ -464,17 +409,9 @@
                         <span aria-hidden="true">•</span>
                         <time
                           :datetime="announcement.created_at"
-                          :title="
-                            formatFullDate(
-                              announcement.created_at
-                            )
-                          "
+                          :title="formatFullDate(announcement.created_at)"
                         >
-                          {{
-                            formatRelative(
-                              announcement.created_at
-                            )
-                          }}
+                          {{ formatRelative(announcement.created_at) }}
                         </time>
                       </p>
                     </div>
@@ -492,33 +429,20 @@
                 <div class="post-body">
                   <div class="title-row">
                     <h3>
-                      {{
-                        announcement.title ||
-                        t("ann.defaultTitle")
-                      }}
+                      {{ announcement.title || t("ann.defaultTitle") }}
                     </h3>
 
                     <span
                       class="priority-pill"
-                      :class="
-                        `priority-${normalizedPriority(
-                          announcement.priority
-                        )}`
-                      "
+                      :class="`priority-${normalizedPriority(
+                        announcement.priority,
+                      )}`"
                     >
                       <component
-                        :is="
-                          priorityIcon(
-                            announcement.priority
-                          )
-                        "
+                        :is="priorityIcon(announcement.priority)"
                         :size="13"
                       />
-                      {{
-                        priorityLabel(
-                          announcement.priority
-                        )
-                      }}
+                      {{ priorityLabel(announcement.priority) }}
                     </span>
 
                     <span
@@ -535,35 +459,22 @@
                   </p>
 
                   <div
-                    v-if="
-                      announcement.image &&
-                      !brokenImages[announcement.id]
-                    "
+                    v-if="announcement.image && !brokenImages[announcement.id]"
                     class="post-image"
                     :class="{
-                      'is-loading':
-                        !loadedImages[announcement.id],
+                      'is-loading': !loadedImages[announcement.id],
                     }"
                   >
                     <img
                       :src="announcement.image"
-                      :alt="
-                        announcement.title ||
-                        t('ann.imageAlt')
-                      "
+                      :alt="announcement.title || t('ann.imageAlt')"
                       loading="lazy"
-                      @load="
-                        loadedImages[announcement.id] = true
-                      "
-                      @error="
-                        handleImageError(announcement.id)
-                      "
+                      @load="loadedImages[announcement.id] = true"
+                      @error="handleImageError(announcement.id)"
                     />
 
                     <div
-                      v-if="
-                        !loadedImages[announcement.id]
-                      "
+                      v-if="!loadedImages[announcement.id]"
                       class="image-loading-overlay skeleton"
                       aria-hidden="true"
                     ></div>
@@ -571,8 +482,7 @@
 
                   <div
                     v-else-if="
-                      announcement.image &&
-                      brokenImages[announcement.id]
+                      announcement.image && brokenImages[announcement.id]
                     "
                     class="image-error"
                   >
@@ -590,15 +500,11 @@
                 </div>
 
                 <div class="engagement-summary">
-                  <span
-                    v-if="Number(announcement.likes || 0) > 0"
-                  >
+                  <span v-if="Number(announcement.likes || 0) > 0">
                     <Heart :size="14" fill="currentColor" />
                     {{
                       t("ann.likeCount", {
-                        count: Number(
-                          announcement.likes || 0
-                        ),
+                        count: Number(announcement.likes || 0),
                       })
                     }}
                   </span>
@@ -616,7 +522,7 @@
                           : "ann.commentsCount",
                         {
                           count: commentCount(announcement),
-                        }
+                        },
                       )
                     }}
                   </button>
@@ -629,28 +535,18 @@
                       active: announcement.liked,
                     }"
                     type="button"
-                    :disabled="
-                      Boolean(
-                        likePending[announcement.id]
-                      )
-                    "
+                    :disabled="Boolean(likePending[announcement.id])"
                     @click="toggleLike(announcement)"
                   >
                     <LoaderCircle
-                      v-if="
-                        likePending[announcement.id]
-                      "
+                      v-if="likePending[announcement.id]"
                       :size="18"
                       class="spinning"
                     />
                     <Heart
                       v-else
                       :size="18"
-                      :fill="
-                        announcement.liked
-                          ? 'currentColor'
-                          : 'none'
-                      "
+                      :fill="announcement.liked ? 'currentColor' : 'none'"
                     />
 
                     <span>
@@ -676,9 +572,7 @@
                   <button
                     class="social-action"
                     type="button"
-                    @click="
-                      shareAnnouncement(announcement)
-                    "
+                    @click="shareAnnouncement(announcement)"
                   >
                     <Share2 :size="18" />
                     <span>{{ t("ann.share") }}</span>
@@ -689,10 +583,7 @@
           </div>
 
           <div
-            v-if="
-              !initialLoading &&
-              filteredAnnouncements.length > 0
-            "
+            v-if="!initialLoading && filteredAnnouncements.length > 0"
             class="pagination"
             :aria-label="t('ann.paginationAria')"
           >
@@ -728,10 +619,7 @@
                 <span>{{ t("common.previous") }}</span>
               </button>
 
-              <div
-                class="page-indicator"
-                aria-hidden="true"
-              >
+              <div class="page-indicator" aria-hidden="true">
                 <button
                   v-for="pageNumber in visiblePageNumbers"
                   :key="pageNumber"
@@ -827,13 +715,11 @@ const messages = {
     "ann.refresh": "Refresh",
     "ann.refreshing": "Refreshing...",
     "ann.officialFeed": "Official BFP feed",
-    "ann.introTitle":
-      "Updates, advisories, and safety information",
+    "ann.introTitle": "Updates, advisories, and safety information",
     "ann.introHelp":
       "Read verified posts from the Bureau of Fire Protection. Urgent and important announcements are clearly highlighted so critical information is easier to identify.",
     "ann.verifiedPosts": "Verified BFP posts",
-    "ann.loadErrorTitle":
-      "Announcements could not be refreshed",
+    "ann.loadErrorTitle": "Announcements could not be refreshed",
     "ann.loadErrorHelp":
       "Existing posts remain visible when possible. Retry to request the latest official BFP feed.",
     "ann.summaryAria": "Announcement feed summary",
@@ -864,10 +750,8 @@ const messages = {
     "ann.unavailableHelp":
       "BFP-Alert could not load the official announcement feed.",
     "ann.noAnnouncements": "No announcements found",
-    "ann.noFilteredHelp":
-      "Try another search or priority filter.",
-    "ann.noPostsHelp":
-      "There are no active BFP announcements right now.",
+    "ann.noFilteredHelp": "Try another search or priority filter.",
+    "ann.noPostsHelp": "There are no active BFP announcements right now.",
     "ann.clearFilters": "Clear filters",
     "ann.bfpName": "Bureau of Fire Protection",
     "ann.official": "Official",
@@ -894,17 +778,13 @@ const messages = {
     "ann.hoursAgo": "{count}h ago",
     "ann.daysAgo": "{count}d ago",
     "ann.loadFailedTitle": "Unable to load announcements",
-    "ann.loadFailedMessage":
-      "The BFP announcement feed could not be loaded.",
+    "ann.loadFailedMessage": "The BFP announcement feed could not be loaded.",
     "ann.likeFailedTitle": "Unable to update like",
-    "ann.likeFailedMessage":
-      "Your reaction could not be saved.",
+    "ann.likeFailedMessage": "Your reaction could not be saved.",
     "ann.commentFailedTitle": "Unable to post comment",
-    "ann.commentFailedMessage":
-      "Your comment could not be posted.",
+    "ann.commentFailedMessage": "Your comment could not be posted.",
     "ann.linkCopiedTitle": "Announcement link copied",
-    "ann.linkCopiedMessage":
-      "The link is ready to share.",
+    "ann.linkCopiedMessage": "The link is ready to share.",
     "ann.shareTitle": "Share this announcement",
     "priority.urgent": "Urgent",
     "priority.important": "Important",
@@ -916,13 +796,11 @@ const messages = {
     "ann.refresh": "I-refresh",
     "ann.refreshing": "Nire-refresh...",
     "ann.officialFeed": "Opisyal na BFP feed",
-    "ann.introTitle":
-      "Mga update, advisory, at impormasyong pangkaligtasan",
+    "ann.introTitle": "Mga update, advisory, at impormasyong pangkaligtasan",
     "ann.introHelp":
       "Basahin ang mga beripikadong post mula sa Bureau of Fire Protection. Malinaw na naka-highlight ang urgent at important announcements upang madaling makita ang kritikal na impormasyon.",
     "ann.verifiedPosts": "Beripikadong BFP posts",
-    "ann.loadErrorTitle":
-      "Hindi na-refresh ang mga anunsyo",
+    "ann.loadErrorTitle": "Hindi na-refresh ang mga anunsyo",
     "ann.loadErrorHelp":
       "Mananatiling nakikita ang kasalukuyang posts kung maaari. Subukan muli upang makuha ang pinakabagong opisyal na BFP feed.",
     "ann.summaryAria": "Buod ng announcement feed",
@@ -941,8 +819,7 @@ const messages = {
     "ann.perPage": "{count} bawat pahina",
     "ann.searchPlaceholder": "Maghanap ng anunsyo",
     "ann.searchAria": "Maghanap ng mga anunsyo",
-    "ann.priorityAria":
-      "I-filter ang mga anunsyo ayon sa priority",
+    "ann.priorityAria": "I-filter ang mga anunsyo ayon sa priority",
     "ann.allAnnouncements": "Lahat ng anunsyo",
     "ann.clear": "I-clear",
     "ann.post": "post",
@@ -950,15 +827,12 @@ const messages = {
     "ann.updating": "Ina-update",
     "ann.filteredResults": "Na-filter na resulta",
     "ann.loadingFeed": "Naglo-load ng mga anunsyo",
-    "ann.unavailableTitle":
-      "Hindi available ang announcement feed",
+    "ann.unavailableTitle": "Hindi available ang announcement feed",
     "ann.unavailableHelp":
       "Hindi ma-load ng BFP-Alert ang opisyal na announcement feed.",
     "ann.noAnnouncements": "Walang nahanap na anunsyo",
-    "ann.noFilteredHelp":
-      "Subukan ang ibang search o priority filter.",
-    "ann.noPostsHelp":
-      "Walang aktibong BFP announcement sa ngayon.",
+    "ann.noFilteredHelp": "Subukan ang ibang search o priority filter.",
+    "ann.noPostsHelp": "Walang aktibong BFP announcement sa ngayon.",
     "ann.clearFilters": "I-clear ang filters",
     "ann.bfpName": "Bureau of Fire Protection",
     "ann.official": "Opisyal",
@@ -976,10 +850,8 @@ const messages = {
     "ann.like": "Like",
     "ann.comment": "Mag-comment",
     "ann.share": "I-share",
-    "ann.paginationAria":
-      "Paglipat ng pahina ng mga anunsyo",
-    "ann.showingRange":
-      "Ipinapakita ang {start}–{end} sa {total}",
+    "ann.paginationAria": "Paglipat ng pahina ng mga anunsyo",
+    "ann.showingRange": "Ipinapakita ang {start}–{end} sa {total}",
     "ann.pageOf": "Pahina {page} ng {total}",
     "ann.timeUnavailable": "Hindi available ang oras",
     "ann.justNow": "Ngayon lang",
@@ -987,19 +859,13 @@ const messages = {
     "ann.hoursAgo": "{count} oras ang nakalipas",
     "ann.daysAgo": "{count} araw ang nakalipas",
     "ann.loadFailedTitle": "Hindi ma-load ang mga anunsyo",
-    "ann.loadFailedMessage":
-      "Hindi ma-load ang BFP announcement feed.",
+    "ann.loadFailedMessage": "Hindi ma-load ang BFP announcement feed.",
     "ann.likeFailedTitle": "Hindi ma-update ang like",
-    "ann.likeFailedMessage":
-      "Hindi ma-save ang iyong reaction.",
-    "ann.commentFailedTitle":
-      "Hindi ma-post ang comment",
-    "ann.commentFailedMessage":
-      "Hindi ma-post ang iyong comment.",
-    "ann.linkCopiedTitle":
-      "Nakopya ang announcement link",
-    "ann.linkCopiedMessage":
-      "Handa nang i-share ang link.",
+    "ann.likeFailedMessage": "Hindi ma-save ang iyong reaction.",
+    "ann.commentFailedTitle": "Hindi ma-post ang comment",
+    "ann.commentFailedMessage": "Hindi ma-post ang iyong comment.",
+    "ann.linkCopiedTitle": "Nakopya ang announcement link",
+    "ann.linkCopiedMessage": "Handa nang i-share ang link.",
     "ann.shareTitle": "I-share ang anunsyong ito",
     "priority.urgent": "Urgent",
     "priority.important": "Important",
@@ -1009,12 +875,7 @@ const messages = {
 
 const route = useRoute();
 
-const {
-  theme,
-  toggleTheme,
-  compactLayout,
-  reducedMotion,
-} = useTheme();
+const { theme, toggleTheme, compactLayout, reducedMotion } = useTheme();
 
 const { t, locale } = useI18n(messages);
 
@@ -1044,16 +905,13 @@ const notice = reactive({
 let highlightTimer = null;
 
 const filteredAnnouncements = computed(() => {
-  const query = searchQuery.value
-    .trim()
-    .toLowerCase();
+  const query = searchQuery.value.trim().toLowerCase();
 
   return [...announcements.value]
     .filter((item) => {
       if (
         priorityFilter.value !== "all" &&
-        normalizedPriority(item.priority) !==
-          priorityFilter.value
+        normalizedPriority(item.priority) !== priorityFilter.value
       ) {
         return false;
       }
@@ -1076,86 +934,55 @@ const filteredAnnouncements = computed(() => {
 
       return true;
     })
-    .sort(
-      (a, b) =>
-        timestamp(b.created_at) -
-        timestamp(a.created_at),
-    );
+    .sort((a, b) => timestamp(b.created_at) - timestamp(a.created_at));
 });
 
 const selectedAnnouncement = computed(
   () =>
     announcements.value.find(
-      (announcement) =>
-        announcement.id ===
-        selectedAnnouncementId.value,
+      (announcement) => announcement.id === selectedAnnouncementId.value,
     ) || null,
 );
 
 const urgentCount = computed(
   () =>
     announcements.value.filter(
-      (item) =>
-        normalizedPriority(item.priority) ===
-        "urgent",
+      (item) => normalizedPriority(item.priority) === "urgent",
     ).length,
 );
 
 const importantCount = computed(
   () =>
     announcements.value.filter(
-      (item) =>
-        normalizedPriority(item.priority) ===
-        "important",
+      (item) => normalizedPriority(item.priority) === "important",
     ).length,
 );
 
 const recentCount = computed(
-  () =>
-    announcements.value.filter((item) =>
-      isRecent(item.created_at),
-    ).length,
+  () => announcements.value.filter((item) => isRecent(item.created_at)).length,
 );
 
 const hasFilters = computed(
-  () =>
-    Boolean(searchQuery.value.trim()) ||
-    priorityFilter.value !== "all",
+  () => Boolean(searchQuery.value.trim()) || priorityFilter.value !== "all",
 );
 
-const postCountLabel = computed(
-  () =>
-    filteredAnnouncements.value.length === 1
-      ? t("ann.post")
-      : t("ann.posts"),
+const postCountLabel = computed(() =>
+  filteredAnnouncements.value.length === 1 ? t("ann.post") : t("ann.posts"),
 );
 
 const totalPages = computed(() =>
-  Math.max(
-    1,
-    Math.ceil(
-      filteredAnnouncements.value.length /
-        POSTS_PER_PAGE,
-    ),
-  ),
+  Math.max(1, Math.ceil(filteredAnnouncements.value.length / POSTS_PER_PAGE)),
 );
 
 const pagedAnnouncements = computed(() => {
-  const start =
-    (currentPage.value - 1) *
-    POSTS_PER_PAGE;
+  const start = (currentPage.value - 1) * POSTS_PER_PAGE;
 
-  return filteredAnnouncements.value.slice(
-    start,
-    start + POSTS_PER_PAGE,
-  );
+  return filteredAnnouncements.value.slice(start, start + POSTS_PER_PAGE);
 });
 
 const pageStart = computed(() =>
   filteredAnnouncements.value.length
-    ? (currentPage.value - 1) *
-        POSTS_PER_PAGE +
-      1
+    ? (currentPage.value - 1) * POSTS_PER_PAGE + 1
     : 0,
 );
 
@@ -1168,31 +995,19 @@ const pageEnd = computed(() =>
 
 const visiblePageNumbers = computed(() => {
   if (totalPages.value <= 5) {
-    return Array.from(
-      { length: totalPages.value },
-      (_, index) => index + 1,
-    );
+    return Array.from({ length: totalPages.value }, (_, index) => index + 1);
   }
 
   const start = Math.max(
     1,
-    Math.min(
-      currentPage.value - 2,
-      totalPages.value - 4,
-    ),
+    Math.min(currentPage.value - 2, totalPages.value - 4),
   );
 
-  return Array.from(
-    { length: 5 },
-    (_, index) => start + index,
-  );
+  return Array.from({ length: 5 }, (_, index) => start + index);
 });
 
 watch(
-  () => [
-    searchQuery.value,
-    priorityFilter.value,
-  ],
+  () => [searchQuery.value, priorityFilter.value],
   () => {
     currentPage.value = 1;
   },
@@ -1214,31 +1029,18 @@ function notify(variant, title, message) {
 }
 
 function apiError(error, fallback) {
-  const errors =
-    error?.response?.data?.errors;
+  const errors = error?.response?.data?.errors;
 
-  if (
-    errors &&
-    typeof errors === "object"
-  ) {
-    const first = Object.values(errors)
-      .flat()
-      .find(Boolean);
+  if (errors && typeof errors === "object") {
+    const first = Object.values(errors).flat().find(Boolean);
 
     if (first) return String(first);
   }
 
-  return (
-    error?.response?.data?.message ||
-    error?.message ||
-    fallback
-  );
+  return error?.response?.data?.message || error?.message || fallback;
 }
 
-async function loadAnnouncements({
-  initial = false,
-  silent = false,
-} = {}) {
+async function loadAnnouncements({ initial = false, silent = false } = {}) {
   if (initial) {
     initialLoading.value = true;
   } else if (!silent) {
@@ -1246,16 +1048,14 @@ async function loadAnnouncements({
   }
 
   try {
-    const payload =
-      await AnnouncementService.index();
+    const payload = await AnnouncementService.index();
 
-    announcements.value = (
-      payload.announcements || []
-    ).map((announcement) => ({
+    Object.keys(brokenImages).forEach((id) => delete brokenImages[id]);
+    Object.keys(loadedImages).forEach((id) => delete loadedImages[id]);
+
+    announcements.value = (payload.announcements || []).map((announcement) => ({
       ...announcement,
-      comments: Array.isArray(
-        announcement.comments,
-      )
+      comments: Array.isArray(announcement.comments)
         ? announcement.comments
         : [],
     }));
@@ -1274,10 +1074,7 @@ async function loadAnnouncements({
       notify(
         "error",
         t("ann.loadFailedTitle"),
-        apiError(
-          error,
-          t("ann.loadFailedMessage"),
-        ),
+        apiError(error, t("ann.loadFailedMessage")),
       );
     }
   } finally {
@@ -1307,26 +1104,17 @@ async function toggleLike(announcement) {
 
   try {
     const payload = announcement.liked
-      ? await AnnouncementService.unlike(
-          announcement.id,
-        )
-      : await AnnouncementService.like(
-          announcement.id,
-        );
+      ? await AnnouncementService.unlike(announcement.id)
+      : await AnnouncementService.like(announcement.id);
 
-    announcement.liked =
-      Boolean(payload.liked);
+    announcement.liked = Boolean(payload.liked);
 
-    announcement.likes =
-      Number(payload.likes || 0);
+    announcement.likes = Number(payload.likes || 0);
   } catch (error) {
     notify(
       "error",
       t("ann.likeFailedTitle"),
-      apiError(
-        error,
-        t("ann.likeFailedMessage"),
-      ),
+      apiError(error, t("ann.likeFailedMessage")),
     );
   } finally {
     likePending[announcement.id] = false;
@@ -1334,50 +1122,31 @@ async function toggleLike(announcement) {
 }
 
 function openComments(announcement) {
-  selectedAnnouncementId.value =
-    announcement.id;
+  selectedAnnouncementId.value = announcement.id;
   commentsOpen.value = true;
 }
 
-async function submitModalComment({
-  announcement,
-  text,
-  done,
-}) {
-  if (
-    !announcement ||
-    !text ||
-    submittingComment.value
-  ) {
+async function submitModalComment({ announcement, text, done }) {
+  if (!announcement || !text || submittingComment.value) {
     return;
   }
 
   submittingComment.value = true;
 
   try {
-    const payload =
-      await AnnouncementService.addComment(
-        announcement.id,
-        { text },
-      );
+    const payload = await AnnouncementService.addComment(announcement.id, {
+      text,
+    });
 
     if (payload.comment) {
-      if (
-        !Array.isArray(
-          announcement.comments,
-        )
-      ) {
+      if (!Array.isArray(announcement.comments)) {
         announcement.comments = [];
       }
 
-      announcement.comments.unshift(
-        payload.comment,
-      );
+      announcement.comments.unshift(payload.comment);
 
       announcement.comments_count =
-        Number(
-          announcement.comments_count || 0,
-        ) + 1;
+        Number(announcement.comments_count || 0) + 1;
     }
 
     done?.();
@@ -1385,10 +1154,7 @@ async function submitModalComment({
     notify(
       "error",
       t("ann.commentFailedTitle"),
-      apiError(
-        error,
-        t("ann.commentFailedMessage"),
-      ),
+      apiError(error, t("ann.commentFailedMessage")),
     );
   } finally {
     submittingComment.value = false;
@@ -1396,45 +1162,24 @@ async function submitModalComment({
 }
 
 function commentCount(announcement) {
-  if (
-    Number.isFinite(
-      Number(announcement?.comments_count),
-    )
-  ) {
-    return Number(
-      announcement.comments_count,
-    );
+  if (Number.isFinite(Number(announcement?.comments_count))) {
+    return Number(announcement.comments_count);
   }
 
-  return (
-    announcement?.comments || []
-  ).reduce(
+  return (announcement?.comments || []).reduce(
     (total, comment) =>
-      total +
-      1 +
-      (Array.isArray(comment.replies)
-        ? comment.replies.length
-        : 0),
+      total + 1 + (Array.isArray(comment.replies) ? comment.replies.length : 0),
     0,
   );
 }
 
-async function shareAnnouncement(
-  announcement,
-) {
-  const url = new URL(
-    window.location.href,
-  );
+async function shareAnnouncement(announcement) {
+  const url = new URL(window.location.href);
 
-  url.searchParams.set(
-    "open",
-    String(announcement.id),
-  );
+  url.searchParams.set("open", String(announcement.id));
 
   const shareData = {
-    title:
-      announcement.title ||
-      t("ann.defaultTitle"),
+    title: announcement.title || t("ann.defaultTitle"),
     text: announcement.content,
     url: url.toString(),
   };
@@ -1451,81 +1196,53 @@ async function shareAnnouncement(
   }
 
   try {
-    await navigator.clipboard.writeText(
-      url.toString(),
-    );
+    await navigator.clipboard.writeText(url.toString());
 
-    notify(
-      "success",
-      t("ann.linkCopiedTitle"),
-      t("ann.linkCopiedMessage"),
-    );
+    notify("success", t("ann.linkCopiedTitle"), t("ann.linkCopiedMessage"));
   } catch {
-    notify(
-      "info",
-      t("ann.shareTitle"),
-      url.toString(),
-    );
+    notify("info", t("ann.shareTitle"), url.toString());
   }
 }
 
 async function openRequestedAnnouncement() {
-  const requested =
-    Number(route.query.open);
+  const requested = Number(route.query.open);
 
   if (!requested) return;
 
-  const index =
-    filteredAnnouncements.value.findIndex(
-      (item) =>
-        Number(item.id) === requested,
-    );
+  const index = filteredAnnouncements.value.findIndex(
+    (item) => Number(item.id) === requested,
+  );
 
   if (index < 0) return;
 
-  currentPage.value =
-    Math.floor(index / POSTS_PER_PAGE) + 1;
+  currentPage.value = Math.floor(index / POSTS_PER_PAGE) + 1;
 
   await nextTick();
 
   highlightedId.value = requested;
 
-  document
-    .getElementById(
-      `announcement-${requested}`,
-    )
-    ?.scrollIntoView({
-      behavior: reducedMotion.value
-        ? "auto"
-        : "smooth",
-      block: "center",
-    });
+  document.getElementById(`announcement-${requested}`)?.scrollIntoView({
+    behavior: reducedMotion.value ? "auto" : "smooth",
+    block: "center",
+  });
 
   if (highlightTimer) {
     window.clearTimeout(highlightTimer);
   }
 
   highlightTimer = window.setTimeout(() => {
-    if (
-      highlightedId.value === requested
-    ) {
+    if (highlightedId.value === requested) {
       highlightedId.value = null;
     }
   }, 3500);
 }
 
 function normalizedPriority(priority) {
-  const value = String(
-    priority || "general",
-  )
+  const value = String(priority || "general")
     .trim()
     .toLowerCase();
 
-  if (
-    ["urgent", "important", "general"].includes(
-      value,
-    )
-  ) {
+  if (["urgent", "important", "general"].includes(value)) {
     return value;
   }
 
@@ -1533,19 +1250,13 @@ function normalizedPriority(priority) {
 }
 
 function priorityLabel(priority) {
-  return t(
-    `priority.${normalizedPriority(
-      priority,
-    )}`,
-  );
+  return t(`priority.${normalizedPriority(priority)}`);
 }
 
 function priorityIcon(priority) {
-  return normalizedPriority(priority) ===
-    "urgent"
+  return normalizedPriority(priority) === "urgent"
     ? Siren
-    : normalizedPriority(priority) ===
-        "important"
+    : normalizedPriority(priority) === "important"
       ? TriangleAlert
       : Megaphone;
 }
@@ -1553,12 +1264,9 @@ function priorityIcon(priority) {
 function timestamp(value) {
   if (!value) return 0;
 
-  const parsed =
-    new Date(value).getTime();
+  const parsed = new Date(value).getTime();
 
-  return Number.isFinite(parsed)
-    ? parsed
-    : 0;
+  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 function isRecent(value) {
@@ -1566,10 +1274,7 @@ function isRecent(value) {
 
   if (!createdAt) return false;
 
-  return (
-    Date.now() - createdAt <=
-    3 * 24 * 60 * 60 * 1000
-  );
+  return Date.now() - createdAt <= 3 * 24 * 60 * 60 * 1000;
 }
 
 function formatRelative(value) {
@@ -1579,14 +1284,10 @@ function formatRelative(value) {
     return t("ann.timeUnavailable");
   }
 
-  const diff =
-    Date.now() - createdAt;
-  const minutes =
-    Math.floor(diff / 60000);
-  const hours =
-    Math.floor(diff / 3600000);
-  const days =
-    Math.floor(diff / 86400000);
+  const diff = Date.now() - createdAt;
+  const minutes = Math.floor(diff / 60000);
+  const hours = Math.floor(diff / 3600000);
+  const days = Math.floor(diff / 86400000);
 
   if (minutes < 1) {
     return t("ann.justNow");
@@ -1620,16 +1321,18 @@ function formatFullDate(value) {
     return t("ann.timeUnavailable");
   }
 
-  return new Intl.DateTimeFormat(
-    locale.value,
-    {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    },
-  ).format(new Date(createdAt));
+  const date = new Date(createdAt);
+  const datePart = new Intl.DateTimeFormat(locale.value, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(date);
+  const timePart = new Intl.DateTimeFormat(locale.value, {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+
+  return `${datePart}, ${timePart}`;
 }
 
 function handleImageError(id) {
@@ -1644,10 +1347,7 @@ function clearFilters() {
 }
 
 function changePage(pageNumber) {
-  currentPage.value = Math.min(
-    totalPages.value,
-    Math.max(1, pageNumber),
-  );
+  currentPage.value = Math.min(totalPages.value, Math.max(1, pageNumber));
 }
 
 onMounted(() =>
@@ -1876,11 +1576,7 @@ onBeforeUnmount(() => {
 
 .summary-grid {
   display: grid;
-  grid-template-columns:
-    repeat(
-      auto-fit,
-      minmax(min(100%, 220px), 1fr)
-    );
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 0.65rem;
   margin-bottom: 0.9rem;
 }
@@ -2347,8 +2043,7 @@ onBeforeUnmount(() => {
 
 .social-bar {
   display: grid;
-  grid-template-columns:
-    repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.2rem;
   padding: 0.32rem 0.72rem;
   border-top: 1px solid var(--border-light);
@@ -2558,13 +2253,12 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background:
-    linear-gradient(
-      90deg,
-      transparent,
-      rgba(148, 163, 184, 0.16),
-      transparent
-    );
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(148, 163, 184, 0.16),
+    transparent
+  );
   animation: shimmer 1.2s infinite;
 }
 

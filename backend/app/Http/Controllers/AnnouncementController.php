@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\UserNotification;
 use App\Services\SecurityLogService;
 use App\Support\Roles;
+use App\Services\AnnouncementMediaStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,31 +49,78 @@ class AnnouncementController extends Controller
 
     public function adminIndex(Request $request): JsonResponse
     {
-        $viewerId = $request->user()?->id;
+        $user = $request->user();
+        $this->assertCanPublishAnnouncements($user);
+        $viewerId = $user->id;
 
-        $query = Announcement::query()
-            ->with($this->announcementRelations())
-            ->withCount(['likes as real_likes_count', 'comments']);
+        $baseQuery = Announcement::query();
+        $this->scopeAdminAnnouncements($baseQuery, $user);
+
+        // Summary cards intentionally describe the full authorized publishing
+        // scope, not only the current page or the current feed filters.
+        $summary = [
+            'total' => (clone $baseQuery)->count(),
+            'active' => (clone $baseQuery)->where('status', 'active')->count(),
+            'archived' => (clone $baseQuery)->where('status', 'archived')->count(),
+            'urgent' => (clone $baseQuery)->where('priority', 'urgent')->count(),
+            'total_likes' => (int) (clone $baseQuery)->sum('likes_count'),
+        ];
+
+        $includeComments = $request->boolean('include_comments');
+        $commentsLimit = min(max((int) $request->input('comments_limit', 100), 10), 200);
+
+        $query = (clone $baseQuery)
+            ->select([
+                'id', 'user_id', 'title', 'content', 'image', 'status',
+                'priority', 'likes_count', 'created_at', 'updated_at',
+            ])
+            ->with(['user:id,name,role'])
+            ->withCount(['likes as real_likes_count', 'comments'])
+            ->withExists([
+                'likes as liked_by_viewer' => fn (Builder $likeQuery) =>
+                    $likeQuery->where('user_id', $viewerId),
+            ]);
+
+        if ($includeComments) {
+            $query->with($this->announcementCommentRelations($commentsLimit));
+        }
+
+        if ($request->filled('announcement_id')) {
+            $query->whereKey((int) $request->input('announcement_id'));
+        }
 
         $this->applyFilters($query, $request, allowStatus: true);
 
         match ($request->string('sort')->toString()) {
-            'most_liked' => $query->orderByDesc('real_likes_count'),
-            'most_commented' => $query->orderByDesc('comments_count'),
-            default => $query->latest('created_at'),
+            'most_liked' => $query->orderByDesc('real_likes_count')->latest('id'),
+            'most_commented' => $query->orderByDesc('comments_count')->latest('id'),
+            default => $query->latest('created_at')->latest('id'),
         };
 
+        $perPage = min(max((int) $request->input('per_page', 12), 4), 50);
+        $page = max((int) $request->input('page', 1), 1);
+        $announcements = $query->paginate($perPage, ['*'], 'page', $page);
+
         return response()->json([
-            'announcements' => $query->get()
+            'announcements' => collect($announcements->items())
                 ->map(fn (Announcement $announcement) =>
                     $this->serializeAnnouncement($announcement, $viewerId)
                 )
                 ->values(),
+            'summary' => $summary,
+            'meta' => [
+                'current_page' => $announcements->currentPage(),
+                'last_page' => max($announcements->lastPage(), 1),
+                'per_page' => $announcements->perPage(),
+                'total' => $announcements->total(),
+            ],
         ]);
     }
 
     public function store(Request $request): JsonResponse
     {
+        $this->assertCanPublishAnnouncements($request->user());
+
         $validated = $request->validate([
             'title' => ['nullable', 'string', 'max:255'],
             'content' => ['required', 'string', 'max:10000'],
@@ -81,8 +129,10 @@ class AnnouncementController extends Controller
             'priority' => ['nullable', Rule::in(['general', 'important', 'urgent'])],
         ]);
 
+        $imageDisk = app(AnnouncementMediaStorage::class)->writeDisk();
+
         $imagePath = $request->hasFile('image')
-            ? $request->file('image')->store('announcements', 'public')
+            ? $request->file('image')->store('announcements', $imageDisk)
             : null;
 
         $announcement = Announcement::query()->create([
@@ -124,6 +174,8 @@ class AnnouncementController extends Controller
 
     public function update(Request $request, Announcement $announcement): JsonResponse
     {
+        $this->assertCanManageAnnouncement($request->user(), $announcement);
+
         $validated = $request->validate([
             'title' => ['sometimes', 'nullable', 'string', 'max:255'],
             'content' => ['sometimes', 'required', 'string', 'max:10000'],
@@ -145,7 +197,13 @@ class AnnouncementController extends Controller
 
         if ($request->hasFile('image')) {
             $this->deleteStoredImage($announcement->image);
-            $updates['image'] = $request->file('image')->store('announcements', 'public');
+
+            $imageDisk = app(AnnouncementMediaStorage::class)->writeDisk();
+
+            $updates['image'] = $request->file('image')->store(
+                'announcements',
+                $imageDisk
+            );
         } elseif ($request->boolean('remove_image')) {
             $this->deleteStoredImage($announcement->image);
             $updates['image'] = null;
@@ -183,6 +241,8 @@ class AnnouncementController extends Controller
 
     public function destroy(Request $request, Announcement $announcement): JsonResponse
     {
+        $this->assertCanManageAnnouncement($request->user(), $announcement);
+
         $this->securityLogService->audit(
             $request,
             scope: 'operational',
@@ -204,6 +264,8 @@ class AnnouncementController extends Controller
 
     public function toggleStatus(Request $request, Announcement $announcement): JsonResponse
     {
+        $this->assertCanManageAnnouncement($request->user(), $announcement);
+
         $newStatus = $announcement->status === 'active' ? 'archived' : 'active';
         $announcement->update(['status' => $newStatus]);
 
@@ -270,6 +332,7 @@ class AnnouncementController extends Controller
         Announcement $announcement,
         AnnouncementComment $comment,
     ): JsonResponse {
+        $this->assertCanManageAnnouncement($request->user(), $announcement);
         $this->assertCommentBelongsToAnnouncement($announcement, $comment);
 
         abort_if(
@@ -320,6 +383,7 @@ class AnnouncementController extends Controller
         Announcement $announcement,
         AnnouncementComment $comment,
     ): JsonResponse {
+        $this->assertCanManageAnnouncement($request->user(), $announcement);
         $this->assertCitizenComment($announcement, $comment);
 
         AnnouncementCommentLike::query()->firstOrCreate([
@@ -339,6 +403,7 @@ class AnnouncementController extends Controller
         Announcement $announcement,
         AnnouncementComment $comment,
     ): JsonResponse {
+        $this->assertCanManageAnnouncement($request->user(), $announcement);
         $this->assertCitizenComment($announcement, $comment);
 
         AnnouncementCommentLike::query()
@@ -393,19 +458,46 @@ class AnnouncementController extends Controller
 
     private function announcementRelations(): array
     {
+        return array_merge(
+            ['user'],
+            $this->announcementCommentRelations(),
+        );
+    }
+
+    private function announcementCommentRelations(?int $limit = null): array
+    {
         return [
-            'user',
-            'topLevelComments' => fn ($query) => $query
-                ->with([
-                    'user',
-                    'likes',
-                    'replies' => fn ($replyQuery) => $replyQuery
-                        ->with(['user', 'likes'])
-                        ->oldest('created_at'),
-                ])
-                ->withCount('likes')
-                ->latest('created_at'),
+            'topLevelComments' => function ($query) use ($limit) {
+                $query
+                    ->select(['id', 'announcement_id', 'user_id', 'parent_id', 'text', 'created_at'])
+                    ->with([
+                        'user:id,name,role',
+                        'likes:id,announcement_comment_id,user_id',
+                        'replies' => fn ($replyQuery) => $replyQuery
+                            ->select(['id', 'announcement_id', 'user_id', 'parent_id', 'text', 'created_at'])
+                            ->with([
+                                'user:id,name,role',
+                                'likes:id,announcement_comment_id,user_id',
+                            ])
+                            ->oldest('created_at'),
+                    ])
+                    ->withCount('likes')
+                    ->latest('created_at');
+
+                if ($limit !== null) {
+                    $query->limit($limit);
+                }
+            },
         ];
+    }
+
+    private function scopeAdminAnnouncements(Builder $query, User $user): void
+    {
+        // Municipal/City administrators manage only announcements they
+        // created. Provincial administrators retain province-wide control.
+        if ($user->isMunicipalBfpAdministrator()) {
+            $query->where('user_id', $user->id);
+        }
     }
 
     private function applyFilters(
@@ -436,9 +528,15 @@ class AnnouncementController extends Controller
 
     private function loadAnnouncement(Announcement $announcement): Announcement
     {
+        // Mutations only need the lightweight feed representation. Comment
+        // threads are loaded on demand by adminIndex(include_comments=1).
         return $announcement
-            ->load($this->announcementRelations())
-            ->loadCount(['likes as real_likes_count', 'comments']);
+            ->load(['user:id,name,role'])
+            ->loadCount(['likes as real_likes_count', 'comments'])
+            ->loadExists([
+                'likes as liked_by_viewer' => fn (Builder $likeQuery) =>
+                    $likeQuery->where('user_id', request()->user()?->id),
+            ]);
     }
 
     private function loadComment(AnnouncementComment $comment): AnnouncementComment
@@ -464,7 +562,10 @@ class AnnouncementController extends Controller
         );
 
         $liked = $viewerId
-            ? $announcement->likes()->where('user_id', $viewerId)->exists()
+            ? (bool) (
+                $announcement->liked_by_viewer
+                ?? $announcement->likes()->where('user_id', $viewerId)->exists()
+            )
             : false;
 
         $comments = $announcement->relationLoaded('topLevelComments')
@@ -483,6 +584,8 @@ class AnnouncementController extends Controller
             'author' => [
                 'id' => $announcement->user?->id,
                 'name' => $announcement->user?->name ?? 'BFP Administrator',
+                'role' => $announcement->user?->role,
+                'role_label' => $announcement->user?->role_label,
             ],
             'likes' => $likes,
             'liked' => $liked,
@@ -501,6 +604,7 @@ class AnnouncementController extends Controller
         ?int $viewerId = null,
     ): array {
         $role = $comment->user?->role;
+        $isOfficial = $this->isOfficialAnnouncementRole($role);
         $likes = (int) (
             $comment->likes_count
             ?? ($comment->relationLoaded('likes')
@@ -522,11 +626,11 @@ class AnnouncementController extends Controller
             'id' => $comment->id,
             'parent_id' => $comment->parent_id,
             'name' => $comment->user?->name
-                ?? ($role === Roles::BFP_ADMINISTRATOR
+                ?? ($isOfficial
                     ? 'BFP Administrator'
                     : 'Citizen'),
             'role' => $role,
-            'is_official' => $role === Roles::BFP_ADMINISTRATOR,
+            'is_official' => $isOfficial,
             'text' => $comment->text,
             'likes' => $likes,
             'liked' => $liked,
@@ -573,10 +677,41 @@ class AnnouncementController extends Controller
         );
     }
 
+    // private function publicImagePath(?string $value): ?string
+    // {
+    //     $path = $this->storageImagePath($value);
+    //     if (!$path) return null;
+
+    //     // Build the URL from the HTTP request host so local development keeps
+    //     // Laravel's :8000 port even if an older APP_URL omitted it. The
+    //     // frontend also normalizes older relative and absolute storage URLs.
+    //     return rtrim(request()->getSchemeAndHttpHost(), '/')
+    //         .'/storage/'.ltrim($path, '/');
+    // }
+
     private function publicImagePath(?string $value): ?string
     {
         $path = $this->storageImagePath($value);
-        return $path ? '/storage/'.$path : null;
+
+        if (!$path) {
+            return null;
+        }
+
+        $mediaStorage = app(AnnouncementMediaStorage::class);
+        $disk = $mediaStorage->diskFor($path);
+
+        if ($disk === null) {
+            return null;
+        }
+
+        // Preserve the request host and port for local development.
+        if ($disk === 'public') {
+            return rtrim(request()->getSchemeAndHttpHost(), '/')
+                . '/storage/' . ltrim($path, '/');
+        }
+
+        // R2 uses its configured public URL.
+        return $mediaStorage->url($path);
     }
 
     private function storageImagePath(?string $value): ?string
@@ -606,9 +741,45 @@ class AnnouncementController extends Controller
     {
         $path = $this->storageImagePath($value);
 
-        if ($path && Storage::disk('public')->exists($path)) {
-            Storage::disk('public')->delete($path);
+        if ($path) {
+            app(AnnouncementMediaStorage::class)->delete($path);
         }
+    }
+
+    private function assertCanPublishAnnouncements(?User $user): void
+    {
+        abort_unless(
+            $user && (
+                $user->isMunicipalBfpAdministrator()
+                || $user->isProvincialBfpAdministrator()
+            ),
+            403,
+            'You do not have permission to manage announcements.',
+        );
+    }
+
+    private function assertCanManageAnnouncement(
+        ?User $user,
+        Announcement $announcement,
+    ): void {
+        $this->assertCanPublishAnnouncements($user);
+
+        if ($user->isProvincialBfpAdministrator()) return;
+
+        abort_unless(
+            (int) $announcement->user_id === (int) $user->id,
+            403,
+            'Municipal BFP Administrators can manage only their own announcements.',
+        );
+    }
+
+    private function isOfficialAnnouncementRole(?string $role): bool
+    {
+        return in_array($role, [
+            Roles::MUNICIPAL_BFP_ADMINISTRATOR,
+            Roles::LEGACY_BFP_ADMINISTRATOR,
+            Roles::PROVINCIAL_BFP_ADMINISTRATOR,
+        ], true);
     }
 
     private function notifyCitizens(Announcement $announcement): void

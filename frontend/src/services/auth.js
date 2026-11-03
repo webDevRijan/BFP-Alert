@@ -1,9 +1,18 @@
 import api from "./api";
+import {
+  clearStoredSession,
+  getStoredToken,
+  purgeAuthenticatedResponseCaches,
+  replaceStoredSession,
+  replaceStoredUser,
+} from "./session";
 
-function storeSession({ token, user }) {
-  localStorage.setItem("token", token);
-  localStorage.setItem("user", JSON.stringify(user));
-  return { token, user };
+function sessionChangedError() {
+  const error = new Error(
+    "The active account changed while the request was in progress.",
+  );
+  error.code = "auth_session_changed";
+  return error;
 }
 
 function backendBaseUrl() {
@@ -14,20 +23,25 @@ function backendBaseUrl() {
   return apiUrl.replace(/\/api\/?$/, "");
 }
 
+async function acceptLoginSession(data) {
+  await purgeAuthenticatedResponseCaches();
+  return replaceStoredSession(data);
+}
+
 export const AuthService = {
   async register(data) {
     const response = await api.post("/auth/register", data);
-    return storeSession(response.data);
+    return acceptLoginSession(response.data);
   },
 
   async login(email, password) {
     const response = await api.post("/auth/login", { email, password });
-    return storeSession(response.data);
+    return acceptLoginSession(response.data);
   },
 
   async bfpLogin(email, password) {
     const response = await api.post("/auth/bfp-login", { email, password });
-    return storeSession(response.data);
+    return acceptLoginSession(response.data);
   },
 
   socialRedirectUrl(provider, intent, termsAccepted = false) {
@@ -42,35 +56,62 @@ export const AuthService = {
 
   async exchangeSocialCode(code) {
     const response = await api.post("/auth/social/exchange", { code });
-    return storeSession(response.data);
+    return acceptLoginSession(response.data);
   },
 
   async logout() {
+    const sessionToken = getStoredToken();
+
     try {
-      await api.post("/auth/logout");
+      if (sessionToken) {
+        await api.post("/auth/logout");
+      }
     } finally {
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
+      await purgeAuthenticatedResponseCaches();
+      clearStoredSession({ expectedToken: sessionToken });
     }
   },
 
+  clearLocalSession() {
+    void purgeAuthenticatedResponseCaches();
+    clearStoredSession();
+  },
+
   async getCurrentUser() {
+    const sessionToken = getStoredToken();
+
+    if (!sessionToken) {
+      clearStoredSession();
+      throw new Error("There is no active login session.");
+    }
+
     try {
       const response = await api.get("/auth/user");
-      localStorage.setItem("user", JSON.stringify(response.data));
+
+      if (getStoredToken() !== sessionToken) {
+        throw sessionChangedError();
+      }
+
+      replaceStoredUser(response.data, sessionToken);
       return response.data;
     } catch (error) {
       if (error.response?.status === 401 || error.response?.status === 403) {
-        localStorage.removeItem("token");
-        localStorage.removeItem("user");
+        clearStoredSession({ expectedToken: sessionToken });
       }
-      return null;
+
+      throw error;
     }
   },
 
   async updateProfile(data) {
+    const sessionToken = getStoredToken();
     const response = await api.put("/auth/profile", data);
-    localStorage.setItem("user", JSON.stringify(response.data.user));
+
+    if (getStoredToken() !== sessionToken) {
+      throw sessionChangedError();
+    }
+
+    replaceStoredUser(response.data.user, sessionToken);
     return response.data;
   },
 

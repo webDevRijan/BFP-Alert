@@ -112,10 +112,7 @@
             </span>
           </div>
 
-          <div
-            class="stats"
-            :aria-label="t('dashboard.reportSummaryValues')"
-          >
+          <div class="stats" :aria-label="t('dashboard.reportSummaryValues')">
             <article
               v-for="card in statCards"
               :key="card.key"
@@ -160,10 +157,7 @@
               </div>
             </div>
 
-            <RouterLink
-              to="/citizen/my-reports"
-              class="section-link"
-            >
+            <RouterLink to="/citizen/my-reports" class="section-link">
               {{ t("common.viewAll") }}
               <ChevronRight :size="16" />
             </RouterLink>
@@ -195,10 +189,7 @@
                 </div>
 
                 <span class="skeleton skeleton-status"></span>
-                <ChevronRight
-                  :size="16"
-                  class="row-chevron muted-chevron"
-                />
+                <ChevronRight :size="16" class="row-chevron muted-chevron" />
               </article>
             </div>
 
@@ -225,24 +216,17 @@
 
                 <div class="report-copy">
                   <span class="report-reference">
-                    {{
-                      report.reference_number ||
-                      t("common.report")
-                    }}
+                    {{ report.reference_number || t("common.report") }}
                   </span>
 
                   <strong>
-                    {{
-                      report.title ||
-                      t("common.incidentReport")
-                    }}
+                    {{ report.title || t("common.incidentReport") }}
                   </strong>
 
                   <small>
                     {{
                       formatLocalizedDateTime(
-                        report.submitted_at ||
-                        report.original_reported_at,
+                        report.submitted_at || report.original_reported_at,
                       )
                     }}
                   </small>
@@ -361,13 +345,7 @@
 </template>
 
 <script setup>
-import {
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  reactive,
-  ref,
-} from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { RouterLink } from "vue-router";
 import {
   Activity,
@@ -464,7 +442,8 @@ const dashboardMessages = {
       "Subaybayan ang iyong mga ulat, tingnan ang opisyal na update ng BFP, at gamitin ang mga emergency tool sa iisang lugar.",
     "dashboard.quickActionsLabel": "Mabilisang aksyon ng mamamayan",
     "dashboard.nearbyIncidents": "Mga insidenteng malapit",
-    "dashboard.nearbyIncidentsHelp": "Mga beripikadong insidente ng BFP na malapit sa iyo",
+    "dashboard.nearbyIncidentsHelp":
+      "Mga beripikadong insidente ng BFP na malapit sa iyo",
     "dashboard.myReports": "Aking mga ulat",
     "dashboard.myReportsHelp": "Tingnan ang kasaysayan ng iyong mga ulat",
     "dashboard.refreshErrorTitle": "Hindi na-refresh ang datos ng dashboard",
@@ -509,12 +488,7 @@ const dashboardMessages = {
   },
 };
 
-const {
-  theme,
-  toggleTheme,
-  compactLayout,
-  reducedMotion,
-} = useTheme();
+const { theme, toggleTheme, compactLayout, reducedMotion } = useTheme();
 
 const { t, locale } = useI18n(dashboardMessages);
 const { user } = useAuth();
@@ -590,16 +564,11 @@ const pagedRecent = computed(() => {
 });
 
 const pageStart = computed(() =>
-  recent.value.length
-    ? (recentPage.value - 1) * REPORTS_PER_PAGE + 1
-    : 0,
+  recent.value.length ? (recentPage.value - 1) * REPORTS_PER_PAGE + 1 : 0,
 );
 
 const pageEnd = computed(() =>
-  Math.min(
-    recentPage.value * REPORTS_PER_PAGE,
-    recent.value.length,
-  ),
+  Math.min(recentPage.value * REPORTS_PER_PAGE, recent.value.length),
 );
 
 const visiblePageNumbers = computed(() => {
@@ -609,20 +578,13 @@ const visiblePageNumbers = computed(() => {
     return Array.from({ length: total }, (_, index) => index + 1);
   }
 
-  const start = Math.max(
-    1,
-    Math.min(recentPage.value - 2, total - 4),
-  );
+  const start = Math.max(1, Math.min(recentPage.value - 2, total - 4));
 
   return Array.from({ length: 5 }, (_, index) => start + index);
 });
 
 function normalizedType(report) {
-  return String(
-    report?.type ||
-    report?.incident_type ||
-    "fire",
-  ).toLowerCase();
+  return String(report?.type || report?.incident_type || "fire").toLowerCase();
 }
 
 function reportIcon(report) {
@@ -656,15 +618,17 @@ function statusLabel(status) {
 }
 
 function statusTone(status) {
-  return {
-    draft: "status-gray",
-    pending: "status-yellow",
-    under_review: "status-blue",
-    needs_information: "status-orange",
-    verified: "status-green",
-    rejected: "status-red",
-    duplicate: "status-gray",
-  }[normalizeStatus(status)] || "status-gray";
+  return (
+    {
+      draft: "status-gray",
+      pending: "status-yellow",
+      under_review: "status-blue",
+      needs_information: "status-orange",
+      verified: "status-green",
+      rejected: "status-red",
+      duplicate: "status-gray",
+    }[normalizeStatus(status)] || "status-gray"
+  );
 }
 
 function formatLocalizedDateTime(value) {
@@ -676,17 +640,21 @@ function formatLocalizedDateTime(value) {
     return "—";
   }
 
-  return new Intl.DateTimeFormat(locale.value, {
-    dateStyle: "medium",
-    timeStyle: "short",
+  const datePart = new Intl.DateTimeFormat(locale.value, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
   }).format(date);
+  const timePart = new Intl.DateTimeFormat(locale.value, {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+
+  return `${datePart}, ${timePart}`;
 }
 
 function changeRecentPage(pageNumber) {
-  recentPage.value = Math.min(
-    totalRecentPages.value,
-    Math.max(1, pageNumber),
-  );
+  recentPage.value = Math.min(totalRecentPages.value, Math.max(1, pageNumber));
 }
 
 function showLoadError(error) {
@@ -694,10 +662,7 @@ function showLoadError(error) {
     open: true,
     variant: "error",
     title: t("dashboard.refreshErrorTitle"),
-    message: firstApiError(
-      error,
-      t("dashboard.loadErrorFallback"),
-    ),
+    message: firstApiError(error, t("dashboard.loadErrorFallback")),
   });
 }
 
@@ -716,10 +681,7 @@ async function load({ silent = false } = {}) {
 
     recentPage.value = Math.min(
       recentPage.value,
-      Math.max(
-        1,
-        Math.ceil(recent.value.length / REPORTS_PER_PAGE),
-      ),
+      Math.max(1, Math.ceil(recent.value.length / REPORTS_PER_PAGE)),
     );
 
     loadError.value = false;
@@ -1433,13 +1395,12 @@ onBeforeUnmount(() => off?.());
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background:
-    linear-gradient(
-      90deg,
-      transparent,
-      rgba(148, 163, 184, 0.16),
-      transparent
-    );
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(148, 163, 184, 0.16),
+    transparent
+  );
   animation: shimmer 1.2s infinite;
 }
 

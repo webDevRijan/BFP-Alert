@@ -9,6 +9,11 @@
 
     <div v-show="!loading" ref="mapElement" class="public-fire-map__canvas"></div>
 
+    <div v-if="!loading && !incidents.length" class="public-fire-map__empty" role="status">
+      <strong>No verified incidents on the map</strong>
+      <span>New incidents will appear after BFP verification.</span>
+    </div>
+
     <div v-if="!loading" class="public-fire-map__floating-legend" aria-label="Incident status legend">
       <span class="legend-title">Status</span>
       <span v-for="item in legend" :key="item.status" class="legend-item">
@@ -52,6 +57,7 @@ let resizeObserver = null;
 
 const legend = [
   { status: "verified", label: "Active", color: "#dc2626" },
+  { status: "dispatching", label: "Dispatching", color: "#7c3aed" },
   { status: "assigned", label: "Assigned", color: "#eab308" },
   { status: "responding", label: "Responding", color: "#f97316" },
   { status: "contained", label: "Contained", color: "#2563eb" },
@@ -61,6 +67,7 @@ const legend = [
 function markerColor(status) {
   const normalized = String(status || "").toLowerCase();
 
+  if (normalized === "dispatching") return "#7c3aed";
   if (normalized === "assigned") return "#eab308";
   if (["responding", "on_scene"].includes(normalized)) return "#f97316";
   if (normalized === "contained") return "#2563eb";
@@ -72,6 +79,7 @@ function statusLabel(status) {
   const normalized = String(status || "verified").toLowerCase();
   const labels = {
     verified: "Active",
+    dispatching: "Dispatching",
     assigned: "Assigned",
     responding: "Responding",
     on_scene: "On Scene",
@@ -265,6 +273,29 @@ onBeforeUnmount(() => {
   position: relative;
   z-index: 0;
 }
+
+.public-fire-map__empty {
+  position: absolute;
+  z-index: 10;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  width: min(290px, calc(100% - 32px));
+  flex-direction: column;
+  gap: 4px;
+  padding: 13px 15px;
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg-primary) 94%, transparent);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-md);
+  text-align: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.public-fire-map__empty strong { font-size: 0.82rem; }
+.public-fire-map__empty span { color: var(--text-secondary); font-size: 0.7rem; }
 
 /* Keep all Leaflet panes/controls trapped below the app header. */
 .public-fire-map .leaflet-map-pane,

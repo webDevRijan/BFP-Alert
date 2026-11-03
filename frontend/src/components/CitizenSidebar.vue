@@ -10,7 +10,10 @@
           width="38"
           height="38"
         />
-        <span class="logo-text">BFP-Alert</span>
+        <div class="sidebar-brand-copy">
+          <span class="logo-text">BFP-Alert</span>
+          <span class="citizen-name" :title="citizenName">{{ citizenName }}</span>
+        </div>
       </div>
     </div>
 
@@ -174,14 +177,15 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { useRoute } from "vue-router";
 import logoDark from "../assets/branding/bfp-alert-logo-dark.png";
 import logoLight from "../assets/branding/bfp-alert-logo-light.png";
 import ConfirmationModal from "./ConfirmationModal.vue";
 import { AuthService } from "../services/auth";
 import { useAuth } from "../composables/useAuth";
 import { useTheme } from "../composables/useTheme";
+import { subscribeUser } from "../realtime/echo";
 import {
   fetchUserNotifications,
   NOTIFICATIONS_CHANGED_EVENT,
@@ -213,35 +217,126 @@ defineProps({
 const emit = defineEmits(["close"]);
 
 const route = useRoute();
-const router = useRouter();
-const { logout } = useAuth();
+const { user, logout } = useAuth();
 const { theme } = useTheme();
 const brandLogo = computed(() =>
   theme.value === "dark" ? logoDark : logoLight,
 );
 
+const citizenName = computed(() => {
+  const name = String(user.value?.name || "").trim();
+  return name || "Citizen";
+});
+
 const logoutConfirmOpen = ref(false);
 const unreadNotifications = ref(0);
-let unreadPollTimer = null;
+
+const BADGE_CACHE_VERSION = 1;
+const BADGE_CACHE_TTL_MS = 60_000;
+const BADGE_FALLBACK_SYNC_MS = 120_000;
+const BADGE_EVENT_DEBOUNCE_MS = 350;
+
+let unsubscribeUserNotifications = null;
+let unreadRefreshTimer = null;
+let fallbackSyncTimer = null;
+let unreadRequest = null;
 
 const unreadBadgeText = computed(() =>
   unreadNotifications.value > 99 ? "99+" : String(unreadNotifications.value),
 );
 
-async function loadUnreadNotifications() {
+function badgeCacheKey() {
+  const identity = user.value?.id || "anonymous";
+  return `bfp-alert:citizen-sidebar-badges:v${BADGE_CACHE_VERSION}:${identity}`;
+}
+
+function readBadgeCache() {
   try {
-    const payload = await fetchUserNotifications({
-      page: 1,
-      per_page: 5,
-    });
-    unreadNotifications.value = Number(payload?.unread_count || 0);
-  } catch (error) {
-    console.warn("Unable to load unread notification count:", error);
+    const raw = window.sessionStorage.getItem(badgeCacheKey());
+    if (!raw) return null;
+
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
   }
 }
 
+function writeBadgeCache(value) {
+  try {
+    window.sessionStorage.setItem(
+      badgeCacheKey(),
+      JSON.stringify({
+        unread: Math.max(0, Number(value || 0)),
+        updatedAt: Date.now(),
+      }),
+    );
+  } catch {
+    // Session storage is only a UI optimization. Realtime/API updates continue
+    // normally if storage is unavailable.
+  }
+}
+
+function hydrateBadgeCache() {
+  const cache = readBadgeCache();
+  if (!cache) return;
+
+  unreadNotifications.value = Math.max(0, Number(cache.unread || 0));
+}
+
+function cachedBadgeIsFresh() {
+  const updatedAt = Number(readBadgeCache()?.updatedAt || 0);
+  return updatedAt > 0 && Date.now() - updatedAt < BADGE_CACHE_TTL_MS;
+}
+
+function rememberUnreadCount(value) {
+  const count = Math.max(0, Number(value || 0));
+  unreadNotifications.value = count;
+  writeBadgeCache(count);
+  return count;
+}
+
+async function loadUnreadNotifications({ staleOnly = false } = {}) {
+  if (staleOnly && cachedBadgeIsFresh()) return;
+  if (unreadRequest) return unreadRequest;
+
+  unreadRequest = (async () => {
+    try {
+      const payload = await fetchUserNotifications({
+        page: 1,
+        per_page: 5,
+      });
+
+      rememberUnreadCount(payload?.unread_count || 0);
+    } catch (error) {
+      console.warn("Unable to load unread notification count:", error);
+    } finally {
+      unreadRequest = null;
+    }
+  })();
+
+  return unreadRequest;
+}
+
+function scheduleUnreadRefresh() {
+  if (unreadRefreshTimer) {
+    window.clearTimeout(unreadRefreshTimer);
+  }
+
+  unreadRefreshTimer = window.setTimeout(() => {
+    unreadRefreshTimer = null;
+    loadUnreadNotifications();
+  }, BADGE_EVENT_DEBOUNCE_MS);
+}
+
 function handleNotificationRefresh() {
-  loadUnreadNotifications();
+  scheduleUnreadRefresh();
+}
+
+function handleWindowFocus() {
+  // Reverb is the primary live-update path. Focus only repairs a value that
+  // became stale while the browser was inactive.
+  loadUnreadNotifications({ staleOnly: true });
 }
 
 const isActive = (path) => {
@@ -257,54 +352,71 @@ const openLogoutConfirm = () => {
 };
 
 onMounted(() => {
-  loadUnreadNotifications();
+  // Restore the last known value immediately. Citizen pages currently remount
+  // their layout/sidebar during route navigation, so this prevents the badge
+  // from visibly resetting while moving between pages.
+  hydrateBadgeCache();
 
+  // Only fetch when the cached value is missing or older than the TTL.
+  loadUnreadNotifications({ staleOnly: true });
+
+  // Reverb is the primary source of live notification changes.
+  unsubscribeUserNotifications = subscribeUser(user.value?.id, {
+    onNotification: scheduleUnreadRefresh,
+  });
+
+  // Local notification actions (mark read / mark all read) refresh the same
+  // badge without waiting for the fallback timer.
   window.addEventListener(
     NOTIFICATIONS_CHANGED_EVENT,
     handleNotificationRefresh,
   );
-  window.addEventListener("focus", handleNotificationRefresh);
+  window.addEventListener("focus", handleWindowFocus);
 
-  unreadPollTimer = window.setInterval(loadUnreadNotifications, 30000);
+  // Slow recovery sync only. This protects against missed websocket events,
+  // temporary disconnects, or browser background suspension.
+  fallbackSyncTimer = window.setInterval(
+    () => loadUnreadNotifications({ staleOnly: true }),
+    BADGE_FALLBACK_SYNC_MS,
+  );
 });
 
-watch(
-  () => route.fullPath,
-  () => loadUnreadNotifications(),
-);
-
 onBeforeUnmount(() => {
+  if (unreadRefreshTimer) {
+    window.clearTimeout(unreadRefreshTimer);
+  }
+
+  if (fallbackSyncTimer) {
+    window.clearInterval(fallbackSyncTimer);
+  }
+
   window.removeEventListener(
     NOTIFICATIONS_CHANGED_EVENT,
     handleNotificationRefresh,
   );
-  window.removeEventListener("focus", handleNotificationRefresh);
+  window.removeEventListener("focus", handleWindowFocus);
 
-  if (unreadPollTimer) {
-    window.clearInterval(unreadPollTimer);
-  }
+  unsubscribeUserNotifications?.();
 });
 
 const confirmLogout = async () => {
   try {
-    // Call the backend logout API
     await AuthService.logout();
   } catch (error) {
-    // Continue with logout even if API call fails
     console.error("Logout API error:", error);
   } finally {
-    // Clear user from local state
-    logout();
+    try {
+      window.sessionStorage.removeItem(badgeCacheKey());
+    } catch {
+      // Ignore storage failures during logout.
+    }
 
-    // Force clear localStorage to ensure clean state
+    logout();
     localStorage.removeItem("token");
     localStorage.removeItem("user");
 
-    // Close modal
     logoutConfirmOpen.value = false;
     emit("close");
-
-    // Force page reload to clear all state and reinitialize
     window.location.href = "/";
   }
 };
@@ -330,34 +442,63 @@ const confirmLogout = async () => {
 }
 
 .sidebar-header {
-  padding: 1.5rem;
-  border-bottom: 1px solid var(--border-light);
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  height: 75px;
+  min-height: 75px;
+  padding: 0 1.5rem;
+  border-bottom: 1px solid var(--border-light);
+  box-sizing: border-box;
 }
 
 .sidebar-logo {
   display: flex;
   align-items: center;
+  width: 100%;
+  min-width: 0;
   gap: 0.75rem;
-  white-space: nowrap;
 }
 
 .brand-logo {
   display: block;
   width: 38px;
   height: 38px;
-  flex-shrink: 0;
+  flex: 0 0 38px;
   object-fit: contain;
   object-position: center;
 }
 
+.sidebar-brand-copy {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.18rem;
+}
+
 .logo-text {
+  overflow: hidden;
+  color: var(--text-primary);
   font-size: 1rem;
   font-weight: 700;
-  color: var(--text-primary);
+  line-height: 1.05;
   letter-spacing: -0.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.citizen-name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sidebar-nav {
@@ -519,7 +660,9 @@ const confirmLogout = async () => {
   }
 
   .sidebar-header {
-    padding: 1rem;
+    height: 75px;
+    min-height: 75px;
+    padding: 0 1rem;
   }
 
   .sidebar-logo {
@@ -530,9 +673,14 @@ const confirmLogout = async () => {
     font-size: 0.85rem;
   }
 
+  .citizen-name {
+    font-size: 0.66rem;
+  }
+
   .brand-logo {
     width: 31px;
     height: 31px;
+    flex-basis: 31px;
   }
 
   .sidebar-nav {

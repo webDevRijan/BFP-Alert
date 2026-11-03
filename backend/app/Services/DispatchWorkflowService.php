@@ -71,8 +71,14 @@ class DispatchWorkflowService
 
     public function assignStations(Request $request, Incident $incident, User $actor, array $data): Incident
     {
-        $this->ensureDispatchOwner($incident, $actor);
         $stationIds = array_values(array_unique(array_map('intval', $data['station_ids'])));
+
+        if ($actor->isMunicipalBfpAdministrator()) {
+            abort_unless(count($stationIds) === 1 && (int) $stationIds[0] === (int) $actor->station_id && $actor->canManageStation((int) $stationIds[0]), 403, 'You may only dispatch your own municipal station.');
+        } else {
+            $this->ensureDispatchOwner($incident, $actor);
+        }
+
         $stations = Station::query()->whereIn('id', $stationIds)->where('is_active', true)->get();
         if ($stations->count() !== count($stationIds)) throw ValidationException::withMessages(['station_ids'=>['One or more selected stations are invalid or inactive.']]);
 

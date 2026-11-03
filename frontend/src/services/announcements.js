@@ -2,7 +2,13 @@ import api from "./api.js";
 
 function backendOrigin() {
   try {
-    return new URL(api.defaults.baseURL || "/api", window.location.origin).origin;
+    const configuredBackend = import.meta.env.VITE_BACKEND_URL;
+    if (configuredBackend)
+      return new URL(configuredBackend, window.location.origin).origin;
+    return new URL(
+      api.defaults.baseURL || import.meta.env.VITE_API_URL || "/api",
+      window.location.origin,
+    ).origin;
   } catch {
     return window.location.origin;
   }
@@ -10,14 +16,46 @@ function backendOrigin() {
 
 export function resolveAnnouncementImage(value) {
   if (!value) return null;
-  const raw = String(value).trim();
+  const raw = String(value).trim().replaceAll("\\", "/");
   if (!raw) return null;
   if (raw.startsWith("blob:") || raw.startsWith("data:")) return raw;
-  if (raw.startsWith("/storage/")) return `${backendOrigin()}${raw}`;
-  if (raw.startsWith("storage/")) return `${backendOrigin()}/${raw}`;
-  if (raw.startsWith("announcements/")) return `${backendOrigin()}/storage/${raw}`;
-  if (/^https?:\/\//i.test(raw)) return raw;
-  return `${backendOrigin()}/${raw.replace(/^\/+/, "")}`;
+
+  const origin = backendOrigin();
+  try {
+    const parsed = new URL(raw, origin);
+
+    // Preserve external image URLs, including Cloudflare R2 URLs.
+    // Do not rewrite them to the Laravel backend origin.
+    if (/^https?:\/\//i.test(raw) && parsed.origin !== origin) {
+      return parsed.toString();
+    }
+
+    const storagePosition = parsed.pathname.indexOf("/storage/");
+    if (storagePosition !== -1) {
+      const storagePath = parsed.pathname.slice(storagePosition);
+      return `${origin}${storagePath}${parsed.search}${parsed.hash}`;
+    }
+
+    const announcementPosition = parsed.pathname.indexOf("/announcements/");
+    if (announcementPosition !== -1) {
+      const announcementPath = parsed.pathname.slice(announcementPosition + 1);
+      return `${origin}/storage/${announcementPath}${parsed.search}${parsed.hash}`;
+    }
+
+    if (/^https?:\/\//i.test(raw)) return parsed.toString();
+  } catch {
+    // Continue with legacy path normalization.
+  }
+
+  const normalized = raw.replace(/^\/+/, "");
+  if (normalized.startsWith("storage/")) return `${origin}/${normalized}`;
+  if (normalized.startsWith("public/")) {
+    return `${origin}/storage/${normalized.slice("public/".length)}`;
+  }
+  if (normalized.startsWith("announcements/")) {
+    return `${origin}/storage/${normalized}`;
+  }
+  return `${origin}/${normalized}`;
 }
 
 function normalizeComment(comment = {}) {
@@ -61,6 +99,8 @@ function normalizeList(payload = {}) {
     announcements: Array.isArray(payload.announcements)
       ? payload.announcements.map(normalizeAnnouncement)
       : [],
+    meta: payload.meta || null,
+    summary: payload.summary || null,
   };
 }
 
@@ -77,6 +117,19 @@ export const AnnouncementService = {
   async adminIndex(params = {}) {
     const { data } = await api.get("/admin/announcements", { params });
     return normalizeList(data);
+  },
+
+  async adminDetail(id) {
+    const { data } = await api.get("/admin/announcements", {
+      params: {
+        announcement_id: id,
+        include_comments: 1,
+        per_page: 1,
+        page: 1,
+      },
+    });
+    const normalized = normalizeList(data);
+    return normalized.announcements[0] || null;
   },
 
   async create(form) {

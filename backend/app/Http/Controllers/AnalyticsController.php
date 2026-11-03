@@ -44,6 +44,11 @@ class AnalyticsController extends Controller
         ], true) && blank($filters['station_id']) && blank($filters['municipality']);
 
         $incidents = Incident::query()
+            ->select([
+                'id', 'station_id', 'incident_number', 'title', 'incident_type',
+                'severity', 'priority', 'status', 'barangay', 'created_at',
+                'verified_at', 'assigned_at', 'responding_at', 'on_scene_at', 'resolved_at',
+            ])
             ->with([
                 'station:id,name,municipality_city',
                 'stationAssignments:id,incident_id,station_id,status,assigned_at,accepted_at',
@@ -57,6 +62,10 @@ class AnalyticsController extends Controller
             ->get();
 
         $reports = Report::query()
+            ->select([
+                'id', 'incident_id', 'verification_status', 'source', 'severity_reported',
+                'submitted_at', 'decision_at', 'people_at_risk',
+            ])
             ->operational()
             ->whereBetween('submitted_at', [$from, $to])
             ->when($stationScopeRequired, fn (Builder $query) => $this->scopeReports($query, $stationIds, $includeUnassigned))
@@ -71,6 +80,10 @@ class AnalyticsController extends Controller
         $assessments = $reports->isEmpty()
             ? collect()
             : ReportAiAssessment::query()
+                ->select([
+                    'id', 'report_id', 'status', 'overall_confidence',
+                    'positive_evidence_count', 'processing_time_ms', 'suggested_priority',
+                ])
                 ->where('is_current', true)
                 ->whereIn('report_id', $reports->pluck('id'))
                 ->get();
@@ -183,10 +196,23 @@ class AnalyticsController extends Controller
     private function availableStations(User $actor): Builder
     {
         return Station::query()
-            ->with([
-                'personnel:id,station_id,role,is_active,availability_status',
-                'fireTrucks:id,station_id,status,is_active',
-                'resources:id,station_id,quantity_available,condition_status',
+            ->select([
+                'id', 'code', 'name', 'municipality_city', 'province',
+                'operating_status', 'is_active',
+            ])
+            ->withCount([
+                'personnel as active_personnel_count' => fn (Builder $query) => $query->where('is_active', true),
+                'personnel as available_personnel_count' => fn (Builder $query) => $query
+                    ->where('is_active', true)
+                    ->where('availability_status', 'available'),
+                'fireTrucks as active_trucks_count' => fn (Builder $query) => $query->where('is_active', true),
+                'fireTrucks as available_trucks_count' => fn (Builder $query) => $query
+                    ->where('is_active', true)
+                    ->where('status', 'available'),
+                'resources as resource_shortages_count' => fn (Builder $query) => $query->where(function (Builder $resource) {
+                    $resource->where('quantity_available', 0)
+                        ->orWhere('condition_status', '!=', 'serviceable');
+                }),
             ])
             ->where('is_active', true)
             ->when(
@@ -321,13 +347,11 @@ class AnalyticsController extends Controller
             $assignments = $stationIncidents->flatMap(fn (Incident $incident) =>
                 $incident->stationAssignments->where('station_id', $station->id)
             );
-            $activePersonnel = $station->personnel->where('is_active', true);
-            $activeTrucks = $station->fireTrucks->where('is_active', true);
-            $availablePersonnel = $activePersonnel->where('availability_status', 'available')->count();
-            $availableTrucks = $activeTrucks->where('status', 'available')->count();
-            $shortages = $station->resources->filter(fn ($resource) =>
-                (int) $resource->quantity_available === 0 || $resource->condition_status !== 'serviceable'
-            )->count();
+            $totalPersonnel = (int) ($station->active_personnel_count ?? 0);
+            $totalTrucks = (int) ($station->active_trucks_count ?? 0);
+            $availablePersonnel = (int) ($station->available_personnel_count ?? 0);
+            $availableTrucks = (int) ($station->available_trucks_count ?? 0);
+            $shortages = (int) ($station->resource_shortages_count ?? 0);
 
             return [
                 'id' => $station->id,
@@ -335,9 +359,9 @@ class AnalyticsController extends Controller
                 'name' => $station->name,
                 'municipality_city' => $station->municipality_city,
                 'readiness' => $this->readiness($station, $availablePersonnel, $availableTrucks, $shortages),
-                'total_personnel' => $activePersonnel->count(),
+                'total_personnel' => $totalPersonnel,
                 'available_personnel' => $availablePersonnel,
-                'total_trucks' => $activeTrucks->count(),
+                'total_trucks' => $totalTrucks,
                 'available_trucks' => $availableTrucks,
                 'resource_shortages' => $shortages,
                 'incident_workload' => $stationIncidents->count(),

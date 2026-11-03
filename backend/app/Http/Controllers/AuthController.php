@@ -38,11 +38,12 @@ class AuthController extends Controller
         $user = User::query()->create([
             ...$validated,
             'role' => Roles::CITIZEN,
+            'password_login_enabled' => true,
             'is_active' => true,
             'last_login_at' => now(),
         ]);
 
-        $token = $user->createToken('auth-token')->plainTextToken;
+        $token = $user->createToken('auth-token', ['auth:password'])->plainTextToken;
 
         $this->securityLogService->login(
             $request,
@@ -62,7 +63,7 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Registration successful',
-            'user' => $user->fresh(),
+            'user' => $this->userPayload($user->fresh(), 'password'),
             'token' => $token,
         ], 201);
     }
@@ -88,7 +89,11 @@ class AuthController extends Controller
             user: $user,
         );
 
-        $user->currentAccessToken()?->delete();
+        $currentAccessToken = $user->currentAccessToken();
+
+        if ($currentAccessToken instanceof \Illuminate\Database\Eloquent\Model) {
+            $currentAccessToken->delete();
+        }
 
         return response()->json([
             'message' => 'Logged out successfully',
@@ -97,12 +102,17 @@ class AuthController extends Controller
 
     public function user(Request $request): JsonResponse
     {
-        return response()->json($request->user());
+        $user = $request->user();
+
+        return response()->json(
+            $this->userPayload($user, $this->currentSignInMethod($user))
+        );
     }
 
     public function updateProfile(Request $request): JsonResponse
     {
         $user = $request->user();
+        $signInMethod = $this->currentSignInMethod($user);
 
         $validated = $request->validate([
             'name' => ['sometimes', 'string', 'max:255'],
@@ -128,7 +138,7 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Profile updated successfully',
-            'user' => $user->fresh(),
+            'user' => $this->userPayload($user->fresh(), $signInMethod),
         ]);
     }
 
@@ -140,6 +150,21 @@ class AuthController extends Controller
         ]);
 
         $user = $request->user();
+
+        if (!$user->hasLocalPassword()) {
+            $this->securityLogService->audit(
+                $request,
+                scope: 'security',
+                action: 'password_change_blocked',
+                description: "Password change blocked for social-only account {$user->email}.",
+                actor: $user,
+                auditable: $user,
+            );
+
+            throw ValidationException::withMessages([
+                'current_password' => ['This account does not have a BFP-Alert password. Use its connected Google or Facebook account to sign in.'],
+            ]);
+        }
 
         if (!Hash::check($validated['current_password'], $user->password)) {
             $this->securityLogService->audit(
@@ -158,9 +183,16 @@ class AuthController extends Controller
 
         $user->update(['password' => $validated['password']]);
 
-        $currentTokenId = $user->currentAccessToken()?->id;
+        $currentAccessToken = $user->currentAccessToken();
+        $currentTokenId = $currentAccessToken instanceof \Illuminate\Database\Eloquent\Model
+            ? $currentAccessToken->getKey()
+            : null;
+
         $user->tokens()
-            ->when($currentTokenId, fn ($query) => $query->where('id', '!=', $currentTokenId))
+            ->when(
+                $currentTokenId !== null,
+                fn ($query) => $query->where('id', '!=', $currentTokenId)
+            )
             ->delete();
 
         $this->securityLogService->audit(
@@ -200,9 +232,13 @@ class AuthController extends Controller
                 failureReason: 'Invalid credentials',
             );
 
-            throw ValidationException::withMessages([
-                'email' => ['The provided credentials are incorrect.'],
-            ]);
+            return response()->json([
+                'message' => 'The provided credentials are incorrect.',
+                'code' => 'invalid_credentials',
+                'errors' => [
+                    'email' => ['The provided credentials are incorrect.'],
+                ],
+            ], 422);
         }
 
         if ($allowedRoles !== null && !$user->hasAnyRole($allowedRoles)) {
@@ -233,8 +269,14 @@ class AuthController extends Controller
             ]);
         }
 
-        $user->forceFill(['last_login_at' => now()])->save();
-        $token = $user->createToken('auth-token')->plainTextToken;
+        $loginUpdates = ['last_login_at' => now()];
+
+        if (!$user->hasLocalPassword()) {
+            $loginUpdates['password_login_enabled'] = true;
+        }
+
+        $user->forceFill($loginUpdates)->save();
+        $token = $user->createToken('auth-token', ['auth:password'])->plainTextToken;
 
         $this->securityLogService->login(
             $request,
@@ -245,8 +287,61 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Login successful',
-            'user' => $user->fresh(),
+            'user' => $this->userPayload($user->fresh(), 'password'),
             'token' => $token,
         ]);
+    }
+
+    private function userPayload(User $user, string $signInMethod): User
+    {
+        $payload = $user
+            ->loadMissing('socialAccounts')
+            ->append(['has_local_password', 'social_providers', 'auth_methods']);
+
+        $payload->setAttribute('current_sign_in_method', $signInMethod);
+
+        return $payload;
+    }
+
+    private function currentSignInMethod(User $user): string
+    {
+        $currentAccessToken = $user->currentAccessToken();
+
+        if (!$currentAccessToken instanceof \Illuminate\Database\Eloquent\Model) {
+            return 'password';
+        }
+
+        $abilities = $currentAccessToken->getAttribute('abilities');
+        $abilities = is_array($abilities) ? $abilities : [];
+
+        if (in_array('auth:social:google', $abilities, true)) {
+            return 'google';
+        }
+
+        if (in_array('auth:social:facebook', $abilities, true)) {
+            return 'facebook';
+        }
+
+        if (in_array('auth:password', $abilities, true)) {
+            return 'password';
+        }
+
+        $tokenName = (string) $currentAccessToken->getAttribute('name');
+
+        if (str_starts_with($tokenName, 'social-auth-google')) {
+            return 'google';
+        }
+
+        if (str_starts_with($tokenName, 'social-auth-facebook')) {
+            return 'facebook';
+        }
+
+        if (str_starts_with($tokenName, 'social-auth')) {
+            $providers = $user->social_providers;
+
+            return count($providers) === 1 ? $providers[0] : 'social';
+        }
+
+        return 'password';
     }
 }

@@ -14,10 +14,7 @@
         :toggle-theme="toggleTheme"
       >
         <template #actions>
-          <RouterLink
-            to="/citizen/report"
-            class="new-btn action-btn"
-          >
+          <RouterLink to="/citizen/report" class="new-btn action-btn">
             <Plus :size="17" />
             <span>{{ t("reports.newReport") }}</span>
           </RouterLink>
@@ -48,12 +45,11 @@
                 })
               }}
             </template>
-            <span
-              v-else
-              class="skeleton count-skeleton"
-            ></span>
+            <span v-else class="skeleton count-skeleton"></span>
           </span>
         </section>
+
+        <PendingReportUploads kind="citizen" />
 
         <section
           v-if="loadError && !initialLoading"
@@ -69,20 +65,13 @@
             <p>{{ t("reports.loadErrorHelp") }}</p>
           </div>
 
-          <button
-            type="button"
-            class="secondary-btn"
-            @click="retryLoad"
-          >
+          <button type="button" class="secondary-btn" @click="retryLoad">
             <RefreshCw :size="16" />
             {{ t("common.retry") }}
           </button>
         </section>
 
-        <section
-          class="summary-grid"
-          :aria-label="t('reports.summaryAria')"
-        >
+        <section class="summary-grid" :aria-label="t('reports.summaryAria')">
           <article class="summary-card">
             <div class="summary-icon tone-purple">
               <Files :size="20" />
@@ -93,10 +82,7 @@
               <strong v-if="!initialLoading">
                 {{ loadError ? "—" : reports.length }}
               </strong>
-              <span
-                v-else
-                class="skeleton summary-value-skeleton"
-              ></span>
+              <span v-else class="skeleton summary-value-skeleton"></span>
               <small>{{ t("reports.resultsHelp") }}</small>
             </div>
           </article>
@@ -111,10 +97,7 @@
               <strong v-if="!initialLoading">
                 {{ loadError ? "—" : pendingCount }}
               </strong>
-              <span
-                v-else
-                class="skeleton summary-value-skeleton"
-              ></span>
+              <span v-else class="skeleton summary-value-skeleton"></span>
               <small>{{ t("reports.pendingReviewHelp") }}</small>
             </div>
           </article>
@@ -129,10 +112,7 @@
               <strong v-if="!initialLoading">
                 {{ loadError ? "—" : verifiedCount }}
               </strong>
-              <span
-                v-else
-                class="skeleton summary-value-skeleton"
-              ></span>
+              <span v-else class="skeleton summary-value-skeleton"></span>
               <small>{{ t("reports.verifiedHelp") }}</small>
             </div>
           </article>
@@ -147,10 +127,7 @@
               <strong v-if="!initialLoading">
                 {{ loadError ? "—" : attentionCount }}
               </strong>
-              <span
-                v-else
-                class="skeleton summary-value-skeleton"
-              ></span>
+              <span v-else class="skeleton summary-value-skeleton"></span>
               <small>{{ t("reports.needsAttentionHelp") }}</small>
             </div>
           </article>
@@ -247,15 +224,8 @@
                 :disabled="initialLoading || refreshing"
                 @click="applyFilters"
               >
-                <RefreshCw
-                  :size="16"
-                  :class="{ spinning: refreshing }"
-                />
-                {{
-                  refreshing
-                    ? t("reports.applying")
-                    : t("reports.apply")
-                }}
+                <RefreshCw :size="16" :class="{ spinning: refreshing }" />
+                {{ refreshing ? t("reports.applying") : t("reports.apply") }}
               </button>
 
               <button
@@ -301,9 +271,7 @@
                   </div>
 
                   <span class="skeleton description-skeleton"></span>
-                  <span
-                    class="skeleton description-skeleton short"
-                  ></span>
+                  <span class="skeleton description-skeleton short"></span>
 
                   <div class="meta">
                     <span>
@@ -313,19 +281,14 @@
 
                     <span>
                       <Clock3 :size="14" />
-                      <span
-                        class="skeleton meta-skeleton short-meta"
-                      ></span>
+                      <span class="skeleton meta-skeleton short-meta"></span>
                     </span>
                   </div>
                 </div>
 
                 <div class="view view-loading">
                   <span class="skeleton view-skeleton"></span>
-                  <ChevronRight
-                    :size="16"
-                    class="muted-chevron"
-                  />
+                  <ChevronRight :size="16" class="muted-chevron" />
                 </div>
               </article>
             </section>
@@ -339,49 +302,30 @@
               </div>
               <h3>{{ t("reports.unavailableTitle") }}</h3>
               <p>{{ t("reports.unavailableHelp") }}</p>
-              <button
-                class="empty-action"
-                type="button"
-                @click="retryLoad"
-              >
+              <button class="empty-action" type="button" @click="retryLoad">
                 <RefreshCw :size="16" />
                 {{ t("common.retry") }}
               </button>
             </section>
 
-            <section
-              v-else-if="pagedReports.length"
-              class="list"
-            >
+            <section v-else-if="pagedReports.length" class="list">
               <article
                 v-for="report in pagedReports"
                 :key="report.id"
                 class="item"
               >
-                <div
-                  class="icon"
-                  :class="reportTone(report)"
-                >
-                  <component
-                    :is="reportIcon(report)"
-                    :size="20"
-                  />
+                <div class="icon" :class="reportTone(report)">
+                  <component :is="reportIcon(report)" :size="20" />
                 </div>
 
                 <div class="main">
                   <div class="top">
                     <div class="title-block">
                       <span class="ref">
-                        {{
-                          report.reference_number ||
-                          t("common.report")
-                        }}
+                        {{ report.reference_number || t("common.report") }}
                       </span>
                       <h3>
-                        {{
-                          report.title ||
-                          t("reports.defaultTitle")
-                        }}
+                        {{ report.title || t("reports.defaultTitle") }}
                       </h3>
                     </div>
 
@@ -389,19 +333,12 @@
                       class="status-pill"
                       :class="statusTone(report.verification_status)"
                     >
-                      {{
-                        statusLabel(
-                          report.verification_status,
-                        )
-                      }}
+                      {{ statusLabel(report.verification_status) }}
                     </span>
                   </div>
 
                   <p>
-                    {{
-                      report.description ||
-                      t("reports.draftDescription")
-                    }}
+                    {{ report.description || t("reports.draftDescription") }}
                   </p>
 
                   <div class="meta">
@@ -418,17 +355,13 @@
                       <Clock3 :size="14" />
                       {{
                         formatLocalizedDateTime(
-                          report.submitted_at ||
-                          report.original_reported_at,
+                          report.submitted_at || report.original_reported_at,
                         )
                       }}
                     </span>
                   </div>
 
-                  <div
-                    v-if="report.information_request"
-                    class="attention"
-                  >
+                  <div v-if="report.information_request" class="attention">
                     <MessageSquareWarning :size="15" />
                     {{ t("reports.informationRequested") }}
                   </div>
@@ -467,11 +400,7 @@
                 {{ t("reports.clearFilters") }}
               </button>
 
-              <RouterLink
-                v-else
-                to="/citizen/report"
-                class="empty-action"
-              >
+              <RouterLink v-else to="/citizen/report" class="empty-action">
                 <Plus :size="16" />
                 {{ t("reports.createReport") }}
               </RouterLink>
@@ -479,11 +408,7 @@
           </div>
 
           <div
-            v-if="
-              !initialLoading &&
-              !loadError &&
-              reports.length > 0
-            "
+            v-if="!initialLoading && !loadError && reports.length > 0"
             class="pagination"
             :aria-label="t('reports.paginationAria')"
           >
@@ -518,10 +443,7 @@
                 <span>{{ t("common.previous") }}</span>
               </button>
 
-              <div
-                class="page-indicator"
-                aria-hidden="true"
-              >
+              <div class="page-indicator" aria-hidden="true">
                 <button
                   v-for="pageNumber in visiblePageNumbers"
                   :key="pageNumber"
@@ -560,13 +482,7 @@
 </template>
 
 <script setup>
-import {
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  reactive,
-  ref,
-} from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { RouterLink } from "vue-router";
 import {
   ChevronLeft,
@@ -591,6 +507,7 @@ import {
 import CitizenLayout from "../layouts/CitizenLayout.vue";
 import PageHeaderBar from "../components/PageHeaderBar.vue";
 import NotificationModal from "../components/NotificationModal.vue";
+import PendingReportUploads from "../components/PendingReportUploads.vue";
 import { useTheme } from "../composables/useTheme";
 import { useI18n } from "../composables/useI18n";
 import { useAuth } from "../composables/useAuth";
@@ -606,8 +523,7 @@ const messages = {
     "reports.title": "My Reports",
     "reports.newReport": "New Report",
     "reports.historyEyebrow": "Reporting history",
-    "reports.historyTitle":
-      "Track every report you have submitted",
+    "reports.historyTitle": "Track every report you have submitted",
     "reports.historyHelp":
       "Search drafts and submitted reports, then open a record for its full status timeline.",
     "reports.reportCount": "{count} report(s)",
@@ -639,26 +555,21 @@ const messages = {
     "reports.clear": "Clear",
     "reports.loadingAria": "Loading reports",
     "reports.unavailableTitle": "Reports unavailable",
-    "reports.unavailableHelp":
-      "BFP-Alert could not load your report records.",
+    "reports.unavailableHelp": "BFP-Alert could not load your report records.",
     "reports.defaultTitle": "Incident report",
     "reports.draftDescription": "Draft report",
     "reports.locationNotSet": "Location not set",
-    "reports.informationRequested":
-      "BFP requested more information",
+    "reports.informationRequested": "BFP requested more information",
     "reports.view": "View",
     "reports.noReports": "No reports found",
-    "reports.noReportsFiltered":
-      "Try changing your search or filters.",
-    "reports.noReportsHelp":
-      "Draft and submitted reports will appear here.",
+    "reports.noReportsFiltered": "Try changing your search or filters.",
+    "reports.noReportsHelp": "Draft and submitted reports will appear here.",
     "reports.clearFilters": "Clear filters",
     "reports.createReport": "Create a report",
     "reports.paginationAria": "Reports pagination",
     "reports.showingRange": "Showing {start}–{end} of {total}",
     "reports.pageOf": "Page {page} of {total}",
-    "reports.loadErrorFallback":
-      "Your reports could not be loaded.",
+    "reports.loadErrorFallback": "Your reports could not be loaded.",
     "type.fire": "Fire",
     "type.smoke": "Smoke",
     "type.chemical": "Chemical",
@@ -668,8 +579,7 @@ const messages = {
     "reports.title": "Aking mga Ulat",
     "reports.newReport": "Bagong Ulat",
     "reports.historyEyebrow": "Kasaysayan ng pag-uulat",
-    "reports.historyTitle":
-      "Subaybayan ang bawat ulat na iyong naisumite",
+    "reports.historyTitle": "Subaybayan ang bawat ulat na iyong naisumite",
     "reports.historyHelp":
       "Maghanap sa mga burador at naisumiteng ulat, pagkatapos ay buksan ang rekord upang makita ang buong timeline ng katayuan.",
     "reports.reportCount": "{count} ulat",
@@ -680,13 +590,11 @@ const messages = {
     "reports.results": "Kasalukuyang resulta",
     "reports.resultsHelp": "Mga ulat na tumutugma sa kasalukuyang filter",
     "reports.pendingReview": "Naghihintay ng pagsusuri",
-    "reports.pendingReviewHelp":
-      "Naghihintay o kasalukuyang sinusuri ng BFP",
+    "reports.pendingReviewHelp": "Naghihintay o kasalukuyang sinusuri ng BFP",
     "reports.verified": "Beripikado",
     "reports.verifiedHelp": "Mga ulat na kinumpirma ng BFP",
     "reports.needsAttention": "Kailangan ng aksyon",
-    "reports.needsAttentionHelp":
-      "Humiling ang BFP ng karagdagang impormasyon",
+    "reports.needsAttentionHelp": "Humiling ang BFP ng karagdagang impormasyon",
     "reports.recordsEyebrow": "Mga rekord ng ulat",
     "reports.recordsTitle": "Kasaysayan ng iyong mga ulat",
     "reports.recordsHelp":
@@ -719,11 +627,9 @@ const messages = {
     "reports.clearFilters": "I-clear ang mga filter",
     "reports.createReport": "Gumawa ng ulat",
     "reports.paginationAria": "Paglipat ng pahina ng mga ulat",
-    "reports.showingRange":
-      "Ipinapakita ang {start}–{end} sa {total}",
+    "reports.showingRange": "Ipinapakita ang {start}–{end} sa {total}",
     "reports.pageOf": "Pahina {page} ng {total}",
-    "reports.loadErrorFallback":
-      "Hindi ma-load ang iyong mga ulat.",
+    "reports.loadErrorFallback": "Hindi ma-load ang iyong mga ulat.",
     "type.fire": "Sunog",
     "type.smoke": "Usok",
     "type.chemical": "Kemikal",
@@ -741,12 +647,7 @@ const statuses = [
   "rejected",
 ];
 
-const {
-  theme,
-  toggleTheme,
-  compactLayout,
-  reducedMotion,
-} = useTheme();
+const { theme, toggleTheme, compactLayout, reducedMotion } = useTheme();
 
 const { t, locale } = useI18n(messages);
 const { user } = useAuth();
@@ -773,95 +674,62 @@ const notice = reactive({
 let off = null;
 
 const hasFilters = computed(() =>
-  Boolean(
-    filters.search ||
-    filters.status ||
-    filters.type,
-  ),
+  Boolean(filters.search || filters.status || filters.type),
 );
 
-const pendingCount = computed(() =>
-  reports.value.filter((report) =>
-    [
-      "pending",
-      "under_review",
-    ].includes(
-      normalizeStatus(report.verification_status),
-    ),
-  ).length,
+const pendingCount = computed(
+  () =>
+    reports.value.filter((report) =>
+      ["pending", "under_review"].includes(
+        normalizeStatus(report.verification_status),
+      ),
+    ).length,
 );
 
-const verifiedCount = computed(() =>
-  reports.value.filter(
-    (report) =>
-      normalizeStatus(report.verification_status) ===
-      "verified",
-  ).length,
+const verifiedCount = computed(
+  () =>
+    reports.value.filter(
+      (report) => normalizeStatus(report.verification_status) === "verified",
+    ).length,
 );
 
-const attentionCount = computed(() =>
-  reports.value.filter(
-    (report) =>
-      Boolean(report.information_request) ||
-      normalizeStatus(report.verification_status) ===
-        "needs_information",
-  ).length,
+const attentionCount = computed(
+  () =>
+    reports.value.filter(
+      (report) =>
+        Boolean(report.information_request) ||
+        normalizeStatus(report.verification_status) === "needs_information",
+    ).length,
 );
 
 const totalPages = computed(() =>
-  Math.max(
-    1,
-    Math.ceil(
-      reports.value.length / REPORTS_PER_PAGE,
-    ),
-  ),
+  Math.max(1, Math.ceil(reports.value.length / REPORTS_PER_PAGE)),
 );
 
 const pagedReports = computed(() => {
-  const start =
-    (currentPage.value - 1) *
-    REPORTS_PER_PAGE;
+  const start = (currentPage.value - 1) * REPORTS_PER_PAGE;
 
-  return reports.value.slice(
-    start,
-    start + REPORTS_PER_PAGE,
-  );
+  return reports.value.slice(start, start + REPORTS_PER_PAGE);
 });
 
 const pageStart = computed(() =>
-  reports.value.length
-    ? (currentPage.value - 1) *
-        REPORTS_PER_PAGE +
-      1
-    : 0,
+  reports.value.length ? (currentPage.value - 1) * REPORTS_PER_PAGE + 1 : 0,
 );
 
 const pageEnd = computed(() =>
-  Math.min(
-    currentPage.value * REPORTS_PER_PAGE,
-    reports.value.length,
-  ),
+  Math.min(currentPage.value * REPORTS_PER_PAGE, reports.value.length),
 );
 
 const visiblePageNumbers = computed(() => {
   const total = totalPages.value;
 
   if (total <= 5) {
-    return Array.from(
-      { length: total },
-      (_, index) => index + 1,
-    );
+    return Array.from({ length: total }, (_, index) => index + 1);
   }
 
-  const start = Math.max(
-    1,
-    Math.min(currentPage.value - 2, total - 4),
-  );
+  const start = Math.max(1, Math.min(currentPage.value - 2, total - 4));
 
-  return Array.from(
-    { length: 5 },
-    (_, index) => start + index,
-  );
+  return Array.from({ length: 5 }, (_, index) => start + index);
 });
 
 function normalizeStatus(value) {
@@ -876,29 +744,25 @@ function statusLabel(value) {
   const key = normalizeStatus(value);
   const translated = t(`status.${key}`);
 
-  return translated === `status.${key}`
-    ? humanize(value)
-    : translated;
+  return translated === `status.${key}` ? humanize(value) : translated;
 }
 
 function statusTone(value) {
-  return {
-    draft: "status-gray",
-    pending: "status-yellow",
-    under_review: "status-blue",
-    needs_information: "status-orange",
-    verified: "status-green",
-    duplicate: "status-gray",
-    rejected: "status-red",
-  }[normalizeStatus(value)] || "status-gray";
+  return (
+    {
+      draft: "status-gray",
+      pending: "status-yellow",
+      under_review: "status-blue",
+      needs_information: "status-orange",
+      verified: "status-green",
+      duplicate: "status-gray",
+      rejected: "status-red",
+    }[normalizeStatus(value)] || "status-gray"
+  );
 }
 
 function normalizedType(report) {
-  return String(
-    report?.type ||
-    report?.incident_type ||
-    "fire",
-  ).toLowerCase();
+  return String(report?.type || report?.incident_type || "fire").toLowerCase();
 }
 
 function reportIcon(report) {
@@ -933,19 +797,23 @@ function formatLocalizedDateTime(value) {
     return "—";
   }
 
-  return new Intl.DateTimeFormat(locale.value, {
-    dateStyle: "medium",
-    timeStyle: "short",
+  const datePart = new Intl.DateTimeFormat(locale.value, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
   }).format(date);
+  const timePart = new Intl.DateTimeFormat(locale.value, {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+
+  return `${datePart}, ${timePart}`;
 }
 
 function humanize(value) {
   return String(value || "")
     .replace(/[_-]+/g, " ")
-    .replace(
-      /\b\w/g,
-      (character) => character.toUpperCase(),
-    );
+    .replace(/\b\w/g, (character) => character.toUpperCase());
 }
 
 function notifyLoadError(error) {
@@ -953,17 +821,11 @@ function notifyLoadError(error) {
     open: true,
     variant: "error",
     title: t("reports.loadErrorTitle"),
-    message: firstApiError(
-      error,
-      t("reports.loadErrorFallback"),
-    ),
+    message: firstApiError(error, t("reports.loadErrorFallback")),
   });
 }
 
-async function load({
-  silent = false,
-  refresh = false,
-} = {}) {
+async function load({ silent = false, refresh = false } = {}) {
   if (!silent && refresh && reports.value.length) {
     refreshing.value = true;
   }
@@ -976,19 +838,11 @@ async function load({
       per_page: 60,
     });
 
-    reports.value = Array.isArray(data.reports)
-      ? data.reports
-      : [];
+    reports.value = Array.isArray(data.reports) ? data.reports : [];
 
     currentPage.value = Math.min(
       currentPage.value,
-      Math.max(
-        1,
-        Math.ceil(
-          reports.value.length /
-            REPORTS_PER_PAGE,
-        ),
-      ),
+      Math.max(1, Math.ceil(reports.value.length / REPORTS_PER_PAGE)),
     );
 
     loadError.value = false;
@@ -1039,10 +893,7 @@ async function retryLoad() {
 }
 
 function changePage(pageNumber) {
-  currentPage.value = Math.min(
-    totalPages.value,
-    Math.max(1, pageNumber),
-  );
+  currentPage.value = Math.min(totalPages.value, Math.max(1, pageNumber));
 }
 
 onMounted(async () => {
@@ -1253,11 +1104,7 @@ onBeforeUnmount(() => off?.());
 
 .summary-grid {
   display: grid;
-  grid-template-columns:
-    repeat(
-      auto-fit,
-      minmax(min(100%, 220px), 1fr)
-    );
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 0.65rem;
   margin-bottom: 0.9rem;
 }
@@ -1831,13 +1678,12 @@ onBeforeUnmount(() => off?.());
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background:
-    linear-gradient(
-      90deg,
-      transparent,
-      rgba(148, 163, 184, 0.16),
-      transparent
-    );
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(148, 163, 184, 0.16),
+    transparent
+  );
   animation: shimmer 1.2s infinite;
 }
 

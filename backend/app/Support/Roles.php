@@ -130,7 +130,7 @@ final class Roles
                 'records.view',
             ]),
             self::MUNICIPAL_BFP_ADMINISTRATOR => array_merge($account, [
-                'admin.dashboard', 'reports.view-operational', 'incidents.view',
+                'admin.dashboard', 'reports.view-operational', 'reports.encode-manual', 'incidents.view',
                 'station.assignments.accept', 'station.responses.compose',
                 'station.personnel.manage', 'station.trucks.manage',
                 'station.resources.manage', 'stations.view-readiness',

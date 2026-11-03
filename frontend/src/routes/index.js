@@ -1,5 +1,13 @@
 import { createRouter, createWebHistory } from "vue-router";
-import { ADMIN_SIDE_ROLES, DISPATCH_ROLES, OPERATIONAL_ROLES, ROLES, VERIFICATION_ROLES, dashboardForRole } from "../constants/roles";
+import {
+  ADMIN_SIDE_ROLES,
+  DISPATCH_ROLES,
+  OPERATIONAL_ROLES,
+  ROLES,
+  VERIFICATION_ROLES,
+  dashboardForRole,
+} from "../constants/roles";
+import { readStoredSession } from "../services/session";
 
 import HomeView from "../views/Home.vue";
 import AdminDashboard from "../views/AdminDashboard.vue";
@@ -57,56 +65,284 @@ const BFP_ADMIN_AND_SYSTEM = [
   ROLES.SYSTEM_ADMINISTRATOR,
 ];
 
+const NON_PERSONNEL_BFP_ROLES = [
+  ROLES.MUNICIPAL_BFP_ADMINISTRATOR,
+  ROLES.PROVINCIAL_OPERATIONS_ADMIN,
+  ROLES.PROVINCIAL_BFP_ADMINISTRATOR,
+  ROLES.LEGACY_BFP_ADMINISTRATOR,
+];
+
+const ANNOUNCEMENT_MANAGEMENT_ROLES = [
+  ROLES.MUNICIPAL_BFP_ADMINISTRATOR,
+  ROLES.LEGACY_BFP_ADMINISTRATOR,
+  ROLES.PROVINCIAL_BFP_ADMINISTRATOR,
+];
+
 const routes = [
   { path: "/", name: "Home", component: HomeView },
-  { path: "/login", name: "Login", component: LoginView, meta: { guestOnly: true } },
-  { path: "/register", name: "Register", component: RegisterView, meta: { guestOnly: true } },
-  { path: "/oauth/callback", name: "OAuthCallback", component: OAuthCallback, meta: { guestOnly: true } },
+  {
+    path: "/login",
+    name: "Login",
+    component: LoginView,
+    meta: { guestOnly: true },
+  },
+  {
+    path: "/register",
+    name: "Register",
+    component: RegisterView,
+    meta: { guestOnly: true },
+  },
+  { path: "/oauth/callback", name: "OAuthCallback", component: OAuthCallback },
   { path: "/report", name: "Report", component: ReportView },
   { path: "/terms-privacy", name: "TermsPrivacy", component: TermsPrivacy },
 
-  { path: "/admin/dashboard", name: "AdminDashboard", component: AdminDashboard, meta: { requiresAuth: true, roles: OPERATIONAL_ROLES } },
-  { path: "/admin/analytics", name: "AdminAnalytics", component: AdminAnalytics, meta: { requiresAuth: true, roles: OPERATIONAL_ROLES } },
-  { path: "/admin/records", name: "AdminIncidentRecords", component: AdminIncidentRecords, meta: { requiresAuth: true, roles: OPERATIONAL_ROLES } },
-  { path: "/admin/incidents", name: "AdminIncidents", component: AdminIncidents, meta: { requiresAuth: true, roles: OPERATIONAL_ROLES } },
-  { path: "/admin/incidents/:id", name: "AdminIncidentDetails", component: AdminIncidentDetails, meta: { requiresAuth: true, roles: OPERATIONAL_ROLES } },
-  { path: "/admin/reports", name: "AdminReports", component: AdminReports, meta: { requiresAuth: true, roles: OPERATIONAL_ROLES } },
-  { path: "/admin/ai-assessments", name: "AdminAiAssessments", component: AdminAiAssessments, meta: { requiresAuth: true, roles: OPERATIONAL_ROLES } },
-  { path: "/admin/reports/manual", name: "AdminManualReport", component: AdminManualReport, meta: { requiresAuth: true, roles: VERIFICATION_ROLES } },
-  { path: "/admin/reports/:id", name: "AdminReportDetails", component: AdminReportDetails, meta: { requiresAuth: true, roles: OPERATIONAL_ROLES } },
-  { path: "/admin/dispatch", name: "ProvincialDispatch", component: ProvincialDispatch, meta: { requiresAuth: true, roles: DISPATCH_ROLES } },
-  { path: "/admin/communication", name: "BfpCommunication", component: BfpCommunication, meta: { requiresAuth: true, roles: OPERATIONAL_ROLES } },
-  { path: "/admin/station-assignments", name: "StationAssignments", component: StationAssignments, meta: { requiresAuth: true, roles: [ROLES.MUNICIPAL_BFP_ADMINISTRATOR] } },
-  { path: "/admin/users", name: "AdminUsers", component: AdminUsers, meta: { requiresAuth: true, roles: BFP_ADMIN_AND_SYSTEM } },
-  { path: "/admin/stations", name: "AdminStations", component: AdminStations, meta: { requiresAuth: true, roles: OPERATIONAL_ROLES } },
-  { path: "/admin/barangays", name: "AdminBarangays", component: AdminBarangays, meta: { requiresAuth: true, roles: [ROLES.PROVINCIAL_BFP_ADMINISTRATOR] } },
-  { path: "/admin/announcements", name: "AdminAnnouncements", component: AdminAnnouncements, meta: { requiresAuth: true, roles: [ROLES.PROVINCIAL_BFP_ADMINISTRATOR] } },
-  { path: "/admin/personnel", name: "AdminPersonnel", component: AdminPersonnel, meta: { requiresAuth: true, roles: OPERATIONAL_ROLES } },
-  { path: "/admin/notifications", name: "AdminNotifications", component: AdminNotifications, meta: { requiresAuth: true, roles: OPERATIONAL_ROLES } },
-  { path: "/admin/logs", name: "AdminLogs", component: AdminLogs, meta: { requiresAuth: true, roles: BFP_ADMIN_AND_SYSTEM } },
-  { path: "/admin/profile", name: "AdminProfile", component: AdminProfile, meta: { requiresAuth: true, roles: ADMIN_SIDE_ROLES } },
-  { path: "/admin/settings", name: "AdminSettings", component: AdminSettings, meta: { requiresAuth: true, roles: ADMIN_SIDE_ROLES } },
+  {
+    path: "/admin/dashboard",
+    name: "AdminDashboard",
+    component: AdminDashboard,
+    meta: { requiresAuth: true, roles: OPERATIONAL_ROLES },
+  },
+  {
+    path: "/admin/analytics",
+    name: "AdminAnalytics",
+    component: AdminAnalytics,
+    meta: { requiresAuth: true, roles: NON_PERSONNEL_BFP_ROLES },
+  },
+  {
+    path: "/admin/records",
+    name: "AdminIncidentRecords",
+    component: AdminIncidentRecords,
+    meta: { requiresAuth: true, roles: NON_PERSONNEL_BFP_ROLES },
+  },
+  {
+    path: "/admin/incidents",
+    name: "AdminIncidents",
+    component: AdminIncidents,
+    meta: { requiresAuth: true, roles: OPERATIONAL_ROLES },
+  },
+  {
+    path: "/admin/incidents/:id",
+    name: "AdminIncidentDetails",
+    component: AdminIncidentDetails,
+    meta: { requiresAuth: true, roles: OPERATIONAL_ROLES },
+  },
+  {
+    path: "/admin/reports",
+    name: "AdminReports",
+    component: AdminReports,
+    meta: { requiresAuth: true, roles: NON_PERSONNEL_BFP_ROLES },
+  },
+  {
+    path: "/admin/ai-assessments",
+    name: "AdminAiAssessments",
+    component: AdminAiAssessments,
+    meta: { requiresAuth: true, roles: NON_PERSONNEL_BFP_ROLES },
+  },
+  {
+    path: "/admin/reports/manual",
+    name: "AdminManualReport",
+    component: AdminManualReport,
+    meta: { requiresAuth: true, roles: VERIFICATION_ROLES },
+  },
+  {
+    path: "/admin/reports/:id",
+    name: "AdminReportDetails",
+    component: AdminReportDetails,
+    meta: { requiresAuth: true, roles: NON_PERSONNEL_BFP_ROLES },
+  },
+  {
+    path: "/admin/dispatch",
+    name: "ProvincialDispatch",
+    component: ProvincialDispatch,
+    meta: { requiresAuth: true, roles: DISPATCH_ROLES },
+  },
+  {
+    path: "/admin/communication",
+    name: "BfpCommunication",
+    component: BfpCommunication,
+    meta: { requiresAuth: true, roles: OPERATIONAL_ROLES },
+  },
+  {
+    path: "/admin/station-assignments",
+    name: "StationAssignments",
+    component: StationAssignments,
+    meta: { requiresAuth: true, roles: [ROLES.MUNICIPAL_BFP_ADMINISTRATOR] },
+  },
+  {
+    path: "/admin/users",
+    name: "AdminUsers",
+    component: AdminUsers,
+    meta: { requiresAuth: true, roles: BFP_ADMIN_AND_SYSTEM },
+  },
+  {
+    path: "/admin/stations",
+    name: "AdminStations",
+    component: AdminStations,
+    meta: { requiresAuth: true, roles: NON_PERSONNEL_BFP_ROLES },
+  },
+  {
+    path: "/admin/barangays",
+    name: "AdminBarangays",
+    component: AdminBarangays,
+    meta: { requiresAuth: true, roles: [ROLES.PROVINCIAL_BFP_ADMINISTRATOR] },
+  },
+  {
+    path: "/admin/announcements",
+    name: "AdminAnnouncements",
+    component: AdminAnnouncements,
+    meta: { requiresAuth: true, roles: ANNOUNCEMENT_MANAGEMENT_ROLES },
+  },
+  {
+    path: "/admin/personnel",
+    name: "AdminPersonnel",
+    component: AdminPersonnel,
+    meta: { requiresAuth: true, roles: OPERATIONAL_ROLES },
+  },
+  {
+    path: "/admin/notifications",
+    name: "AdminNotifications",
+    component: AdminNotifications,
+    meta: { requiresAuth: true, roles: OPERATIONAL_ROLES },
+  },
+  {
+    path: "/admin/logs",
+    name: "AdminLogs",
+    component: AdminLogs,
+    meta: { requiresAuth: true, roles: BFP_ADMIN_AND_SYSTEM },
+  },
+  {
+    path: "/admin/profile",
+    name: "AdminProfile",
+    component: AdminProfile,
+    meta: { requiresAuth: true, roles: ADMIN_SIDE_ROLES },
+  },
+  {
+    path: "/admin/settings",
+    name: "AdminSettings",
+    component: AdminSettings,
+    meta: { requiresAuth: true, roles: ADMIN_SIDE_ROLES },
+  },
 
-  { path: "/citizen/dashboard", name: "CitizenDashboard", component: CitizenDashboard, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/notifications", name: "CitizenNotifications", component: CitizenNotifications, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/report", name: "CitizenReportIncident", component: CitizenReportIncident, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/my-reports", name: "CitizenMyReports", component: CitizenMyReports, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/my-reports/:id", name: "CitizenReportDetails", component: CitizenReportDetails, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/nearby", name: "CitizenNearbyIncidents", component: CitizenNearbyIncidents, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/incident/:id", name: "CitizenIncidentDetails", component: CitizenIncidentDetails, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/history", name: "CitizenHistory", component: CitizenHistory, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/safety-tips", name: "CitizenSafetyTips", component: CitizenSafetyTips, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/announcements", name: "CitizenAnnouncements", component: CitizenAnnouncements, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/help", name: "CitizenHelp", component: CitizenHelp, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/profile", name: "CitizenProfile", component: CitizenProfile, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/settings", name: "CitizenSettings", component: CitizenSettings, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/login-history", name: "CitizenLoginHistory", component: CitizenLoginHistory, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/safety-tip/1", name: "SafetyTipEvacuation", component: SafetyTipEvacuation, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/safety-tip/2", name: "SafetyTipSmokeDetectors", component: SafetyTipSmokeDetectors, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/safety-tip/3", name: "SafetyTipFireExtinguisher", component: SafetyTipFireExtinguisher, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/safety-tip/4", name: "SafetyTipEmergencyKit", component: SafetyTipEmergencyKit, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/safety-tip/5", name: "SafetyTipMeetingPlace", component: SafetyTipMeetingPlace, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
-  { path: "/citizen/safety-tip/6", name: "SafetyTipFireEscape", component: SafetyTipFireEscape, meta: { requiresAuth: true, roles: [ROLES.CITIZEN] } },
+  {
+    path: "/citizen/dashboard",
+    name: "CitizenDashboard",
+    component: CitizenDashboard,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/notifications",
+    name: "CitizenNotifications",
+    component: CitizenNotifications,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/report",
+    name: "CitizenReportIncident",
+    component: CitizenReportIncident,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/my-reports",
+    name: "CitizenMyReports",
+    component: CitizenMyReports,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/my-reports/:id",
+    name: "CitizenReportDetails",
+    component: CitizenReportDetails,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/nearby",
+    name: "CitizenNearbyIncidents",
+    component: CitizenNearbyIncidents,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/incident/:id",
+    name: "CitizenIncidentDetails",
+    component: CitizenIncidentDetails,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/history",
+    name: "CitizenHistory",
+    component: CitizenHistory,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/safety-tips",
+    name: "CitizenSafetyTips",
+    component: CitizenSafetyTips,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/announcements",
+    name: "CitizenAnnouncements",
+    component: CitizenAnnouncements,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/help",
+    name: "CitizenHelp",
+    component: CitizenHelp,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/profile",
+    name: "CitizenProfile",
+    component: CitizenProfile,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/settings",
+    name: "CitizenSettings",
+    component: CitizenSettings,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/login-history",
+    name: "CitizenLoginHistory",
+    component: CitizenLoginHistory,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/safety-tip/1",
+    name: "SafetyTipEvacuation",
+    component: SafetyTipEvacuation,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/safety-tip/2",
+    name: "SafetyTipSmokeDetectors",
+    component: SafetyTipSmokeDetectors,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/safety-tip/3",
+    name: "SafetyTipFireExtinguisher",
+    component: SafetyTipFireExtinguisher,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/safety-tip/4",
+    name: "SafetyTipEmergencyKit",
+    component: SafetyTipEmergencyKit,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/safety-tip/5",
+    name: "SafetyTipMeetingPlace",
+    component: SafetyTipMeetingPlace,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
+  {
+    path: "/citizen/safety-tip/6",
+    name: "SafetyTipFireEscape",
+    component: SafetyTipFireEscape,
+    meta: { requiresAuth: true, roles: [ROLES.CITIZEN] },
+  },
 
   { path: "/easter-egg", name: "EasterEgg", component: EasterEgg },
   { path: "/:pathMatch(.*)*", name: "NotFound", component: NotFoundView },
@@ -117,25 +353,8 @@ const router = createRouter({
   routes,
 });
 
-function storedSession() {
-  const token = localStorage.getItem("token");
-  const rawUser = localStorage.getItem("user");
-
-  if (!token || !rawUser) {
-    return { authenticated: false, user: null };
-  }
-
-  try {
-    return { authenticated: true, user: JSON.parse(rawUser) };
-  } catch {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    return { authenticated: false, user: null };
-  }
-}
-
 router.beforeEach((to) => {
-  const { authenticated, user } = storedSession();
+  const { authenticated, user } = readStoredSession();
   const role = user?.role ?? ROLES.GUEST;
 
   if (to.meta.guestOnly && authenticated) {
@@ -148,7 +367,11 @@ router.beforeEach((to) => {
 
   const allowedRoles = to.meta.roles ?? [];
 
-  if (authenticated && allowedRoles.length > 0 && !allowedRoles.includes(role)) {
+  if (
+    authenticated &&
+    allowedRoles.length > 0 &&
+    !allowedRoles.includes(role)
+  ) {
     return dashboardForRole(role);
   }
 

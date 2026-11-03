@@ -14,11 +14,7 @@
         :toggle-theme="toggleTheme"
       >
         <template #actions>
-          <button
-            class="back action-btn"
-            type="button"
-            @click="router.back()"
-          >
+          <button class="back action-btn" type="button" @click="router.back()">
             <ArrowLeft :size="17" />
             <span>{{ t("details.back") }}</span>
           </button>
@@ -26,20 +22,13 @@
       </PageHeaderBar>
 
       <main class="content">
-        <section
-          v-if="loadError && !loading && !report"
-          class="load-failure"
-        >
+        <section v-if="loadError && !loading && !report" class="load-failure">
           <div class="load-failure-icon">
             <CircleAlert :size="32" />
           </div>
           <h2>{{ t("details.loadFailureTitle") }}</h2>
           <p>{{ t("details.loadFailureHelp") }}</p>
-          <button
-            class="secondary-btn"
-            type="button"
-            @click="load"
-          >
+          <button class="secondary-btn" type="button" @click="load">
             <RefreshCw :size="16" />
             {{ t("common.retry") }}
           </button>
@@ -53,26 +42,14 @@
               </div>
 
               <div class="hero-copy">
-                <span
-                  v-if="loading"
-                  class="skeleton ref-loading"
-                ></span>
+                <span v-if="loading" class="skeleton ref-loading"></span>
                 <span v-else class="ref">
-                  {{
-                    report?.reference_number ||
-                    t("common.report")
-                  }}
+                  {{ report?.reference_number || t("common.report") }}
                 </span>
 
-                <span
-                  v-if="loading"
-                  class="skeleton title-loading"
-                ></span>
+                <span v-if="loading" class="skeleton title-loading"></span>
                 <h2 v-else>
-                  {{
-                    report?.title ||
-                    t("details.defaultTitle")
-                  }}
+                  {{ report?.title || t("details.defaultTitle") }}
                 </h2>
 
                 <span
@@ -80,18 +57,12 @@
                   class="skeleton description-loading"
                 ></span>
                 <p v-else>
-                  {{
-                    report?.description ||
-                    t("details.draftDescription")
-                  }}
+                  {{ report?.description || t("details.draftDescription") }}
                 </p>
               </div>
             </div>
 
-            <span
-              v-if="loading"
-              class="skeleton status-loading"
-            ></span>
+            <span v-if="loading" class="skeleton status-loading"></span>
             <span
               v-else
               class="status-pill"
@@ -101,10 +72,7 @@
             </span>
           </section>
 
-          <section
-            v-if="report?.information_request"
-            class="request"
-          >
+          <section v-if="report?.information_request" class="request">
             <div class="request-icon">
               <MessageSquareWarning :size="20" />
             </div>
@@ -243,11 +211,7 @@
               <IncidentLocationPicker
                 v-model="draftLocation"
                 @location-error="
-                  notify(
-                    'warning',
-                    t('details.locationUnavailable'),
-                    $event,
-                  )
+                  notify('warning', t('details.locationUnavailable'), $event)
                 "
               />
             </div>
@@ -320,10 +284,7 @@
                     {{ t("details.type") }}
                   </dt>
                   <dd>
-                    <span
-                      v-if="loading"
-                      class="skeleton info-loading"
-                    ></span>
+                    <span v-if="loading" class="skeleton info-loading"></span>
                     <template v-else>
                       {{ incidentTypeLabel(report?.incident_type) }}
                     </template>
@@ -336,10 +297,7 @@
                     {{ t("details.severity") }}
                   </dt>
                   <dd>
-                    <span
-                      v-if="loading"
-                      class="skeleton info-loading"
-                    ></span>
+                    <span v-if="loading" class="skeleton info-loading"></span>
                     <template v-else>
                       {{ severityLabel(report?.severity_reported) }}
                     </template>
@@ -359,8 +317,7 @@
                     <template v-else>
                       {{
                         formatLocalizedDateTime(
-                          report?.submitted_at ||
-                          report?.original_reported_at,
+                          report?.submitted_at || report?.original_reported_at,
                         )
                       }}
                     </template>
@@ -373,14 +330,10 @@
                     {{ t("details.barangay") }}
                   </dt>
                   <dd>
-                    <span
-                      v-if="loading"
-                      class="skeleton info-loading"
-                    ></span>
+                    <span v-if="loading" class="skeleton info-loading"></span>
                     <template v-else>
                       {{
-                        report?.location?.barangay ||
-                        t("details.notProvided")
+                        report?.location?.barangay || t("details.notProvided")
                       }}
                     </template>
                   </dd>
@@ -398,10 +351,7 @@
                   </div>
 
                   <span class="subsection-count">
-                    <span
-                      v-if="loading"
-                      class="skeleton count-loading"
-                    ></span>
+                    <span v-if="loading" class="skeleton count-loading"></span>
                     <template v-else>
                       {{
                         t("details.evidenceCount", {
@@ -427,10 +377,7 @@
                   </div>
                 </div>
 
-                <div
-                  v-else-if="pagedMedia.length"
-                  class="media-grid"
-                >
+                <div v-else-if="pagedMedia.length" class="media-grid">
                   <SecureReportMedia
                     v-for="media in pagedMedia"
                     :key="media.id"
@@ -501,14 +448,8 @@
                 <span class="skeleton map-loading"></span>
               </div>
 
-              <div
-                v-else-if="hasReportedCoordinates"
-                class="report-map-wrap"
-              >
-                <IncidentMap
-                  :incidents="mapItems"
-                  :show-legend="false"
-                />
+              <div v-else-if="hasReportedCoordinates" class="report-map-wrap">
+                <IncidentMap :incidents="mapItems" :show-legend="false" />
               </div>
 
               <div v-else class="map-empty">
@@ -571,55 +512,35 @@
                   <div class="timeline-marker loading-marker">
                     <span class="skeleton marker-loading"></span>
                   </div>
-                  <div
-                    v-if="n < TIMELINE_PER_PAGE"
-                    class="timeline-line"
-                  ></div>
+                  <div v-if="n < TIMELINE_PER_PAGE" class="timeline-line"></div>
                 </div>
 
                 <article class="timeline-event-card">
                   <div class="event-top">
                     <div class="event-title-wrap loading-event-title">
-                      <span
-                        class="skeleton timeline-title-loading"
-                      ></span>
-                      <span
-                        class="skeleton timeline-badge-loading"
-                      ></span>
+                      <span class="skeleton timeline-title-loading"></span>
+                      <span class="skeleton timeline-badge-loading"></span>
                     </div>
 
-                    <span
-                      class="skeleton timeline-time-loading"
-                    ></span>
+                    <span class="skeleton timeline-time-loading"></span>
                   </div>
 
-                  <span
-                    class="skeleton timeline-copy-loading"
-                  ></span>
-                  <span
-                    class="skeleton timeline-copy-loading short"
-                  ></span>
+                  <span class="skeleton timeline-copy-loading"></span>
+                  <span class="skeleton timeline-copy-loading short"></span>
                 </article>
               </div>
             </div>
 
-            <div
-              v-else-if="pagedTimelineEvents.length"
-              class="timeline"
-            >
+            <div v-else-if="pagedTimelineEvents.length" class="timeline">
               <div
                 v-for="(event, index) in pagedTimelineEvents"
                 :key="
-                  event.id ||
-                  `${event.status}-${event.occurred_at}-${index}`
+                  event.id || `${event.status}-${event.occurred_at}-${index}`
                 "
                 class="timeline-row"
               >
                 <div class="spine">
-                  <div
-                    class="timeline-marker"
-                    :class="timelineKind(event)"
-                  >
+                  <div class="timeline-marker" :class="timelineKind(event)">
                     <component
                       :is="timelineIcon(event)"
                       :size="18"
@@ -636,26 +557,19 @@
                 <article
                   class="timeline-event-card"
                   :class="{
-                    latest:
-                      timelinePage === 1 && index === 0,
+                    latest: timelinePage === 1 && index === 0,
                   }"
                 >
                   <div class="event-top">
                     <div class="event-title-wrap">
                       <h4>{{ timelineTitle(event) }}</h4>
 
-                      <span
-                        class="timeline-badge"
-                        :class="timelineKind(event)"
-                      >
+                      <span class="timeline-badge" :class="timelineKind(event)">
                         {{ timelineLabel(event) }}
                       </span>
 
                       <span
-                        v-if="
-                          timelinePage === 1 &&
-                          index === 0
-                        "
+                        v-if="timelinePage === 1 && index === 0"
                         class="latest-pill"
                       >
                         {{ t("details.latest") }}
@@ -665,8 +579,7 @@
                     <time>
                       {{
                         formatLocalizedDateTime(
-                          event.occurred_at ||
-                          event.created_at,
+                          event.occurred_at || event.created_at,
                         )
                       }}
                     </time>
@@ -680,10 +593,7 @@
             </div>
 
             <div v-else class="timeline-empty">
-              <ClipboardList
-                :size="34"
-                stroke-width="1.8"
-              />
+              <ClipboardList :size="34" stroke-width="1.8" />
               <h4>{{ t("details.noTimeline") }}</h4>
               <p>{{ t("details.noTimelineHelp") }}</p>
             </div>
@@ -727,9 +637,7 @@
                 <button
                   type="button"
                   class="page-btn"
-                  :disabled="
-                    timelinePage >= timelineTotalPages
-                  "
+                  :disabled="timelinePage >= timelineTotalPages"
                   @click="timelinePage += 1"
                 >
                   <span>{{ t("common.next") }}</span>
@@ -786,10 +694,7 @@
             </div>
           </section>
 
-          <section
-            v-if="report?.rejection_reason"
-            class="rejected"
-          >
+          <section v-if="report?.rejection_reason" class="rejected">
             <div class="rejected-icon">
               <TriangleAlert :size="20" />
             </div>
@@ -825,18 +730,8 @@
 </template>
 
 <script setup>
-import {
-  computed,
-  onMounted,
-  reactive,
-  ref,
-  watch,
-} from "vue";
-import {
-  RouterLink,
-  useRoute,
-  useRouter,
-} from "vue-router";
+import { computed, onMounted, reactive, ref, watch } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import {
   AlignLeft,
   ArrowDown,
@@ -938,8 +833,7 @@ const messages = {
     "details.submitted": "Submitted",
     "details.notProvided": "Not provided",
     "details.evidence": "Evidence",
-    "details.evidenceHelp":
-      "Photos or videos attached to this report.",
+    "details.evidenceHelp": "Photos or videos attached to this report.",
     "details.evidenceCount": "{count} file(s)",
     "details.loadingEvidence": "Loading report evidence",
     "details.noEvidence": "No evidence attached",
@@ -966,8 +860,7 @@ const messages = {
     "details.noTimelineHelp":
       "Updates from BFP review and report processing will appear here.",
     "details.timelinePagination": "Timeline pagination",
-    "details.showingTimeline":
-      "Showing updates {start}–{end} of {total}",
+    "details.showingTimeline": "Showing updates {start}–{end} of {total}",
     "details.pageOf": "Page {page} of {total}",
     "details.officialIncident":
       "This report has an official BFP incident record.",
@@ -984,13 +877,11 @@ const messages = {
     "details.draftUpdatedTitle": "Draft updated",
     "details.draftUpdatedMessage": "Draft changes saved.",
     "details.draftUpdateErrorTitle": "Unable to update draft",
-    "details.draftUpdateErrorMessage":
-      "Draft changes could not be saved.",
+    "details.draftUpdateErrorMessage": "Draft changes could not be saved.",
     "details.informationSentTitle": "Information sent",
     "details.informationSentMessage":
       "Your response returned the report to the BFP review queue.",
-    "details.informationErrorTitle":
-      "Unable to send information",
+    "details.informationErrorTitle": "Unable to send information",
     "details.informationErrorMessage": "Please try again.",
     "details.submitConfirmTitle": "Submit draft to BFP?",
     "details.submitConfirmDescription":
@@ -1004,8 +895,7 @@ const messages = {
       "This permanently removes the draft and its uploaded evidence. Type DELETE to continue.",
     "details.deleteConfirmButton": "Delete Draft",
     "details.actionFailedTitle": "Action failed",
-    "details.actionFailedMessage":
-      "The action could not be completed.",
+    "details.actionFailedMessage": "The action could not be completed.",
     "details.loadErrorTitle": "Unable to load report",
     "details.loadErrorMessage": "Report could not be loaded.",
     "type.fire": "Fire",
@@ -1042,8 +932,7 @@ const messages = {
     "details.defaultTitle": "Ulat ng insidente",
     "details.draftDescription": "Burador na ulat",
     "details.bfpRequestEyebrow": "Kahilingan ng impormasyon",
-    "details.bfpRequestTitle":
-      "Humiling ang BFP ng karagdagang impormasyon",
+    "details.bfpRequestTitle": "Humiling ang BFP ng karagdagang impormasyon",
     "details.responseLabel": "Iyong tugon",
     "details.responsePlaceholder":
       "Ibigay ang impormasyong hinihingi ng BFP...",
@@ -1076,8 +965,7 @@ const messages = {
     "details.submitted": "Naisumite",
     "details.notProvided": "Hindi ibinigay",
     "details.evidence": "Ebidensya",
-    "details.evidenceHelp":
-      "Mga larawan o video na kalakip ng ulat.",
+    "details.evidenceHelp": "Mga larawan o video na kalakip ng ulat.",
     "details.evidenceCount": "{count} file",
     "details.loadingEvidence": "Naglo-load ng ebidensya",
     "details.noEvidence": "Walang kalakip na ebidensya",
@@ -1120,17 +1008,14 @@ const messages = {
     "details.responseRequiredMessage":
       "Ilagay ang impormasyong hinihingi ng BFP.",
     "details.draftUpdatedTitle": "Na-update ang burador",
-    "details.draftUpdatedMessage":
-      "Na-save ang mga pagbabago sa burador.",
-    "details.draftUpdateErrorTitle":
-      "Hindi ma-update ang burador",
+    "details.draftUpdatedMessage": "Na-save ang mga pagbabago sa burador.",
+    "details.draftUpdateErrorTitle": "Hindi ma-update ang burador",
     "details.draftUpdateErrorMessage":
       "Hindi ma-save ang mga pagbabago sa burador.",
     "details.informationSentTitle": "Naipadala ang impormasyon",
     "details.informationSentMessage":
       "Naibalik ang ulat sa pila ng pagsusuri ng BFP.",
-    "details.informationErrorTitle":
-      "Hindi maipadala ang impormasyon",
+    "details.informationErrorTitle": "Hindi maipadala ang impormasyon",
     "details.informationErrorMessage": "Subukan muli.",
     "details.submitConfirmTitle": "Isumite ang burador sa BFP?",
     "details.submitConfirmDescription":
@@ -1144,8 +1029,7 @@ const messages = {
       "Permanenteng buburahin ang burador at mga kalakip na ebidensya. I-type ang DELETE upang magpatuloy.",
     "details.deleteConfirmButton": "Burahin ang Burador",
     "details.actionFailedTitle": "Hindi nagawa ang aksyon",
-    "details.actionFailedMessage":
-      "Hindi makumpleto ang aksyon.",
+    "details.actionFailedMessage": "Hindi makumpleto ang aksyon.",
     "details.loadErrorTitle": "Hindi ma-load ang ulat",
     "details.loadErrorMessage": "Hindi makuha ang ulat.",
     "type.fire": "Sunog",
@@ -1177,12 +1061,7 @@ const messages = {
 const route = useRoute();
 const router = useRouter();
 
-const {
-  theme,
-  toggleTheme,
-  compactLayout,
-  reducedMotion,
-} = useTheme();
+const { theme, toggleTheme, compactLayout, reducedMotion } = useTheme();
 
 const { t, locale } = useI18n(messages);
 
@@ -1227,13 +1106,10 @@ const confirm = reactive({
 });
 
 const hasReportedCoordinates = computed(() => {
-  const latitude =
-    report.value?.location?.latitude ??
-    report.value?.latitude;
+  const latitude = report.value?.location?.latitude ?? report.value?.latitude;
 
   const longitude =
-    report.value?.location?.longitude ??
-    report.value?.longitude;
+    report.value?.location?.longitude ?? report.value?.longitude;
 
   const lat = Number(latitude);
   const lng = Number(longitude);
@@ -1253,13 +1129,9 @@ const mapItems = computed(() => {
     return [];
   }
 
-  const latitude =
-    report.value.location?.latitude ??
-    report.value.latitude;
+  const latitude = report.value.location?.latitude ?? report.value.latitude;
 
-  const longitude =
-    report.value.location?.longitude ??
-    report.value.longitude;
+  const longitude = report.value.location?.longitude ?? report.value.longitude;
 
   return [
     {
@@ -1278,67 +1150,43 @@ const mapItems = computed(() => {
 });
 
 const mediaItems = computed(() =>
-  Array.isArray(report.value?.media)
-    ? report.value.media
-    : [],
+  Array.isArray(report.value?.media) ? report.value.media : [],
 );
 
 const mediaTotalPages = computed(() =>
-  Math.max(
-    1,
-    Math.ceil(mediaItems.value.length / MEDIA_PER_PAGE),
-  ),
+  Math.max(1, Math.ceil(mediaItems.value.length / MEDIA_PER_PAGE)),
 );
 
 const pagedMedia = computed(() => {
   const start = (mediaPage.value - 1) * MEDIA_PER_PAGE;
 
-  return mediaItems.value.slice(
-    start,
-    start + MEDIA_PER_PAGE,
-  );
+  return mediaItems.value.slice(start, start + MEDIA_PER_PAGE);
 });
 
 const timelineEvents = computed(() =>
   [...(report.value?.status_history || [])].sort(
-    (a, b) =>
-      timelineTimestamp(b) - timelineTimestamp(a),
+    (a, b) => timelineTimestamp(b) - timelineTimestamp(a),
   ),
 );
 
 const timelineTotalPages = computed(() =>
-  Math.max(
-    1,
-    Math.ceil(
-      timelineEvents.value.length / TIMELINE_PER_PAGE,
-    ),
-  ),
+  Math.max(1, Math.ceil(timelineEvents.value.length / TIMELINE_PER_PAGE)),
 );
 
 const pagedTimelineEvents = computed(() => {
-  const start =
-    (timelinePage.value - 1) *
-    TIMELINE_PER_PAGE;
+  const start = (timelinePage.value - 1) * TIMELINE_PER_PAGE;
 
-  return timelineEvents.value.slice(
-    start,
-    start + TIMELINE_PER_PAGE,
-  );
+  return timelineEvents.value.slice(start, start + TIMELINE_PER_PAGE);
 });
 
 const timelinePageStart = computed(() =>
   timelineEvents.value.length
-    ? (timelinePage.value - 1) *
-        TIMELINE_PER_PAGE +
-      1
+    ? (timelinePage.value - 1) * TIMELINE_PER_PAGE + 1
     : 0,
 );
 
 const timelinePageEnd = computed(() =>
-  Math.min(
-    timelinePage.value * TIMELINE_PER_PAGE,
-    timelineEvents.value.length,
-  ),
+  Math.min(timelinePage.value * TIMELINE_PER_PAGE, timelineEvents.value.length),
 );
 
 watch(mediaTotalPages, (total) => {
@@ -1373,14 +1221,9 @@ const timelineStatusAliases = {
 };
 
 function timelineTimestamp(event) {
-  const value =
-    event?.occurred_at ||
-    event?.created_at ||
-    event?.updated_at;
+  const value = event?.occurred_at || event?.created_at || event?.updated_at;
 
-  const time = value
-    ? new Date(value).getTime()
-    : 0;
+  const time = value ? new Date(value).getTime() : 0;
 
   return Number.isFinite(time) ? time : 0;
 }
@@ -1407,10 +1250,7 @@ function timelineKind(event) {
 
   if (text.includes("resolve")) return "resolved";
   if (text.includes("contain")) return "contained";
-  if (
-    text.includes("on scene") ||
-    text.includes("arriv")
-  ) {
+  if (text.includes("on scene") || text.includes("arriv")) {
     return "on_scene";
   }
   if (text.includes("respond")) return "responding";
@@ -1440,22 +1280,24 @@ function timelineTitle(event) {
 }
 
 function timelineIcon(event) {
-  return {
-    draft: FileText,
-    submitted: Send,
-    ai: BrainCircuit,
-    review: Search,
-    information: MessageSquareWarning,
-    verified: ShieldCheck,
-    duplicate: Link2,
-    rejected: TriangleAlert,
-    assigned: UserCheck,
-    responding: Truck,
-    on_scene: MapPin,
-    contained: Flame,
-    resolved: CheckCircle2,
-    cancelled: TriangleAlert,
-  }[timelineKind(event)] || FileText;
+  return (
+    {
+      draft: FileText,
+      submitted: Send,
+      ai: BrainCircuit,
+      review: Search,
+      information: MessageSquareWarning,
+      verified: ShieldCheck,
+      duplicate: Link2,
+      rejected: TriangleAlert,
+      assigned: UserCheck,
+      responding: Truck,
+      on_scene: MapPin,
+      contained: Flame,
+      resolved: CheckCircle2,
+      cancelled: TriangleAlert,
+    }[timelineKind(event)] || FileText
+  );
 }
 
 function normalizeStatus(value) {
@@ -1478,33 +1320,31 @@ function statusLabel(value) {
 }
 
 function statusTone(value) {
-  return {
-    draft: "status-gray",
-    pending: "status-yellow",
-    under_review: "status-blue",
-    needs_information: "status-orange",
-    verified: "status-green",
-    duplicate: "status-gray",
-    rejected: "status-red",
-  }[normalizeStatus(value)] || "status-gray";
+  return (
+    {
+      draft: "status-gray",
+      pending: "status-yellow",
+      under_review: "status-blue",
+      needs_information: "status-orange",
+      verified: "status-green",
+      duplicate: "status-gray",
+      rejected: "status-red",
+    }[normalizeStatus(value)] || "status-gray"
+  );
 }
 
 function incidentTypeLabel(value) {
   const key = String(value || "other").toLowerCase();
   const translated = t(`type.${key}`);
 
-  return translated === `type.${key}`
-    ? humanize(value)
-    : translated;
+  return translated === `type.${key}` ? humanize(value) : translated;
 }
 
 function severityLabel(value) {
   const key = String(value || "medium").toLowerCase();
   const translated = t(`severity.${key}`);
 
-  return translated === `severity.${key}`
-    ? humanize(value)
-    : translated;
+  return translated === `severity.${key}` ? humanize(value) : translated;
 }
 
 function formatLocalizedDateTime(value) {
@@ -1516,19 +1356,23 @@ function formatLocalizedDateTime(value) {
     return "—";
   }
 
-  return new Intl.DateTimeFormat(locale.value, {
-    dateStyle: "medium",
-    timeStyle: "short",
+  const datePart = new Intl.DateTimeFormat(locale.value, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
   }).format(date);
+  const timePart = new Intl.DateTimeFormat(locale.value, {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+
+  return `${datePart}, ${timePart}`;
 }
 
 function humanize(value) {
   return String(value || "")
     .replace(/[_-]+/g, " ")
-    .replace(
-      /\b\w/g,
-      (character) => character.toUpperCase(),
-    );
+    .replace(/\b\w/g, (character) => character.toUpperCase());
 }
 
 function notify(variant, title, message) {
@@ -1548,28 +1392,19 @@ async function load() {
     const data = await fetchMyReport(route.params.id);
 
     report.value = data.report;
-    additional.value =
-      report.value.additional_information || "";
+    additional.value = report.value.additional_information || "";
 
     Object.assign(draft, {
-      incident_type:
-        report.value.incident_type || "fire",
-      severity_reported:
-        report.value.severity_reported || "medium",
+      incident_type: report.value.incident_type || "fire",
+      severity_reported: report.value.severity_reported || "medium",
       description: report.value.description || "",
-      barangay:
-        report.value.location?.barangay || "",
-      address:
-        report.value.location?.address || "",
+      barangay: report.value.location?.barangay || "",
+      address: report.value.location?.address || "",
     });
 
     draftLocation.value = {
-      lat:
-        report.value.location?.latitude ??
-        null,
-      lng:
-        report.value.location?.longitude ??
-        null,
+      lat: report.value.location?.latitude ?? null,
+      lng: report.value.location?.longitude ?? null,
     };
 
     mediaPage.value = 1;
@@ -1581,10 +1416,7 @@ async function load() {
     notify(
       "error",
       t("details.loadErrorTitle"),
-      firstApiError(
-        error,
-        t("details.loadErrorMessage"),
-      ),
+      firstApiError(error, t("details.loadErrorMessage")),
     );
   } finally {
     loading.value = false;
@@ -1599,31 +1431,24 @@ async function saveDraftChanges() {
   busyAction.value = "save-draft";
 
   try {
-    const data = await updateCitizenReport(
-      report.value.id,
-      {
-        ...draft,
-        latitude: draftLocation.value.lat,
-        longitude: draftLocation.value.lng,
-      },
-    );
+    const data = await updateCitizenReport(report.value.id, {
+      ...draft,
+      latitude: draftLocation.value.lat,
+      longitude: draftLocation.value.lng,
+    });
 
     report.value = data.report;
 
     notify(
       "success",
       t("details.draftUpdatedTitle"),
-      data.message ||
-        t("details.draftUpdatedMessage"),
+      data.message || t("details.draftUpdatedMessage"),
     );
   } catch (error) {
     notify(
       "error",
       t("details.draftUpdateErrorTitle"),
-      firstApiError(
-        error,
-        t("details.draftUpdateErrorMessage"),
-      ),
+      firstApiError(error, t("details.draftUpdateErrorMessage")),
     );
   } finally {
     busyAction.value = null;
@@ -1647,30 +1472,22 @@ async function respond() {
   busyAction.value = "respond";
 
   try {
-    const data = await updateCitizenReport(
-      report.value.id,
-      {
-        additional_information:
-          additional.value,
-      },
-    );
+    const data = await updateCitizenReport(report.value.id, {
+      additional_information: additional.value,
+    });
 
     report.value = data.report;
 
     notify(
       "success",
       t("details.informationSentTitle"),
-      data.message ||
-        t("details.informationSentMessage"),
+      data.message || t("details.informationSentMessage"),
     );
   } catch (error) {
     notify(
       "error",
       t("details.informationErrorTitle"),
-      firstApiError(
-        error,
-        t("details.informationErrorMessage"),
-      ),
+      firstApiError(error, t("details.informationErrorMessage")),
     );
   } finally {
     busyAction.value = null;
@@ -1682,25 +1499,18 @@ function askSubmit() {
     open: true,
     variant: "primary",
     title: t("details.submitConfirmTitle"),
-    description: t(
-      "details.submitConfirmDescription",
-    ),
-    confirmText: t(
-      "details.submitConfirmButton",
-    ),
+    description: t("details.submitConfirmDescription"),
+    confirmText: t("details.submitConfirmButton"),
     requireText: "",
     action: async () => {
-      const data = await submitDraft(
-        report.value.id,
-      );
+      const data = await submitDraft(report.value.id);
 
       report.value = data.report;
 
       notify(
         "success",
         t("details.submittedTitle"),
-        data.message ||
-          t("details.submittedMessage"),
+        data.message || t("details.submittedMessage"),
       );
     },
   });
@@ -1711,12 +1521,8 @@ function askDelete() {
     open: true,
     variant: "danger",
     title: t("details.deleteConfirmTitle"),
-    description: t(
-      "details.deleteConfirmDescription",
-    ),
-    confirmText: t(
-      "details.deleteConfirmButton",
-    ),
+    description: t("details.deleteConfirmDescription"),
+    confirmText: t("details.deleteConfirmButton"),
     requireText: "DELETE",
     action: async () => {
       await deleteDraft(report.value.id);
@@ -1741,10 +1547,7 @@ async function runConfirm({ close } = {}) {
     notify(
       "error",
       t("details.actionFailedTitle"),
-      firstApiError(
-        error,
-        t("details.actionFailedMessage"),
-      ),
+      firstApiError(error, t("details.actionFailedMessage")),
     );
   } finally {
     confirmBusy.value = false;
@@ -2036,11 +1839,7 @@ onMounted(load);
 
 .edit-grid {
   display: grid;
-  grid-template-columns:
-    repeat(
-      auto-fit,
-      minmax(min(100%, 240px), 1fr)
-    );
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   gap: 0.65rem;
 }
 
@@ -2195,11 +1994,7 @@ onMounted(load);
 
 .details-grid {
   display: grid;
-  grid-template-columns:
-    repeat(
-      auto-fit,
-      minmax(min(100%, 390px), 1fr)
-    );
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
   gap: 0.95rem;
   min-width: 0;
   margin-bottom: 0.95rem;
@@ -2207,11 +2002,7 @@ onMounted(load);
 
 .info-grid {
   display: grid;
-  grid-template-columns:
-    repeat(
-      auto-fit,
-      minmax(min(100%, 190px), 1fr)
-    );
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   gap: 0.6rem;
   margin: 0;
 }
@@ -2248,11 +2039,7 @@ dd {
 
 .media-grid {
   display: grid;
-  grid-template-columns:
-    repeat(
-      auto-fit,
-      minmax(min(100%, 150px), 1fr)
-    );
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
   gap: 0.5rem;
   min-height: 7rem;
   margin-top: 0.65rem;
@@ -2548,12 +2335,11 @@ dd {
 
 .timeline-event-card.latest {
   border-color: rgba(255, 68, 68, 0.28);
-  background:
-    linear-gradient(
-      135deg,
-      rgba(255, 68, 68, 0.055),
-      var(--bg-primary) 42%
-    );
+  background: linear-gradient(
+    135deg,
+    rgba(255, 68, 68, 0.055),
+    var(--bg-primary) 42%
+  );
 }
 
 .event-top {
@@ -2911,13 +2697,12 @@ dd {
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background:
-    linear-gradient(
-      90deg,
-      transparent,
-      rgba(148, 163, 184, 0.16),
-      transparent
-    );
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(148, 163, 184, 0.16),
+    transparent
+  );
   animation: reportShimmer 1.2s infinite;
 }
 

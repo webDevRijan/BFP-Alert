@@ -26,10 +26,10 @@ class SettingsRoleAccessTest extends TestCase
         $this->getJson('/api/admin/system-settings')->assertForbidden();
     }
 
-    public function test_bfp_administrator_can_manage_operational_settings(): void
+    public function test_provincial_bfp_administrator_can_manage_operational_settings(): void
     {
         $user = User::factory()->create([
-            'role' => Roles::BFP_ADMINISTRATOR,
+            'role' => Roles::PROVINCIAL_BFP_ADMINISTRATOR,
             'is_active' => true,
         ]);
 
@@ -43,6 +43,7 @@ class SettingsRoleAccessTest extends TestCase
             ->assertOk()
             ->assertJsonPath('settings.default_alert_radius_m', 3000);
 
+        // Provincial BFP Administrators cannot manage technical system settings.
         $this->getJson('/api/admin/system-settings')->assertForbidden();
     }
 

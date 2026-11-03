@@ -29,15 +29,10 @@
             :disabled="initialLoading || refreshing"
             @click="refreshIncident"
           >
-            <RefreshCw
-              :size="17"
-              :class="{ spinning: refreshing }"
-            />
+            <RefreshCw :size="17" :class="{ spinning: refreshing }" />
             <span>
               {{
-                refreshing
-                  ? t("incident.refreshing")
-                  : t("incident.refresh")
+                refreshing ? t("incident.refreshing") : t("incident.refresh")
               }}
             </span>
           </button>
@@ -56,20 +51,12 @@
           <p>{{ t("incident.unavailableHelp") }}</p>
 
           <div class="empty-actions">
-            <button
-              type="button"
-              class="secondary-btn"
-              @click="loadIncident"
-            >
+            <button type="button" class="secondary-btn" @click="loadIncident">
               <RefreshCw :size="16" />
               {{ t("common.retry") }}
             </button>
 
-            <button
-              type="button"
-              class="primary-btn"
-              @click="router.back()"
-            >
+            <button type="button" class="primary-btn" @click="router.back()">
               <ArrowLeft :size="16" />
               {{ t("incident.goBack") }}
             </button>
@@ -132,8 +119,7 @@
               ></span>
               <h1 v-else>
                 {{
-                  incident?.title ||
-                  incidentTypeLabel(incident?.incident_type)
+                  incident?.title || incidentTypeLabel(incident?.incident_type)
                 }}
               </h1>
 
@@ -180,10 +166,7 @@
             </div>
           </section>
 
-          <section
-            class="summary-grid"
-            :aria-label="t('incident.summaryAria')"
-          >
+          <section class="summary-grid" :aria-label="t('incident.summaryAria')">
             <article class="summary-card">
               <div class="summary-icon tone-red">
                 <Siren :size="20" />
@@ -257,10 +240,7 @@
                   class="skeleton summary-value-skeleton wide"
                 ></span>
                 <strong v-else>
-                  {{
-                    incident?.station?.name ||
-                    t("incident.notAssigned")
-                  }}
+                  {{ incident?.station?.name || t("incident.notAssigned") }}
                 </strong>
 
                 <small>{{ t("incident.stationHelp") }}</small>
@@ -314,11 +294,7 @@
                       class="skeleton detail-value-skeleton wide"
                     ></span>
                     <template v-else>
-                      {{
-                        formatLocalizedDateTime(
-                          incident?.verified_at,
-                        )
-                      }}
+                      {{ formatLocalizedDateTime(incident?.verified_at) }}
                     </template>
                   </dd>
                 </div>
@@ -334,11 +310,7 @@
                       class="skeleton detail-value-skeleton wide"
                     ></span>
                     <template v-else>
-                      {{
-                        formatLocalizedDateTime(
-                          incident?.updated_at,
-                        )
-                      }}
+                      {{ formatLocalizedDateTime(incident?.updated_at) }}
                     </template>
                   </dd>
                 </div>
@@ -354,20 +326,14 @@
                       class="skeleton detail-value-skeleton"
                     ></span>
                     <template v-else>
-                      {{
-                        incident?.station?.name ||
-                        t("incident.notAssigned")
-                      }}
+                      {{ incident?.station?.name || t("incident.notAssigned") }}
                     </template>
                   </dd>
                 </div>
               </dl>
 
               <button
-                v-if="
-                  !initialLoading &&
-                  incident?.station?.contact_number
-                "
+                v-if="!initialLoading && incident?.station?.contact_number"
                 class="station-contact"
                 type="button"
                 @click="askCallStation"
@@ -409,14 +375,8 @@
                 <span class="skeleton map-loading"></span>
               </div>
 
-              <div
-                v-else-if="hasIncidentCoordinates"
-                class="map-shell"
-              >
-                <IncidentMap
-                  :incidents="mapItems"
-                  :show-legend="false"
-                />
+              <div v-else-if="hasIncidentCoordinates" class="map-shell">
+                <IncidentMap :incidents="mapItems" :show-legend="false" />
               </div>
 
               <div v-else class="map-empty">
@@ -490,22 +450,14 @@
                 <div class="timeline-content">
                   <div class="event-top-row">
                     <div class="event-title-wrap loading-title-wrap">
-                      <span
-                        class="skeleton event-title-skeleton"
-                      ></span>
-                      <span
-                        class="skeleton event-status-skeleton"
-                      ></span>
+                      <span class="skeleton event-title-skeleton"></span>
+                      <span class="skeleton event-status-skeleton"></span>
                     </div>
 
-                    <span
-                      class="skeleton event-time-skeleton"
-                    ></span>
+                    <span class="skeleton event-time-skeleton"></span>
                   </div>
 
-                  <span
-                    class="skeleton event-description-skeleton"
-                  ></span>
+                  <span class="skeleton event-description-skeleton"></span>
                   <span
                     class="skeleton event-description-skeleton short"
                   ></span>
@@ -513,51 +465,29 @@
                   <div class="event-meta">
                     <span>
                       <Clock3 :size="14" />
-                      <span
-                        class="skeleton event-meta-skeleton"
-                      ></span>
+                      <span class="skeleton event-meta-skeleton"></span>
                     </span>
                   </div>
                 </div>
               </article>
             </div>
 
-            <div
-              v-else-if="pagedTimelineEvents.length"
-              class="timeline-list"
-            >
+            <div v-else-if="pagedTimelineEvents.length" class="timeline-list">
               <article
                 v-for="(event, index) in pagedTimelineEvents"
-                :key="
-                  event.id ||
-                  `${event.occurred_at}-${index}`
-                "
+                :key="event.id || `${event.occurred_at}-${index}`"
                 class="timeline-event"
                 :class="{
-                  latest:
-                    timelinePage === 1 &&
-                    index === 0,
+                  latest: timelinePage === 1 && index === 0,
                 }"
               >
-                <div
-                  class="timeline-rail"
-                  aria-hidden="true"
-                >
-                  <div
-                    class="timeline-marker"
-                    :class="eventTone(event)"
-                  >
-                    <component
-                      :is="eventIcon(event)"
-                      :size="19"
-                    />
+                <div class="timeline-rail" aria-hidden="true">
+                  <div class="timeline-marker" :class="eventTone(event)">
+                    <component :is="eventIcon(event)" :size="19" />
                   </div>
 
                   <span
-                    v-if="
-                      index <
-                      pagedTimelineEvents.length - 1
-                    "
+                    v-if="index < pagedTimelineEvents.length - 1"
                     class="timeline-line"
                   ></span>
                 </div>
@@ -568,34 +498,22 @@
                       <h3>{{ eventTitle(event) }}</h3>
 
                       <span
-                        v-if="
-                          timelinePage === 1 &&
-                          index === 0
-                        "
+                        v-if="timelinePage === 1 && index === 0"
                         class="latest-badge"
                       >
                         <Sparkles :size="13" />
                         {{ t("incident.latest") }}
                       </span>
 
-                      <span
-                        class="event-status"
-                        :class="eventTone(event)"
-                      >
+                      <span class="event-status" :class="eventTone(event)">
                         {{ eventStatus(event) }}
                       </span>
                     </div>
 
-                    <time
-                      :datetime="
-                        event.occurred_at ||
-                        event.created_at
-                      "
-                    >
+                    <time :datetime="event.occurred_at || event.created_at">
                       {{
                         formatLocalizedDateTime(
-                          event.occurred_at ||
-                          event.created_at,
+                          event.occurred_at || event.created_at,
                         )
                       }}
                     </time>
@@ -606,17 +524,9 @@
                   </p>
 
                   <div class="event-meta">
-                    <span
-                      v-if="
-                        event.actor?.name ||
-                        event.user?.name
-                      "
-                    >
+                    <span v-if="event.actor?.name || event.user?.name">
                       <UserRound :size="14" />
-                      {{
-                        event.actor?.name ||
-                        event.user?.name
-                      }}
+                      {{ event.actor?.name || event.user?.name }}
                     </span>
 
                     <span v-if="event.source">
@@ -626,12 +536,7 @@
 
                     <span>
                       <Clock3 :size="14" />
-                      {{
-                        relativeTime(
-                          event.occurred_at ||
-                          event.created_at,
-                        )
-                      }}
+                      {{ relativeTime(event.occurred_at || event.created_at) }}
                     </span>
                   </div>
                 </div>
@@ -645,10 +550,7 @@
             </div>
 
             <div
-              v-if="
-                !initialLoading &&
-                timelineTotalPages > 1
-              "
+              v-if="!initialLoading && timelineTotalPages > 1"
               class="timeline-pagination"
               :aria-label="t('incident.timelinePaginationAria')"
             >
@@ -687,9 +589,7 @@
                 <button
                   type="button"
                   class="page-btn"
-                  :disabled="
-                    timelinePage >= timelineTotalPages
-                  "
+                  :disabled="timelinePage >= timelineTotalPages"
                   @click="timelinePage += 1"
                 >
                   <span>{{ t("common.next") }}</span>
@@ -743,10 +643,7 @@ import {
   ref,
   watch,
 } from "vue";
-import {
-  useRoute,
-  useRouter,
-} from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import {
   Activity,
   ArrowDown,
@@ -805,15 +702,13 @@ const messages = {
     "incident.unavailableHelp":
       "The incident could not be displayed or may no longer be available to your account.",
     "incident.goBack": "Go back",
-    "incident.refreshErrorTitle":
-      "Incident details could not be refreshed",
+    "incident.refreshErrorTitle": "Incident details could not be refreshed",
     "incident.refreshErrorHelp":
       "The last loaded response information remains visible. Retry to request the latest BFP update.",
     "incident.numberFallback": "Incident #{id}",
     "incident.verifiedIncident": "Verified incident",
     "incident.verifiedLocation": "Verified incident location",
-    "incident.approximateLocation":
-      "Approximate citizen-visible location",
+    "incident.approximateLocation": "Approximate citizen-visible location",
     "incident.currentStatus": "Current status",
     "incident.summaryAria": "Incident summary",
     "incident.priority": "Priority",
@@ -853,12 +748,10 @@ const messages = {
     "incident.noUpdatesHelp":
       "BFP-verified response updates will appear here as the incident progresses.",
     "incident.timelinePaginationAria": "Response timeline pagination",
-    "incident.showingUpdates":
-      "Showing updates {start}–{end} of {total}",
+    "incident.showingUpdates": "Showing updates {start}–{end} of {total}",
     "incident.pageOf": "Page {page} of {total}",
     "incident.safetyEyebrow": "Safety reminder",
-    "incident.safetyTitle":
-      "Keep a safe distance from the incident",
+    "incident.safetyTitle": "Keep a safe distance from the incident",
     "incident.safetyHelp":
       "Stay away from the affected area and follow instructions from BFP personnel and local authorities. Do not approach the scene just to observe the response.",
     "incident.loadErrorTitle": "Unable to load incident",
@@ -921,8 +814,7 @@ const messages = {
     "incident.unavailableHelp":
       "Hindi maipakita ang insidente o maaaring hindi na ito available sa iyong account.",
     "incident.goBack": "Bumalik",
-    "incident.refreshErrorTitle":
-      "Hindi na-refresh ang detalye ng insidente",
+    "incident.refreshErrorTitle": "Hindi na-refresh ang detalye ng insidente",
     "incident.refreshErrorHelp":
       "Mananatiling nakikita ang huling na-load na impormasyon. Subukan muli upang makuha ang pinakabagong update ng BFP.",
     "incident.numberFallback": "Insidente #{id}",
@@ -981,8 +873,7 @@ const messages = {
     "incident.loadErrorTitle": "Hindi ma-load ang insidente",
     "incident.loadErrorFallback":
       "Hindi ma-load ang detalye ng insidente. Subukan muli.",
-    "incident.callConfirmTitle":
-      "Tawagan ang tumutugong istasyon?",
+    "incident.callConfirmTitle": "Tawagan ang tumutugong istasyon?",
     "incident.callConfirmDescription":
       "Kumpirmahin upang buksan ang phone service ng iyong device at tawagan ang {station} sa {number}.",
     "incident.callConfirmButton": "Magpatuloy sa pagtawag",
@@ -1034,12 +925,7 @@ const messages = {
 const route = useRoute();
 const router = useRouter();
 
-const {
-  theme,
-  toggleTheme,
-  compactLayout,
-  reducedMotion,
-} = useTheme();
+const { theme, toggleTheme, compactLayout, reducedMotion } = useTheme();
 
 const { t, locale } = useI18n(messages);
 const { user } = useAuth();
@@ -1061,53 +947,31 @@ const notice = reactive({
 let unsubscribeRealtime = null;
 
 const timelineEvents = computed(() => {
-  const events = Array.isArray(
-    incident.value?.status_history,
-  )
+  const events = Array.isArray(incident.value?.status_history)
     ? [...incident.value.status_history]
     : [];
 
-  return events.sort(
-    (a, b) =>
-      eventTimestamp(b) -
-      eventTimestamp(a),
-  );
+  return events.sort((a, b) => eventTimestamp(b) - eventTimestamp(a));
 });
 
 const timelineTotalPages = computed(() =>
-  Math.max(
-    1,
-    Math.ceil(
-      timelineEvents.value.length /
-        TIMELINE_PER_PAGE,
-    ),
-  ),
+  Math.max(1, Math.ceil(timelineEvents.value.length / TIMELINE_PER_PAGE)),
 );
 
 const pagedTimelineEvents = computed(() => {
-  const start =
-    (timelinePage.value - 1) *
-    TIMELINE_PER_PAGE;
+  const start = (timelinePage.value - 1) * TIMELINE_PER_PAGE;
 
-  return timelineEvents.value.slice(
-    start,
-    start + TIMELINE_PER_PAGE,
-  );
+  return timelineEvents.value.slice(start, start + TIMELINE_PER_PAGE);
 });
 
 const timelinePageStart = computed(() =>
   timelineEvents.value.length
-    ? (timelinePage.value - 1) *
-        TIMELINE_PER_PAGE +
-      1
+    ? (timelinePage.value - 1) * TIMELINE_PER_PAGE + 1
     : 0,
 );
 
 const timelinePageEnd = computed(() =>
-  Math.min(
-    timelinePage.value * TIMELINE_PER_PAGE,
-    timelineEvents.value.length,
-  ),
+  Math.min(timelinePage.value * TIMELINE_PER_PAGE, timelineEvents.value.length),
 );
 
 watch(timelineTotalPages, (total) => {
@@ -1169,12 +1033,8 @@ const mapItems = computed(() => {
 
 const callConfirmDescription = computed(() =>
   t("incident.callConfirmDescription", {
-    station:
-      incident.value?.station?.name ||
-      t("incident.respondingStation"),
-    number:
-      incident.value?.station?.contact_number ||
-      "—",
+    station: incident.value?.station?.name || t("incident.respondingStation"),
+    number: incident.value?.station?.contact_number || "—",
   }),
 );
 
@@ -1183,17 +1043,11 @@ function showError(error) {
     open: true,
     variant: "error",
     title: t("incident.loadErrorTitle"),
-    message: firstApiError(
-      error,
-      t("incident.loadErrorFallback"),
-    ),
+    message: firstApiError(error, t("incident.loadErrorFallback")),
   });
 }
 
-async function requestIncident({
-  initial = false,
-  silent = false,
-} = {}) {
+async function requestIncident({ initial = false, silent = false } = {}) {
   if (initial) {
     initialLoading.value = true;
   } else if (!silent) {
@@ -1201,9 +1055,7 @@ async function requestIncident({
   }
 
   try {
-    const data = await fetchCitizenIncident(
-      route.params.id,
-    );
+    const data = await fetchCitizenIncident(route.params.id);
 
     incident.value = data?.incident || null;
     loadError.value = !incident.value;
@@ -1211,13 +1063,7 @@ async function requestIncident({
     if (incident.value) {
       timelinePage.value = Math.min(
         timelinePage.value,
-        Math.max(
-          1,
-          Math.ceil(
-            timelineEvents.value.length /
-              TIMELINE_PER_PAGE,
-          ),
-        ),
+        Math.max(1, Math.ceil(timelineEvents.value.length / TIMELINE_PER_PAGE)),
       );
     }
   } catch (error) {
@@ -1260,8 +1106,7 @@ function askCallStation() {
 }
 
 function callStation({ close } = {}) {
-  const number =
-    incident.value?.station?.contact_number;
+  const number = incident.value?.station?.contact_number;
 
   if (!number) {
     close?.();
@@ -1286,30 +1131,28 @@ function statusLabel(value) {
   const key = normalizeKey(value, "verified");
   const translated = t(`status.${key}`);
 
-  return translated === `status.${key}`
-    ? humanize(value)
-    : translated;
+  return translated === `status.${key}` ? humanize(value) : translated;
 }
 
 function statusTone(value) {
-  return {
-    verified: "status-green",
-    assigned: "status-yellow",
-    responding: "status-orange",
-    on_scene: "status-red",
-    contained: "status-blue",
-    resolved: "status-green",
-    cancelled: "status-red",
-  }[normalizeKey(value)] || "status-gray";
+  return (
+    {
+      verified: "status-green",
+      assigned: "status-yellow",
+      responding: "status-orange",
+      on_scene: "status-red",
+      contained: "status-blue",
+      resolved: "status-green",
+      cancelled: "status-red",
+    }[normalizeKey(value)] || "status-gray"
+  );
 }
 
 function incidentTypeLabel(value) {
   const key = normalizeKey(value, "other");
   const translated = t(`type.${key}`);
 
-  return translated === `type.${key}`
-    ? humanize(value)
-    : translated;
+  return translated === `type.${key}` ? humanize(value) : translated;
 }
 
 function priorityLabel(value) {
@@ -1318,9 +1161,7 @@ function priorityLabel(value) {
   const key = normalizeKey(value);
   const translated = t(`priority.${key}`);
 
-  return translated === `priority.${key}`
-    ? humanize(value)
-    : translated;
+  return translated === `priority.${key}` ? humanize(value) : translated;
 }
 
 function severityLabel(value) {
@@ -1329,9 +1170,7 @@ function severityLabel(value) {
   const key = normalizeKey(value);
   const translated = t(`severity.${key}`);
 
-  return translated === `severity.${key}`
-    ? humanize(value)
-    : translated;
+  return translated === `severity.${key}` ? humanize(value) : translated;
 }
 
 function normalizedEventStatus(event) {
@@ -1349,18 +1188,12 @@ function normalizedTimelineKind(event) {
   const status = normalizedEventStatus(event);
 
   if (
-    ["resolved", "completed", "closed"].some(
-      (item) => status.includes(item),
-    )
+    ["resolved", "completed", "closed"].some((item) => status.includes(item))
   ) {
     return "resolved";
   }
 
-  if (
-    ["contained", "under_control"].some(
-      (item) => status.includes(item),
-    )
-  ) {
+  if (["contained", "under_control"].some((item) => status.includes(item))) {
     return "contained";
   }
 
@@ -1369,33 +1202,25 @@ function normalizedTimelineKind(event) {
   }
 
   if (
-    ["responding", "en_route", "dispatch"].some(
-      (item) => status.includes(item),
-    )
+    ["responding", "en_route", "dispatch"].some((item) => status.includes(item))
   ) {
     return "responding";
   }
 
   if (
-    ["assigned", "personnel_assigned"].some(
-      (item) => status.includes(item),
-    )
+    ["assigned", "personnel_assigned"].some((item) => status.includes(item))
   ) {
     return "assigned";
   }
 
   if (
-    ["verified", "confirmed", "approved"].some(
-      (item) => status.includes(item),
-    )
+    ["verified", "confirmed", "approved"].some((item) => status.includes(item))
   ) {
     return "verified";
   }
 
   if (
-    ["rejected", "cancelled", "canceled"].some(
-      (item) => status.includes(item),
-    )
+    ["rejected", "cancelled", "canceled"].some((item) => status.includes(item))
   ) {
     return "cancelled";
   }
@@ -1404,18 +1229,11 @@ function normalizedTimelineKind(event) {
 }
 
 function eventTimestamp(event) {
-  const value =
-    event?.occurred_at ||
-    event?.created_at ||
-    event?.updated_at;
+  const value = event?.occurred_at || event?.created_at || event?.updated_at;
 
-  const timestamp = new Date(
-    value || 0,
-  ).getTime();
+  const timestamp = new Date(value || 0).getTime();
 
-  return Number.isNaN(timestamp)
-    ? 0
-    : timestamp;
+  return Number.isNaN(timestamp) ? 0 : timestamp;
 }
 
 function eventTone(event) {
@@ -1424,9 +1242,7 @@ function eventTone(event) {
   if (kind === "resolved") return "success";
   if (kind === "contained") return "contained";
 
-  if (
-    ["responding", "on_scene"].includes(kind)
-  ) {
+  if (["responding", "on_scene"].includes(kind)) {
     return "response";
   }
 
@@ -1448,9 +1264,7 @@ function eventIcon(event) {
   if (kind === "verified") return FileCheck2;
   if (kind === "cancelled") return FileWarning;
 
-  if (
-    normalizedEventStatus(event).includes("review")
-  ) {
+  if (normalizedEventStatus(event).includes("review")) {
     return TimerReset;
   }
 
@@ -1473,9 +1287,7 @@ function eventTitle(event) {
 }
 
 function eventStatus(event) {
-  return statusLabel(
-    normalizedTimelineKind(event),
-  );
+  return statusLabel(normalizedTimelineKind(event));
 }
 
 function eventDescription(event) {
@@ -1492,14 +1304,9 @@ function eventDescription(event) {
   }
 
   const kind = normalizedTimelineKind(event);
-  const translated = t(
-    `timeline.${kind}.description`,
-  );
+  const translated = t(`timeline.${kind}.description`);
 
-  if (
-    translated !==
-    `timeline.${kind}.description`
-  ) {
+  if (translated !== `timeline.${kind}.description`) {
     return translated;
   }
 
@@ -1507,20 +1314,13 @@ function eventDescription(event) {
 }
 
 function humanize(value) {
-  if (
-    value === null ||
-    value === undefined ||
-    value === ""
-  ) {
+  if (value === null || value === undefined || value === "") {
     return t("incident.notAvailable");
   }
 
   return String(value)
     .replace(/[_-]+/g, " ")
-    .replace(
-      /\b\w/g,
-      (letter) => letter.toUpperCase(),
-    );
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function formatLocalizedDateTime(value) {
@@ -1534,10 +1334,17 @@ function formatLocalizedDateTime(value) {
     return t("incident.notAvailable");
   }
 
-  return new Intl.DateTimeFormat(locale.value, {
-    dateStyle: "medium",
-    timeStyle: "short",
+  const datePart = new Intl.DateTimeFormat(locale.value, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
   }).format(date);
+  const timePart = new Intl.DateTimeFormat(locale.value, {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+
+  return `${datePart}, ${timePart}`;
 }
 
 function relativeTime(value) {
@@ -1584,23 +1391,16 @@ function relativeTime(value) {
 onMounted(async () => {
   await loadIncident();
 
-  unsubscribeRealtime = subscribeUser(
-    user.value?.id,
-    {
-      onNotification: ({ notification }) => {
-        if (
-          Number(
-            notification?.data?.incident_id,
-          ) === Number(route.params.id)
-        ) {
-          requestIncident({
-            initial: false,
-            silent: true,
-          });
-        }
-      },
+  unsubscribeRealtime = subscribeUser(user.value?.id, {
+    onNotification: ({ notification }) => {
+      if (Number(notification?.data?.incident_id) === Number(route.params.id)) {
+        requestIncident({
+          initial: false,
+          silent: true,
+        });
+      }
     },
-  );
+  });
 });
 
 onBeforeUnmount(() => {
@@ -1869,11 +1669,7 @@ onBeforeUnmount(() => {
 
 .summary-grid {
   display: grid;
-  grid-template-columns:
-    repeat(
-      auto-fit,
-      minmax(min(100%, 220px), 1fr)
-    );
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 0.65rem;
   margin-bottom: 0.9rem;
 }
@@ -1935,11 +1731,7 @@ onBeforeUnmount(() => {
 
 .detail-grid {
   display: grid;
-  grid-template-columns:
-    repeat(
-      auto-fit,
-      minmax(min(100%, 390px), 1fr)
-    );
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
   gap: 0.9rem;
   min-width: 0;
   margin-bottom: 0.9rem;
@@ -2005,11 +1797,7 @@ onBeforeUnmount(() => {
 
 .response-details {
   display: grid;
-  grid-template-columns:
-    repeat(
-      auto-fit,
-      minmax(min(100%, 170px), 1fr)
-    );
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
   gap: 0.55rem;
   margin: 0.75rem 0 0;
 }
@@ -2571,13 +2359,12 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background:
-    linear-gradient(
-      90deg,
-      transparent,
-      rgba(148, 163, 184, 0.16),
-      transparent
-    );
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(148, 163, 184, 0.16),
+    transparent
+  );
   animation: shimmer 1.2s infinite;
 }
 

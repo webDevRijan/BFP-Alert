@@ -19,6 +19,7 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'password_login_enabled',
         'role',
         'phone',
         'address',
@@ -48,6 +49,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'password_login_enabled' => 'boolean',
             'is_active' => 'boolean',
             'last_login_at' => 'datetime',
         ];
@@ -82,6 +84,38 @@ class User extends Authenticatable
     public function socialAccounts(): HasMany
     {
         return $this->hasMany(SocialAccount::class);
+    }
+
+    public function hasLocalPassword(): bool
+    {
+        return (bool) $this->getAttribute('password_login_enabled');
+    }
+
+    public function getHasLocalPasswordAttribute(): bool
+    {
+        return $this->hasLocalPassword();
+    }
+
+    public function getSocialProvidersAttribute(): array
+    {
+        $accounts = $this->relationLoaded('socialAccounts')
+            ? $this->socialAccounts
+            : $this->socialAccounts()->get(['provider']);
+
+        return $accounts
+            ->pluck('provider')
+            ->filter(fn ($provider) => is_string($provider) && $provider !== '')
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    public function getAuthMethodsAttribute(): array
+    {
+        return [
+            'password' => $this->hasLocalPassword(),
+            'social' => $this->social_providers,
+        ];
     }
 
     public function station(): BelongsTo
@@ -189,10 +223,11 @@ class User extends Authenticatable
         }
 
         $targetStation = $stationId ?? ($this->station_id ? (int)$this->station_id : null);
-        return $this->isMunicipalBfpAdministrator()
-            && $targetStation !== null
-            && (int) $this->station_id === (int) $targetStation
-            && Station::query()->whereKey($targetStation)->where('municipal_admin_id',$this->id)->exists();
+        if (!$this->isMunicipalBfpAdministrator() || $targetStation === null) {
+            return false;
+        }
+
+        return (int) $this->station_id === (int) $targetStation;
     }
 
     public function isSystemAdministrator(): bool

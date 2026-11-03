@@ -36,6 +36,14 @@
   --radius-lg: 12px;
   --radius-xl: 16px;
 
+  /* ===== BFP-ALERT SCROLLBAR TOKENS ===== */
+  --scrollbar-size: 12px;
+  --scrollbar-track: #eef0f3;
+  --scrollbar-thumb: #ef4444;
+  --scrollbar-thumb-hover: #f87171;
+  --scrollbar-thumb-active: #dc2626;
+  --scrollbar-thumb-border: #eef0f3;
+
   font-family:
     -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu",
     "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
@@ -74,6 +82,12 @@
   --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.3);
   --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.4);
 
+  --scrollbar-track: #202936;
+  --scrollbar-thumb: #f05252;
+  --scrollbar-thumb-hover: #ff6b6b;
+  --scrollbar-thumb-active: #dc2626;
+  --scrollbar-thumb-border: #202936;
+
   color-scheme: dark;
 }
 
@@ -101,6 +115,57 @@ body {
   flex-direction: column;
   min-height: 100vh;
   background-color: var(--bg-primary);
+}
+
+/* ===== CUSTOM BFP-ALERT SCROLLBAR ===== */
+/*
+  Firefox uses scrollbar-width / scrollbar-color.
+  Chromium, Edge, Safari, and other WebKit/Blink browsers use
+  the ::-webkit-scrollbar pseudo-elements below.
+*/
+html,
+body,
+* {
+  scrollbar-width: auto;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+*::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb {
+  min-height: 36px;
+  background: var(--scrollbar-thumb);
+  background-clip: padding-box;
+  border: 2px solid var(--scrollbar-thumb-border);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background: var(--scrollbar-thumb-active);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: var(--scrollbar-track);
+}
+
+*::-webkit-scrollbar-button {
+  width: 0;
+  height: 0;
+  display: none;
 }
 
 /* ===== TYPOGRAPHY ===== */

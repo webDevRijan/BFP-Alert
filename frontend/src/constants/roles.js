@@ -30,8 +30,10 @@ export const OPERATIONAL_ROLES = Object.freeze([
 ]);
 
 export const VERIFICATION_ROLES = Object.freeze([
+  ROLES.MUNICIPAL_BFP_ADMINISTRATOR,
   ROLES.PROVINCIAL_OPERATIONS_ADMIN,
   ROLES.PROVINCIAL_BFP_ADMINISTRATOR,
+  ROLES.LEGACY_BFP_ADMINISTRATOR,
 ]);
 
 export const DISPATCH_ROLES = VERIFICATION_ROLES;
@@ -47,11 +49,15 @@ export const ADMIN_SIDE_ROLES = Object.freeze([
   ROLES.SYSTEM_ADMINISTRATOR,
 ]);
 
-export function roleLabel(role) { return ROLE_LABELS[role] ?? "Unknown Role"; }
+export function roleLabel(role) {
+  return ROLE_LABELS[role] ?? "Unknown Role";
+}
 export function dashboardForRole(role) {
   if (role === ROLES.CITIZEN) return "/citizen/dashboard";
   if (role === ROLES.SYSTEM_ADMINISTRATOR) return "/admin/users";
   if (OPERATIONAL_ROLES.includes(role)) return "/admin/dashboard";
   return "/";
 }
-export function hasAnyRole(role, allowedRoles=[]) { return allowedRoles.includes(role); }
+export function hasAnyRole(role, allowedRoles = []) {
+  return allowedRoles.includes(role);
+}

@@ -1,0 +1,23 @@
+{
+  "name": "BFP-Alert",
+  "short_name": "BFP-Alert",
+  "description": "Fire incident reporting and response coordination",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#991b1b",
+  "icons": [
+    {
+      "src": "/bfp-alert-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/bfp-alert-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

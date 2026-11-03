@@ -60,6 +60,25 @@
           </div>
         </section>
 
+        <section class="device-save-state" :class="{ offline: !online }" role="status">
+          <WifiOff v-if="!online" :size="18" />
+          <HardDriveDownload v-else :size="18" />
+          <div>
+            <strong>
+              {{ !online ? t("report.offlineTitle") : t("report.deviceSaveTitle") }}
+            </strong>
+            <span>
+              {{
+                !online
+                  ? t("report.offlineHelp")
+                  : savedOnDeviceAt
+                    ? t("report.savedOnDevice")
+                    : t("report.deviceSaveHelp")
+              }}
+            </span>
+          </div>
+        </section>
+
         <form class="report-form" @submit.prevent="confirmSubmit">
           <section class="form-card">
             <div class="section-heading">
@@ -216,18 +235,31 @@
 
               <span
                 class="location-state"
-                :class="{ captured: hasCoordinates }"
+                :class="{ captured: hasReportLocation }"
               >
                 <Navigation :size="13" />
                 {{
                   hasCoordinates
                     ? t("report.locationCaptured")
-                    : t("report.locationRequired")
+                    : hasAdministrativeLocation
+                      ? t("report.locationAreaSelected")
+                      : t("report.locationRequired")
                 }}
               </span>
             </div>
 
-            <div class="picker-shell">
+            <OfflineLocationSelector
+              :locale="locale"
+              v-model:municipality="form.municipality_city"
+              v-model:municipality-code="form.municipality_psgc_code"
+              v-model:barangay="form.barangay"
+              v-model:barangay-code="form.barangay_psgc_code"
+              v-model:landmark="form.landmark"
+              v-model:address="form.address"
+              @update:province="form.province = $event"
+            />
+
+            <div v-if="online" class="picker-shell optional-map">
               <IncidentLocationPicker
                 v-model="location"
                 @location-error="
@@ -239,43 +271,9 @@
                 "
               />
             </div>
-
-            <div class="location-grid">
-              <label class="field">
-                <span class="field-label">
-                  <Map :size="15" />
-                  {{ t("report.barangay") }}
-                </span>
-
-                <input
-                  v-model.trim="form.barangay"
-                  :placeholder="t('report.barangayPlaceholder')"
-                />
-              </label>
-
-              <label class="field">
-                <span class="field-label">
-                  <Landmark :size="15" />
-                  {{ t("report.landmark") }}
-                </span>
-
-                <input
-                  v-model.trim="form.landmark"
-                  :placeholder="t('report.landmarkPlaceholder')"
-                />
-              </label>
-
-              <label class="field full-width">
-                <span class="field-label">
-                  <MapPin :size="15" />
-                  {{ t("report.address") }}
-                </span>
-
-                <input
-                  v-model.trim="form.address"
-                  :placeholder="t('report.addressPlaceholder')"
-                />
-              </label>
+            <div v-else class="offline-map-note" role="status">
+              <WifiOff :size="18" />
+              <div><strong>{{ t("report.offlineMapTitle") }}</strong><span>{{ t("report.offlineMapHelp") }}</span></div>
             </div>
           </section>
 
@@ -507,6 +505,7 @@ import {
   FileWarning,
   Flame,
   Gauge,
+  HardDriveDownload,
   Image as ImageIcon,
   Landmark,
   LoaderCircle,
@@ -526,15 +525,18 @@ import {
   UploadCloud,
   UsersRound,
   Video,
+  WifiOff,
 } from "lucide-vue-next";
 import CitizenLayout from "../layouts/CitizenLayout.vue";
 import PageHeaderBar from "../components/PageHeaderBar.vue";
 import IncidentLocationPicker from "../components/IncidentLocationPicker.vue";
+import OfflineLocationSelector from "../components/OfflineLocationSelector.vue";
 import ConfirmationModal from "../components/ConfirmationModal.vue";
 import NotificationModal from "../components/NotificationModal.vue";
 import { useTheme } from "../composables/useTheme";
 import { useI18n } from "../composables/useI18n";
-import { createCitizenReport } from "../services/reports";
+import { useConnectivity } from "../composables/useConnectivity";
+import { useOfflineReportForm } from "../composables/useOfflineReportForm";
 import { firstApiError } from "../utils/incidentUi";
 import "../styles/bfpTypography.css";
 
@@ -557,6 +559,17 @@ const messages = {
     "report.formTitle": "Send a report to BFP",
     "report.formDescription":
       "Provide only what you can safely observe. BFP personnel will review the report before it becomes an official incident.",
+    "report.offlineTitle": "Offline mode",
+    "report.offlineHelp":
+      "This report is being saved on this device. It has not reached BFP and will be sent only after your connection returns.",
+    "report.deviceSaveTitle": "Device protection active",
+    "report.deviceSaveHelp": "Your progress will be saved privately on this device as you type.",
+    "report.savedOnDevice": "Your latest changes are saved on this device.",
+    "report.localDraftSaved": "Draft saved on this device",
+    "report.localDraftSavedHelp": "This private draft has not been sent to BFP.",
+    "report.queuedTitle": "Report saved for upload",
+    "report.queuedHelp":
+      "This report has not reached BFP yet. It will send automatically when internet access is available.",
     "report.reviewTitle": "Human verification required",
     "report.reviewHelp": "AI may assist review, but BFP makes the decision.",
     "report.stepIncident": "Step 1 · What happened",
@@ -580,10 +593,13 @@ const messages = {
       "Example: Two people may still be inside the house",
     "report.stepLocation": "Step 2 · Where it is",
     "report.location": "Incident location",
-    "report.locationHelp": "Use GPS or select the exact location on the map.",
+    "report.locationHelp": "Select a municipality and barangay. GPS and the map are optional when internet is available.",
     "report.locationCaptured": "Location captured",
+    "report.locationAreaSelected": "Area selected",
     "report.locationRequired": "Location required",
     "report.locationUnavailable": "Location unavailable",
+    "report.offlineMapTitle": "Offline location mode",
+    "report.offlineMapHelp": "The map is unavailable, but the dropdown location and details are saved on this device.",
     "report.barangay": "Barangay",
     "report.barangayPlaceholder": "Barangay name",
     "report.landmark": "Landmark",
@@ -624,7 +640,7 @@ const messages = {
       "Add at least 10 characters describing the incident.",
     "report.locationRequiredTitle": "Location required",
     "report.locationRequiredMessage":
-      "Use GPS or select the incident location on the map.",
+      "Select a municipality and barangay, or use GPS.",
     "report.draftSaved": "Draft saved",
     "report.viewMyReports": "View My Reports",
     "report.draftFailed": "Unable to save draft",
@@ -659,6 +675,17 @@ const messages = {
     "report.formTitle": "Magpadala ng ulat sa BFP",
     "report.formDescription":
       "Ibigay lamang ang ligtas mong namamasdan. Susuriin muna ng tauhan ng BFP ang ulat bago ito maging opisyal na insidente.",
+    "report.offlineTitle": "Offline mode",
+    "report.offlineHelp":
+      "Sine-save ang report sa device. Hindi pa ito natatanggap ng BFP at maipapadala lamang kapag bumalik ang internet.",
+    "report.deviceSaveTitle": "Aktibo ang device protection",
+    "report.deviceSaveHelp": "Pribadong mase-save sa device ang progress habang nagta-type.",
+    "report.savedOnDevice": "Naka-save sa device ang pinakabagong pagbabago.",
+    "report.localDraftSaved": "Naka-save ang draft sa device",
+    "report.localDraftSavedHelp": "Pribadong draft ito at hindi pa naipapadala sa BFP.",
+    "report.queuedTitle": "Naka-save ang report para sa upload",
+    "report.queuedHelp":
+      "Hindi pa natatanggap ng BFP ang report. Awtomatiko itong ipapadala kapag may internet.",
     "report.reviewTitle": "Kailangan ang beripikasyon ng tao",
     "report.reviewHelp": "Maaaring tumulong ang AI, ngunit BFP ang magpapasya.",
     "report.stepIncident": "Hakbang 1 · Ano ang nangyari",
@@ -684,10 +711,13 @@ const messages = {
       "Halimbawa: Maaaring may dalawang tao pa sa loob ng bahay",
     "report.stepLocation": "Hakbang 2 · Nasaan ito",
     "report.location": "Lokasyon ng insidente",
-    "report.locationHelp": "Gamitin ang GPS o piliin ang eksaktong lokasyon sa mapa.",
+    "report.locationHelp": "Piliin ang munisipalidad at barangay. Opsyonal ang GPS at mapa kapag may internet.",
     "report.locationCaptured": "Nakuha ang lokasyon",
+    "report.locationAreaSelected": "Napili ang lugar",
     "report.locationRequired": "Kailangan ang lokasyon",
     "report.locationUnavailable": "Hindi makuha ang lokasyon",
+    "report.offlineMapTitle": "Offline location mode",
+    "report.offlineMapHelp": "Hindi available ang mapa, ngunit naka-save sa device ang napiling lokasyon at mga detalye.",
     "report.barangay": "Barangay",
     "report.barangayPlaceholder": "Pangalan ng barangay",
     "report.landmark": "Palatandaan",
@@ -729,7 +759,7 @@ const messages = {
       "Magdagdag ng hindi bababa sa 10 karakter na naglalarawan sa insidente.",
     "report.locationRequiredTitle": "Kailangan ang lokasyon",
     "report.locationRequiredMessage":
-      "Gamitin ang GPS o piliin ang lokasyon ng insidente sa mapa.",
+      "Piliin ang munisipalidad at barangay, o gamitin ang GPS.",
     "report.draftSaved": "Nai-save ang burador",
     "report.viewMyReports": "Tingnan ang Aking mga Ulat",
     "report.draftFailed": "Hindi ma-save ang burador",
@@ -760,7 +790,8 @@ const {
   reducedMotion,
 } = useTheme();
 
-const { t } = useI18n(messages);
+const { t, locale } = useI18n(messages);
+const { online } = useConnectivity();
 
 const confirmation = ref(false);
 const callConfirmation = ref(false);
@@ -779,8 +810,12 @@ const form = reactive({
   severity_reported: "medium",
   people_at_risk: false,
   people_at_risk_details: "",
+  province: "Oriental Mindoro",
+  municipality_city: "",
+  municipality_psgc_code: "",
   address: "",
   barangay: "",
+  barangay_psgc_code: "",
   landmark: "",
   media: [],
 });
@@ -793,12 +828,38 @@ const notification = reactive({
   primaryAction: null,
 });
 
+const {
+  savedOnDeviceAt,
+  saveDeviceDraft,
+  queueAndSubmit,
+} = useOfflineReportForm({
+  kind: "citizen",
+  form,
+  location,
+  onRestored: () =>
+    notify(
+      "info",
+      t("report.localDraftSaved"),
+      t("report.savedOnDevice"),
+    ),
+  onStorageError: (message) =>
+    notify("error", t("report.draftFailed"), message),
+});
+
 const isBusy = computed(() => busyAction.value !== null);
 
 const hasCoordinates = computed(
   () =>
     location.value?.lat != null &&
     location.value?.lng != null,
+);
+
+const hasAdministrativeLocation = computed(() =>
+  Boolean(form.municipality_city.trim() && form.barangay.trim()),
+);
+
+const hasReportLocation = computed(
+  () => hasCoordinates.value || hasAdministrativeLocation.value,
 );
 
 const fileTotalPages = computed(() =>
@@ -915,7 +976,7 @@ function validForSubmit() {
     return false;
   }
 
-  if (!hasCoordinates.value) {
+  if (!hasReportLocation.value) {
     notify(
       "error",
       t("report.locationRequiredTitle"),
@@ -945,17 +1006,12 @@ async function saveDraft() {
   busyAction.value = "draft";
 
   try {
-    const data = await createCitizenReport({
-      ...form,
-      latitude: location.value?.lat ?? null,
-      longitude: location.value?.lng ?? null,
-      save_as_draft: true,
-    });
+    await saveDeviceDraft();
 
     notify(
       "success",
-      t("report.draftSaved"),
-      data.message,
+      t("report.localDraftSaved"),
+      t("report.localDraftSavedHelp"),
       {
         label: t("report.viewMyReports"),
         onClick: () => router.push("/citizen/my-reports"),
@@ -981,14 +1037,26 @@ async function submit({ close }) {
   busyAction.value = "submit";
 
   try {
-    const data = await createCitizenReport({
-      ...form,
-      latitude: location.value.lat,
-      longitude: location.value.lng,
-      save_as_draft: false,
-    });
+    const result = await queueAndSubmit();
 
     close();
+
+    if (!result.synced) {
+      notify(
+        result.failed ? "error" : "warning",
+        result.failed ? t("report.submitFailed") : t("report.queuedTitle"),
+        result.failed
+          ? firstApiError(result.error, t("report.submitFailedFallback"))
+          : t("report.queuedHelp"),
+        {
+          label: t("report.viewMyReports"),
+          onClick: () => router.push("/citizen/my-reports"),
+        },
+      );
+      return;
+    }
+
+    const data = result.data;
 
     notify(
       "success",
@@ -1038,6 +1106,9 @@ async function submit({ close }) {
   margin: 0 auto;
   padding: 1.35rem clamp(1rem, 2.4vw, 1.6rem) 2.5rem;
 }
+
+.device-save-state{display:flex;align-items:flex-start;gap:.55rem;margin-bottom:.9rem;padding:.7rem .8rem;border:1px solid rgba(22,163,74,.22);border-radius:.8rem;background:rgba(22,163,74,.05)}
+.device-save-state>svg{flex:0 0 auto;color:#16a34a}.device-save-state div{min-width:0}.device-save-state strong,.device-save-state span{display:block}.device-save-state strong{font-size:var(--bfp-font-label);color:var(--text-primary)}.device-save-state span{margin-top:.08rem;color:var(--text-secondary);font-size:var(--bfp-font-meta);line-height:1.42}.device-save-state.offline{border-color:rgba(220,38,38,.28);background:rgba(220,38,38,.055)}.device-save-state.offline>svg{color:#dc2626}
 
 .emergency-card,
 .intro-card,
@@ -1479,6 +1550,12 @@ async function submit({ close }) {
   border-radius: 0.8rem;
   background: var(--bg-primary);
 }
+
+.optional-map { margin-top: 0.8rem; }
+.offline-map-note { display: flex; align-items: flex-start; gap: 0.62rem; margin-top: 0.8rem; padding: 0.78rem; border: 1px solid rgba(217, 119, 6, 0.25); border-radius: 0.78rem; background: rgba(217, 119, 6, 0.06); color: var(--text-secondary); font-size: var(--bfp-font-meta); line-height: 1.45; }
+.offline-map-note svg { flex: 0 0 auto; color: #d97706; }
+.offline-map-note strong, .offline-map-note span { display: block; }
+.offline-map-note strong { color: var(--text-primary); }
 
 .upload-zone {
   display: flex;

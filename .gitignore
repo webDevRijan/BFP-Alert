@@ -1,0 +1,36 @@
+﻿# Environment files and secrets
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+
+# Dependencies and virtual environments
+**/node_modules/
+**/vendor/
+**/.venv/
+.venv/
+
+# Build outputs
+**/dist/
+**/build/
+
+# Python cache files
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+
+# Windows shortcuts
+*.lnk
+
+# Laravel runtime files
+/backend/storage/logs/*
+/backend/storage/framework/cache/*
+/backend/storage/framework/sessions/*
+/backend/storage/framework/views/*
+/backend/bootstrap/cache/*.php
+
+# Private uploads and temporary files
+/backend/storage/app/private/*
+!/backend/storage/app/private/.gitignore

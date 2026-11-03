@@ -28,6 +28,9 @@ return [
     |
     */
 
+    'announcement_media_disk' => env('ANNOUNCEMENT_MEDIA_DISK', 'public'),
+    'report_media_disk' => env('REPORT_MEDIA_DISK', 'local'),
+
     'disks' => [
 
         'local' => [
@@ -45,6 +48,31 @@ return [
             'visibility' => 'public',
             'throw' => false,
             'report' => false,
+        ],
+
+        'r2_announcements' => [
+            'driver' => 's3',
+            'key' => env('R2_ACCESS_KEY_ID'),
+            'secret' => env('R2_SECRET_ACCESS_KEY'),
+            'region' => 'auto',
+            'bucket' => env('R2_ANNOUNCEMENTS_BUCKET'),
+            'url' => env('R2_ANNOUNCEMENTS_URL'),
+            'endpoint' => env('R2_ENDPOINT'),
+            'use_path_style_endpoint' => false,
+            'throw' => true,
+            'report' => true,
+        ],
+
+        'r2_report_media' => [
+            'driver' => 's3',
+            'key' => env('R2_ACCESS_KEY_ID'),
+            'secret' => env('R2_SECRET_ACCESS_KEY'),
+            'region' => 'auto',
+            'bucket' => env('R2_REPORT_MEDIA_BUCKET'),
+            'endpoint' => env('R2_ENDPOINT'),
+            'use_path_style_endpoint' => false,
+            'throw' => true,
+            'report' => true,
         ],
 
         's3' => [

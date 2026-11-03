@@ -26,7 +26,21 @@ class AiAssessmentController extends Controller
         $query = ReportAiAssessment::query()
             ->where('is_current', true)
             ->with([
-                'report' => fn ($reportQuery) => $reportQuery->with('media'),
+                'report' => function ($reportQuery) {
+                    $reportQuery
+                        ->select([
+                            'id',
+                            'reference_number',
+                            'title',
+                            'incident_type',
+                            'severity_reported',
+                            'verification_status',
+                            'submitted_at',
+                            'barangay',
+                            'address',
+                        ])
+                        ->withCount('media');
+                },
             ]);
 
         $this->applyFilters($query, $request);
@@ -34,45 +48,68 @@ class AiAssessmentController extends Controller
         match ($request->string('sort')->toString()) {
             'confidence_high' => $query
                 ->orderByRaw('overall_confidence IS NULL')
-                ->orderByDesc('overall_confidence'),
+                ->orderByDesc('overall_confidence')
+                ->latest('updated_at')
+                ->latest('id'),
             'confidence_low' => $query
                 ->orderByRaw('overall_confidence IS NULL')
-                ->orderBy('overall_confidence'),
-            default => $query->latest('updated_at'),
+                ->orderBy('overall_confidence')
+                ->latest('updated_at')
+                ->latest('id'),
+            default => $query
+                ->latest('updated_at')
+                ->latest('id'),
         };
 
         $perPage = min(max((int) $request->input('per_page', 20), 5), 100);
-        $page = $query->paginate($perPage);
+        $page = $query->paginate($perPage)->withQueryString();
 
         $counts = ReportAiAssessment::query()
             ->where('is_current', true)
-            ->selectRaw('status, COUNT(*) as total')
-            ->groupBy('status')
-            ->pluck('total', 'status')
-            ->map(fn ($value) => (int) $value)
-            ->all();
-
-        $currentBase = ReportAiAssessment::query()
-            ->where('is_current', true);
+            ->selectRaw(
+                <<<'SQL'
+COUNT(*) AS total,
+SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS queued,
+SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS processing,
+SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS completed,
+SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS no_visual_evidence,
+SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS model_unavailable,
+SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS failed
+SQL,
+                [
+                    ReportAiAssessment::STATUS_QUEUED,
+                    ReportAiAssessment::STATUS_PROCESSING,
+                    ReportAiAssessment::STATUS_COMPLETED,
+                    ReportAiAssessment::STATUS_NO_VISUAL_EVIDENCE,
+                    ReportAiAssessment::STATUS_MODEL_UNAVAILABLE,
+                    ReportAiAssessment::STATUS_FAILED,
+                ],
+            )
+            ->first();
 
         return response()->json([
-            'assessments' => ReportAiAssessmentResource::collection(
-                $page->getCollection()
-            )->resolve($request),
+            'generated_at' => now()->toIso8601String(),
+            'assessments' => $page->getCollection()
+                ->map(fn (ReportAiAssessment $assessment) =>
+                    $this->serializeQueueAssessment($assessment)
+                )
+                ->values(),
             'meta' => [
                 'current_page' => $page->currentPage(),
                 'last_page' => $page->lastPage(),
                 'per_page' => $page->perPage(),
                 'total' => $page->total(),
+                'from' => $page->firstItem(),
+                'to' => $page->lastItem(),
             ],
             'counts' => [
-                'total' => (clone $currentBase)->count(),
-                'queued' => $counts[ReportAiAssessment::STATUS_QUEUED] ?? 0,
-                'processing' => $counts[ReportAiAssessment::STATUS_PROCESSING] ?? 0,
-                'completed' => $counts[ReportAiAssessment::STATUS_COMPLETED] ?? 0,
-                'no_visual_evidence' => $counts[ReportAiAssessment::STATUS_NO_VISUAL_EVIDENCE] ?? 0,
-                'model_unavailable' => $counts[ReportAiAssessment::STATUS_MODEL_UNAVAILABLE] ?? 0,
-                'failed' => $counts[ReportAiAssessment::STATUS_FAILED] ?? 0,
+                'total' => (int) ($counts->total ?? 0),
+                'queued' => (int) ($counts->queued ?? 0),
+                'processing' => (int) ($counts->processing ?? 0),
+                'completed' => (int) ($counts->completed ?? 0),
+                'no_visual_evidence' => (int) ($counts->no_visual_evidence ?? 0),
+                'model_unavailable' => (int) ($counts->model_unavailable ?? 0),
+                'failed' => (int) ($counts->failed ?? 0),
             ],
         ]);
     }
@@ -82,8 +119,7 @@ class AiAssessmentController extends Controller
         ReportAiAssessment $assessment,
     ): JsonResponse {
         $assessment->load([
-            'report.media',
-            'requester',
+            'report',
             'evidenceResults.media',
         ]);
 
@@ -195,5 +231,50 @@ class AiAssessmentController extends Controller
                 });
             });
         }
+    }
+
+    private function serializeQueueAssessment(
+        ReportAiAssessment $assessment,
+    ): array {
+        $report = $assessment->report;
+
+        return [
+            'id' => $assessment->id,
+            'report_id' => $assessment->report_id,
+            'status' => $assessment->status,
+            'overall_confidence' => $assessment->overall_confidence,
+            'fire_confidence' => $assessment->fire_confidence,
+            'smoke_confidence' => $assessment->smoke_confidence,
+            'suggested_priority' => $assessment->suggested_priority,
+            'evidence_count' => (int) ($assessment->evidence_count ?? 0),
+            'positive_evidence_count' => (int) ($assessment->positive_evidence_count ?? 0),
+            'analysis_summary' => $assessment->analysis_summary,
+            'error' => $assessment->error_code || $assessment->error_message
+                ? [
+                    'code' => $assessment->error_code,
+                    'message' => $assessment->error_message,
+                ]
+                : null,
+            'started_at' => $assessment->started_at?->toISOString(),
+            'completed_at' => $assessment->completed_at?->toISOString(),
+            'processing_time_ms' => $assessment->processing_time_ms,
+            'updated_at' => $assessment->updated_at?->toISOString(),
+            'report' => $report
+                ? [
+                    'id' => $report->id,
+                    'reference_number' => $report->reference_number,
+                    'title' => $report->title,
+                    'incident_type' => $report->incident_type,
+                    'severity_reported' => $report->severity_reported,
+                    'verification_status' => $report->verification_status,
+                    'submitted_at' => $report->submitted_at?->toISOString(),
+                    'location' => [
+                        'barangay' => $report->barangay,
+                        'address' => $report->address,
+                    ],
+                    'media_count' => (int) ($report->media_count ?? 0),
+                ]
+                : null,
+        ];
     }
 }

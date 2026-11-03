@@ -23,7 +23,9 @@ class DashboardController extends Controller
         $user=$request->user();
         $recent=Report::query()->operational()->with(['media','reviewer','decisionMaker','currentAiAssessment'])->latest('submitted_at')->limit(6)->get();
         $activeQuery=Incident::query()->active()->with(['station','assignments.personnel','stationAssignments.station','dispatchClaimOwner'])->latest('updated_at');
-        if (!$user->canCoordinateProvincialDispatch() && $user->station_id) {
+        if ($user->isBfpPersonnel() && $user->station_id) {
+            $activeQuery->where(fn($q)=>$q->where('station_id',$user->station_id)->orWhereHas('stationAssignments',fn($a)=>$a->where('station_id',$user->station_id)));
+        } elseif (!$user->canCoordinateProvincialDispatch() && $user->station_id) {
             $activeQuery->where(fn($q)=>$q->where('station_id',$user->station_id)->orWhereHas('stationAssignments',fn($a)=>$a->where('station_id',$user->station_id))->orWhereHas('assignments',fn($a)=>$a->where('user_id',$user->id)));
         }
         $active=$activeQuery->limit(20)->get();

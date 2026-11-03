@@ -2,20 +2,32 @@
   <div class="location-picker-shell">
     <div ref="mapEl" class="location-picker-map"></div>
 
-    <div class="location-picker-help">
+    <div
+      class="location-picker-help"
+      :class="{ 'without-current-location': !showCurrentLocation }"
+    >
       <div>
         <MapPin :size="15" />
-        <span>Click the map or drag the red pin to the exact incident location.</span>
+        <span>{{ copy.mapHelp }}</span>
       </div>
-      <button type="button" :disabled="locating" @click="useCurrentLocation">
+
+      <button
+        v-if="showCurrentLocation"
+        type="button"
+        :disabled="locating"
+        @click="useCurrentLocation"
+      >
         <Navigation :size="16" />
-        {{ locating ? "Locating..." : "Use Current Location" }}
+        {{ locating ? copy.locating : copy.useCurrentLocation }}
       </button>
     </div>
 
     <div v-if="hasCoordinates" class="coordinate-strip">
-      <span>Selected coordinates</span>
-      <strong>{{ Number(modelValue.lat).toFixed(5) }}, {{ Number(modelValue.lng).toFixed(5) }}</strong>
+      <span>{{ copy.selectedCoordinates }}</span>
+      <strong>
+        {{ Number(modelValue.lat).toFixed(5) }},
+        {{ Number(modelValue.lng).toFixed(5) }}
+      </strong>
     </div>
   </div>
 </template>
@@ -28,13 +40,48 @@ import { MapPin, Navigation } from "lucide-vue-next";
 
 const props = defineProps({
   modelValue: { type: Object, default: () => ({ lat: null, lng: null }) },
-  center: { type: Object, default: () => ({ lat: 13.3233, lng: 121.3028 }) },
+  center: { type: Object, default: () => ({ lat: 13.0, lng: 121.4 }) },
+  showCurrentLocation: { type: Boolean, default: true },
+  locale: { type: String, default: "en-PH" },
 });
 
 const emit = defineEmits(["update:modelValue", "location-error"]);
 const mapEl = ref(null);
 const locating = ref(false);
-const hasCoordinates = computed(() => props.modelValue?.lat != null && props.modelValue?.lng != null);
+const hasCoordinates = computed(
+  () => props.modelValue?.lat != null && props.modelValue?.lng != null,
+);
+
+const pickerMessages = {
+  en: {
+    mapHelp: "Click the map or drag the red pin to the exact incident location.",
+    locating: "Locating...",
+    useCurrentLocation: "Use Current Location",
+    selectedCoordinates: "Selected coordinates",
+    popupTitle: "Selected incident location",
+    popupHelp: "Drag the pin to fine-tune the position.",
+    geolocationUnsupported: "Geolocation is not supported by this browser.",
+    geolocationFailed: "Unable to get your current location.",
+  },
+  fil: {
+    mapHelp: "I-click ang mapa o i-drag ang pulang pin sa eksaktong lokasyon ng insidente.",
+    locating: "Hinahanap...",
+    useCurrentLocation: "Gamitin ang Kasalukuyang Lokasyon",
+    selectedCoordinates: "Napiling coordinates",
+    popupTitle: "Napiling lokasyon ng insidente",
+    popupHelp: "I-drag ang pin para mas eksaktong maitama ang posisyon.",
+    geolocationUnsupported: "Hindi suportado ng browser na ito ang geolocation.",
+    geolocationFailed: "Hindi makuha ang iyong kasalukuyang lokasyon.",
+  },
+};
+
+const copy = computed(() =>
+  pickerMessages[
+    String(props.locale || "en").toLowerCase().startsWith("fil")
+      ? "fil"
+      : "en"
+  ],
+);
 
 let map = null;
 let marker = null;
@@ -57,15 +104,36 @@ function selectedPinIcon() {
 }
 
 function validCoordinates(lat, lng) {
-  return Number.isFinite(Number(lat)) && Number.isFinite(Number(lng));
+  if (
+    lat === null ||
+    lat === undefined ||
+    lat === "" ||
+    lng === null ||
+    lng === undefined ||
+    lng === ""
+  ) {
+    return false;
+  }
+
+  const latitude = Number(lat);
+  const longitude = Number(lng);
+
+  return (
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    longitude >= -180 &&
+    longitude <= 180
+  );
 }
 
 function popupHtml(lat, lng) {
   return `
     <div class="bfp-location-popup">
-      <strong>Selected incident location</strong>
+      <strong>${copy.value.popupTitle}</strong>
       <span>${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}</span>
-      <small>Drag the pin to fine-tune the position.</small>
+      <small>${copy.value.popupHelp}</small>
     </div>
   `;
 }
@@ -78,7 +146,7 @@ function setMarker(lat, lng, move = false, openPopup = false) {
       icon: selectedPinIcon(),
       draggable: true,
       riseOnHover: true,
-      title: "Selected incident location",
+      title: copy.value.popupTitle,
     }).addTo(map);
 
     marker.on("dragend", () => {
@@ -96,8 +164,10 @@ function setMarker(lat, lng, move = false, openPopup = false) {
 }
 
 function useCurrentLocation() {
+  if (!props.showCurrentLocation) return;
+
   if (!navigator.geolocation) {
-    emit("location-error", "Geolocation is not supported by this browser.");
+    emit("location-error", copy.value.geolocationUnsupported);
     return;
   }
 
@@ -110,7 +180,7 @@ function useCurrentLocation() {
       locating.value = false;
     },
     (error) => {
-      emit("location-error", error.message || "Unable to get your current location.");
+      emit("location-error", error.message || copy.value.geolocationFailed);
       locating.value = false;
     },
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
@@ -127,11 +197,19 @@ onMounted(async () => {
     ? Number(props.modelValue.lng)
     : props.center.lng;
 
+  const hasInitialSelection = validCoordinates(
+    props.modelValue?.lat,
+    props.modelValue?.lng,
+  );
+
   map = L.map(mapEl.value, {
     zoomControl: true,
     attributionControl: true,
     scrollWheelZoom: false,
-  }).setView([initialLat, initialLng], 14);
+  }).setView(
+    [initialLat, initialLng],
+    hasInitialSelection ? 14 : 10,
+  );
 
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
@@ -241,6 +319,10 @@ onBeforeUnmount(() => {
   color: var(--text-secondary);
   font-size: 0.76rem;
 }
+
+.location-picker-help.without-current-location {
+  justify-content: flex-start;
+}
 .location-picker-help > div svg { flex: 0 0 auto; color: #dc2626; }
 
 .location-picker-help button {
@@ -287,8 +369,9 @@ onBeforeUnmount(() => {
 [data-theme="dark"] .location-picker-shell .leaflet-popup-tip { background: #f8fafc; }
 
 @media (max-width: 620px) {
-  .location-picker-map { height: 290px; }
+  .location-picker-map { height: 285px; }
   .location-picker-help { align-items: stretch; flex-direction: column; }
+  .location-picker-help.without-current-location { padding-block: 0.65rem; }
   .location-picker-help button { width: 100%; }
   .coordinate-strip { align-items: flex-start; flex-direction: column; gap: 0.2rem; }
 }

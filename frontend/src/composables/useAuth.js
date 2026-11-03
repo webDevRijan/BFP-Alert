@@ -6,30 +6,34 @@ import {
   hasAnyRole,
   roleLabel,
 } from "../constants/roles";
+import {
+  AUTH_SESSION_CHANGED_EVENT,
+  clearStoredSession,
+  getStoredToken,
+  readStoredSession,
+  replaceStoredUser,
+} from "../services/session";
 
-const user = ref(null);
+const user = ref(readStoredSession().user);
 
-function loadStoredUser() {
-  const saved = localStorage.getItem("user");
-
-  if (!saved) {
-    user.value = null;
-    return;
-  }
-
-  try {
-    user.value = JSON.parse(saved);
-  } catch {
-    localStorage.removeItem("user");
-    localStorage.removeItem("token");
-    user.value = null;
-  }
+function syncStoredSession() {
+  user.value = readStoredSession().user;
 }
 
-loadStoredUser();
+if (typeof window !== "undefined") {
+  window.addEventListener(AUTH_SESSION_CHANGED_EVENT, (event) => {
+    user.value = event.detail?.user ?? null;
+  });
+
+  window.addEventListener("storage", (event) => {
+    if (event.key === "token" || event.key === "user" || event.key === null) {
+      syncStoredSession();
+    }
+  });
+}
 
 const isAuthenticated = computed(() =>
-  Boolean(user.value && localStorage.getItem("token")),
+  Boolean(user.value && getStoredToken()),
 );
 const userRole = computed(() => user.value?.role ?? ROLES.GUEST);
 const userRoleLabel = computed(() => roleLabel(userRole.value));
@@ -41,24 +45,29 @@ const isAdminSideUser = computed(() =>
 
 export function useAuth() {
   const login = (userData) => {
+    if (!replaceStoredUser(userData)) {
+      user.value = null;
+      return false;
+    }
+
     user.value = userData;
-    localStorage.setItem("user", JSON.stringify(userData));
+    return true;
   };
 
   const logout = () => {
-    user.value = null;
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+    clearStoredSession();
   };
 
   const setUser = (userData) => {
-    user.value = userData;
-
     if (userData) {
-      localStorage.setItem("user", JSON.stringify(userData));
+      if (!replaceStoredUser(userData)) return false;
+      user.value = userData;
     } else {
-      localStorage.removeItem("user");
+      clearStoredSession();
+      user.value = null;
     }
+
+    return true;
   };
 
   const hasRole = (role) => userRole.value === role;

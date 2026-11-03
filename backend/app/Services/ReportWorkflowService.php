@@ -6,11 +6,15 @@ use App\Events\OperationsIncidentUpdated;
 use App\Events\OperationsReportUpdated;
 use App\Events\PublicIncidentUpdated;
 use App\Models\Incident;
+use App\Models\IncidentAssignment;
+use App\Models\IncidentStationAssignment;
 use App\Models\IncidentStatusHistory;
 use App\Models\Report;
 use App\Models\ReportMedia;
 use App\Models\ReportStatusHistory;
 use App\Models\User;
+use App\Support\Roles;
+use App\Models\Station;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -25,6 +29,7 @@ class ReportWorkflowService
         private readonly UserNotificationService $notifications,
         private readonly RealtimeService $realtime,
         private readonly AiAssessmentService $aiAssessments,
+        private readonly ReportLocationGeocoder $locationGeocoder,
     ) {
     }
 
@@ -35,16 +40,60 @@ class ReportWorkflowService
         bool $draft = false,
         ?User $actor = null,
     ): Report {
-        $actor ??= $reporter;
+            $actor ??= $reporter;
 
-        $report = DB::transaction(function () use ($request, $data, $reporter, $draft, $actor) {
+            $source = $data['source'] ?? ($reporter ? 'citizen' : 'guest');
+            $stationId = null;
+
+            if ($actor?->isMunicipalBfpAdministrator()) {
+                $allowedExternalSources = [
+                    '911',
+                    'station_call',
+                    'radio',
+                    'walk_in',
+                    'barangay_official',
+                    'agency',
+                    'bfp_manual',
+                ];
+
+                abort_unless(
+                    in_array($source, $allowedExternalSources, true),
+                    403,
+                    'Municipal administrators can only create external reports.',
+                );
+
+                $station = $actor->station_id !== null
+                    ? Station::query()->find($actor->station_id)
+                    : null;
+
+                if (!$station || !$actor->canManageStation($station->id)) {
+                    throw ValidationException::withMessages([
+                        'station_id' => [
+                            'Your account must be assigned to a valid fire station before encoding external reports.',
+                        ],
+                    ]);
+                }
+
+                $stationId = $station->id;
+            }
+
+            $report = DB::transaction(function () use (
+                $request,
+                $data,
+                $reporter,
+                $draft,
+                $actor,
+                $source,
+                $stationId,
+            ) {
             $status = $draft ? Report::STATUS_DRAFT : Report::STATUS_PENDING;
             $type = $data['incident_type'] ?? 'fire';
 
             $report = Report::query()->create([
                 'reference_number' => $this->reference('RPT'),
                 'reporter_user_id' => $reporter?->id,
-                'source' => $data['source'] ?? ($reporter ? 'citizen' : 'guest'),
+                'source' => $source,
+                'station_id' => $stationId,
                 'reporter_name' => $reporter?->name ?? ($data['reporter_name'] ?? null),
                 'reporter_phone' => $reporter?->phone ?? ($data['reporter_phone'] ?? null),
                 'reporter_email' => $reporter?->email ?? ($data['reporter_email'] ?? null),
@@ -58,12 +107,22 @@ class ReportWorkflowService
                 'people_at_risk_details' => $data['people_at_risk_details'] ?? null,
                 'latitude' => $data['latitude'] ?? null,
                 'longitude' => $data['longitude'] ?? null,
+                'province' => $data['province'] ?? 'Oriental Mindoro',
+                'municipality_city' => $data['municipality_city'] ?? null,
+                'municipality_psgc_code' => $data['municipality_psgc_code'] ?? null,
                 'address' => $data['address'] ?? null,
                 'barangay' => $data['barangay'] ?? null,
+                'barangay_psgc_code' => $data['barangay_psgc_code'] ?? null,
                 'landmark' => $data['landmark'] ?? null,
+                'location_source' => isset($data['latitude'], $data['longitude']) ? 'gps' : 'administrative_area',
+                'location_accuracy' => isset($data['latitude'], $data['longitude']) ? 'exact' : 'unconfirmed',
+                'geocoding_status' => isset($data['latitude'], $data['longitude']) ? 'not_needed' : 'pending',
                 'verification_status' => $status,
                 'submitted_at' => $draft ? null : now(),
                 'original_reported_at' => $data['original_reported_at'] ?? now(),
+                'client_submission_id' => $data['client_submission_id'] ?? null,
+                'offline_created_at' => $data['offline_created_at'] ?? null,
+                'synced_at' => filled($data['offline_created_at'] ?? null) ? now() : null,
                 'ip_address' => $request->ip(),
             ]);
 
@@ -75,13 +134,19 @@ class ReportWorkflowService
                 'title' => $draft ? 'Draft saved' : 'Report submitted',
                 'description' => $draft
                     ? 'The report is saved privately and has not been sent to BFP.'
-                    : 'The report was received by BFP-Alert and is waiting for BFP review.',
+                    : (filled($data['offline_created_at'] ?? null)
+                        ? 'An offline report was synchronized and received by BFP-Alert. It is waiting for BFP review.'
+                        : 'The report was received by BFP-Alert and is waiting for BFP review.'),
                 'changed_by' => $actor?->id,
                 'occurred_at' => now(),
             ]);
 
             return $report;
         });
+
+        if (!$draft) {
+            $report = $this->locationGeocoder->resolve($report);
+        }
 
         $this->securityLogService->audit(
             $request,
@@ -155,9 +220,16 @@ class ReportWorkflowService
                 'people_at_risk_details' => $data['people_at_risk_details'] ?? $report->people_at_risk_details,
                 'latitude' => $data['latitude'] ?? $report->latitude,
                 'longitude' => $data['longitude'] ?? $report->longitude,
+                'province' => $data['province'] ?? $report->province,
+                'municipality_city' => $data['municipality_city'] ?? $report->municipality_city,
+                'municipality_psgc_code' => $data['municipality_psgc_code'] ?? $report->municipality_psgc_code,
                 'address' => $data['address'] ?? $report->address,
                 'barangay' => $data['barangay'] ?? $report->barangay,
+                'barangay_psgc_code' => $data['barangay_psgc_code'] ?? $report->barangay_psgc_code,
                 'landmark' => $data['landmark'] ?? $report->landmark,
+                'location_source' => isset($data['latitude'], $data['longitude']) ? 'gps' : $report->location_source,
+                'location_accuracy' => isset($data['latitude'], $data['longitude']) ? 'exact' : $report->location_accuracy,
+                'geocoding_status' => isset($data['latitude'], $data['longitude']) ? 'not_needed' : $report->geocoding_status,
                 'additional_information' => $data['additional_information'] ?? $report->additional_information,
             ]);
 
@@ -180,6 +252,12 @@ class ReportWorkflowService
                 ]);
             }
         });
+
+        $report->refresh();
+        if ($report->verification_status !== Report::STATUS_DRAFT
+            && ($report->latitude === null || $report->longitude === null)) {
+            $report = $this->locationGeocoder->resolve($report);
+        }
 
         $this->securityLogService->audit(
             $request,
@@ -215,7 +293,10 @@ class ReportWorkflowService
 
         $missing = [];
         if (!filled($report->description) || mb_strlen(trim((string) $report->description)) < 10) $missing[] = 'description';
-        if ($report->latitude === null || $report->longitude === null) $missing[] = 'location';
+        $hasCoordinates = $report->latitude !== null && $report->longitude !== null;
+        $hasAdministrativeArea = filled($report->municipality_city) && filled($report->barangay);
+        $hasWrittenLocation = filled($report->address) || filled($report->landmark);
+        if (!$hasCoordinates && !$hasAdministrativeArea && !$hasWrittenLocation) $missing[] = 'location';
         if (!filled($report->incident_type)) $missing[] = 'incident type';
         if (!filled($report->severity_reported)) $missing[] = 'severity';
         if ($missing) {
@@ -225,6 +306,7 @@ class ReportWorkflowService
         }
 
         $report->update(['verification_status' => Report::STATUS_PENDING, 'submitted_at' => now()]);
+        $report = $this->locationGeocoder->resolve($report);
         ReportStatusHistory::query()->create([
             'report_id' => $report->id,
             'status' => Report::STATUS_PENDING,
@@ -292,7 +374,12 @@ class ReportWorkflowService
 
     public function releaseReview(Request $request, Report $report, User $actor): Report
     {
-        abort_unless($report->reviewClaimIsOwnedBy($actor) || $actor->isProvincialBfpAdministrator(), 403);
+        abort_unless($actor->canVerifyReports(), 403);
+
+        abort_unless(
+            $report->reviewClaimIsOwnedBy($actor) || $actor->isProvincialBfpAdministrator(),
+            403
+        );
         $report->update([
             'verification_status'=>Report::STATUS_PENDING,'reviewed_by'=>null,
             'review_claimed_at'=>null,'review_claim_expires_at'=>null,
@@ -355,43 +442,110 @@ class ReportWorkflowService
 
     public function verifyAndCreateIncident(Request $request, Report $report, User $actor, array $data): Incident
     {
+        abort_unless($actor->canVerifyReports(), 403);
+
         $this->ensureReviewable($report);
-        $this->ensureReviewOwner($report,$actor);
+        $this->ensureReviewOwner($report, $actor);
 
         $incident = DB::transaction(function () use ($report, $actor, $data) {
             $locked = Report::query()->lockForUpdate()->findOrFail($report->id);
+
             $this->ensureReviewable($locked);
-            $this->ensureReviewOwner($locked,$actor);
+            $this->ensureReviewOwner($locked, $actor);
 
             $incident = Incident::query()->create([
-                'incident_number'=>$this->reference('INC'),
-                'title'=>$data['title']??$locked->title,
-                'incident_type'=>$locked->incident_type,
-                'priority'=>$data['priority']??$this->priorityFromSeverity($locked->severity_reported),
-                'severity'=>$data['severity']??$locked->severity_reported,
-                'latitude'=>$locked->latitude,'longitude'=>$locked->longitude,'address'=>$locked->address,'barangay'=>$locked->barangay,'landmark'=>$locked->landmark,
-                'status'=>Incident::STATUS_VERIFIED,'verified_by'=>$actor->id,'verified_at'=>now(),
-                'verifier_name_snapshot'=>$actor->name,'verifier_role_snapshot'=>$actor->role,'verifier_position_snapshot'=>$actor->position,
-                'verifier_station_id_snapshot'=>$actor->station_id,
+                'incident_number' => $this->reference('INC'),
+                'title' => $data['title'] ?? $locked->title,
+                'incident_type' => $locked->incident_type,
+                'priority' => $data['priority'] ?? $this->priorityFromSeverity($locked->severity_reported),
+                'severity' => $data['severity'] ?? $locked->severity_reported,
+                'latitude' => $locked->latitude,
+                'longitude' => $locked->longitude,
+                'address' => $locked->address,
+                'barangay' => $locked->barangay,
+                'landmark' => $locked->landmark,
+                'status' => Incident::STATUS_VERIFIED,
+                'station_id' => null,
+                'verified_by' => $actor->id,
+                'verified_at' => now(),
+                'verifier_name_snapshot' => $actor->name,
+                'verifier_role_snapshot' => $actor->role,
+                'verifier_position_snapshot' => $actor->position,
+                'verifier_station_id_snapshot' => $actor->station_id,
             ]);
 
-            $locked->update(array_merge(['verification_status'=>Report::STATUS_VERIFIED,'verified_by'=>$actor->id,'verified_at'=>now(),'reviewed_by'=>$locked->reviewed_by??$actor->id,'reviewed_at'=>$locked->reviewed_at??now(),'incident_id'=>$incident->id,'is_primary'=>true,'review_claim_expires_at'=>null],$this->decisionFields($actor,'verified')));
-            ReportStatusHistory::query()->create(['report_id'=>$locked->id,'status'=>Report::STATUS_VERIFIED,'title'=>'Verified by BFP','description'=>"BFP verified the report and created {$incident->incident_number}.",'changed_by'=>$actor->id,'metadata'=>$this->historySnapshot($actor),'occurred_at'=>now()]);
-            IncidentStatusHistory::query()->create(['incident_id'=>$incident->id,'status'=>Incident::STATUS_VERIFIED,'title'=>'Incident verified','description'=>"Official incident {$incident->incident_number} was created from {$locked->reference_number}.",'changed_by'=>$actor->id,'metadata'=>$this->historySnapshot($actor),'occurred_at'=>now()]);
+            // Update the original report after successfully creating the incident.
+            $locked->update(array_merge([
+                'verification_status' => Report::STATUS_VERIFIED,
+                'verified_by' => $actor->id,
+                'verified_at' => now(),
+                'reviewed_by' => $locked->reviewed_by ?? $actor->id,
+                'reviewed_at' => $locked->reviewed_at ?? now(),
+                'review_claim_expires_at' => null,
+                'incident_id' => $incident->id,
+                'is_primary' => true,
+            ], $this->decisionFields($actor, 'verified')));
+
+            ReportStatusHistory::query()->create([
+                'report_id' => $locked->id,
+                'status' => Report::STATUS_VERIFIED,
+                'title' => 'Verified by BFP',
+                'description' => "BFP verified the report and created {$incident->incident_number}.",
+                'changed_by' => $actor->id,
+                'metadata' => $this->historySnapshot($actor),
+                'occurred_at' => now(),
+            ]);
+
+            IncidentStatusHistory::query()->create([
+                'incident_id' => $incident->id,
+                'status' => Incident::STATUS_VERIFIED,
+                'title' => 'Incident verified',
+                'description' => "Official incident {$incident->incident_number} was created from {$locked->reference_number}.",
+                'changed_by' => $actor->id,
+                'metadata' => $this->historySnapshot($actor),
+                'occurred_at' => now(),
+            ]);
+
             return $incident;
         });
 
-        $this->auditReviewAction($request,$actor,$report,'report_verified',['incident_id'=>$incident->id,'incident_number'=>$incident->incident_number]);
+        $this->auditReviewAction(
+            $request,
+            $actor,
+            $report,
+            'report_verified',
+            [
+                'incident_id' => $incident->id,
+                'incident_number' => $incident->incident_number,
+            ],
+        );
+
         $report->refresh();
+
         $this->realtime->dispatch(new OperationsReportUpdated($report, 'verified'));
         $this->realtime->dispatch(new OperationsIncidentUpdated($incident, 'created'));
         $this->realtime->dispatch(new PublicIncidentUpdated($incident));
 
         if ($report->reporter) {
-            $this->notifications->create($report->reporter,'report.verified','Report verified by BFP',"{$report->reference_number} is now linked to {$incident->incident_number}.",['report_id'=>$report->id,'incident_id'=>$incident->id,'url'=>"/citizen/incident/{$incident->id}"]);
+            $this->notifications->create(
+                $report->reporter,
+                'report.verified',
+                'Report verified by BFP',
+                "{$report->reference_number} is now linked to {$incident->incident_number}.",
+                [
+                    'report_id' => $report->id,
+                    'incident_id' => $incident->id,
+                    'url' => "/citizen/incident/{$incident->id}",
+                ],
+            );
         }
-
-        return $incident->fresh(['station','commander','reports.media','assignments.personnel','statusHistory.actor']);
+        return $incident->fresh([
+            'station',
+            'commander',
+            'reports.media',
+            'assignments.personnel',
+            'statusHistory.actor',
+        ]);
     }
 
     public function attachToIncident(Request $request, Report $report, Incident $incident, User $actor, ?Report $duplicateOf = null): Report
@@ -414,6 +568,212 @@ class ReportWorkflowService
         return $report->fresh($this->relations());
     }
 
+    public function verifyExternalReport(Request $request, Report $report, User $actor, array $data): Incident
+    {
+        abort_unless($actor->isMunicipalBfpAdministrator() || $actor->canVerifyReports(), 403);
+
+        if ($actor->isMunicipalBfpAdministrator()) {
+            abort_unless($actor->station_id !== null && $actor->canManageStation($actor->station_id), 403);
+            $allowedExternalSources = [
+                '911',
+                'station_call',
+                'radio',
+                'walk_in',
+                'barangay_official',
+                'agency',
+                'bfp_manual',
+            ];
+
+            if (!in_array($report->source, $allowedExternalSources, true)) {
+                abort(403, 'Municipal administrators can only verify external reports.');
+            }
+            if ($report->verification_status === Report::STATUS_DRAFT) {
+                throw ValidationException::withMessages(['report' => ['Only active reports can be verified.']]);
+            }
+            if (!in_array($report->verification_status, [Report::STATUS_PENDING, Report::STATUS_UNDER_REVIEW, Report::STATUS_NEEDS_INFORMATION], true)) {
+                throw ValidationException::withMessages(['report' => ['This report is no longer available for verification.']]);
+            }
+        } else {
+            $this->ensureReviewable($report);
+            $this->ensureReviewOwner($report, $actor);
+        }
+
+            $incident = DB::transaction(function () use ($report, $actor, $data) {
+                $locked = Report::query()->lockForUpdate()->findOrFail($report->id);
+
+                if ($actor->isMunicipalBfpAdministrator()) {
+                    // Confirm that the municipal administrator has a valid station assignment.
+                    abort_unless(
+                        $actor->station_id !== null
+                            && $actor->canManageStation($actor->station_id),
+                        403,
+                        'You are not assigned to a valid fire station.',
+                    );
+
+                    // Municipal administrators can only verify external reports.
+                    $allowedExternalSources = [
+                        '911',
+                        'station_call',
+                        'radio',
+                        'walk_in',
+                        'barangay_official',
+                        'agency',
+                        'bfp_manual',
+                    ];
+
+                    abort_unless(
+                        in_array($locked->source, $allowedExternalSources, true),
+                        403,
+                        'Municipal administrators can only verify external reports.',
+                    );
+
+                    // The report must belong to the administrator's assigned station.
+                    abort_unless(
+                        $locked->station_id !== null
+                            && (int) $locked->station_id === (int) $actor->station_id,
+                        403,
+                        'Municipal administrators can only verify external reports assigned to their own station.',
+                    );
+
+                    // Check the report's status after locking it.
+                    $this->ensureReviewable($locked);
+
+                    // Always dispatch to the municipal administrator's own station.
+                    $stationId = (int) $actor->station_id;
+                } else {
+                    // Preserve the existing provincial verification workflow.
+                    $this->ensureReviewOwner($locked, $actor);
+
+                    $stationId = $actor->station_id ?? $locked->station_id ?? null;
+                }
+
+                if ($stationId === null) {
+                    throw ValidationException::withMessages([
+                        'station_id' => [
+                            'This municipal administrator is not assigned to a fire station.',
+                        ],
+                    ]);
+                }
+
+            $incident = Incident::query()->create([
+                'incident_number' => $this->reference('INC'),
+                'title' => $data['title'] ?? $locked->title,
+                'incident_type' => $locked->incident_type,
+                'priority' => $data['priority'] ?? $this->priorityFromSeverity($locked->severity_reported),
+                'severity' => $data['severity'] ?? $locked->severity_reported,
+                'latitude' => $locked->latitude,
+                'longitude' => $locked->longitude,
+                'address' => $locked->address,
+                'barangay' => $locked->barangay,
+                'landmark' => $locked->landmark,
+                'status' => Incident::STATUS_ASSIGNED,
+                'station_id' => $stationId,
+                'verified_by' => $actor->id,
+                'verified_at' => now(),
+                'verifier_name_snapshot' => $actor->name,
+                'verifier_role_snapshot' => $actor->role,
+                'verifier_position_snapshot' => $actor->position,
+                'verifier_station_id_snapshot' => $actor->station_id,
+            ]);
+
+            $locked->update(array_merge([
+                'verification_status' => Report::STATUS_VERIFIED,
+                'verified_by' => $actor->id,
+                'verified_at' => now(),
+                'reviewed_by' => $locked->reviewed_by ?? $actor->id,
+                'reviewed_at' => $locked->reviewed_at ?? now(),
+                'review_claimed_at' => $locked->review_claimed_at ?? now(),
+                'review_claim_expires_at' => null,
+                'review_name_snapshot' => $actor->name,
+                'review_role_snapshot' => $actor->role,
+                'review_position_snapshot' => $actor->position,
+                'review_station_id_snapshot' => $actor->station_id,
+                'incident_id' => $incident->id,
+                'is_primary' => true,
+            ], $this->decisionFields($actor, 'verified')));
+
+            IncidentStationAssignment::query()->updateOrCreate(
+                ['incident_id' => $incident->id, 'station_id' => $stationId],
+                [
+                    'assigned_by' => $actor->id,
+                    'assignment_type' => 'primary',
+                    'status' => 'accepted',
+                    'assigned_at' => now(),
+                    'accepted_at' => now(),
+                    'accepted_by' => $actor->id,
+                    'notes' => $data['notes'] ?? null,
+                ],
+            );
+
+            $stationPersonnel = User::query()
+                ->where('station_id', $stationId)
+                ->where('role', Roles::BFP_PERSONNEL)
+                ->where('is_active', true)
+                ->get();
+
+            foreach ($stationPersonnel as $person) {
+                IncidentAssignment::query()->updateOrCreate(
+                    ['incident_id' => $incident->id, 'user_id' => $person->id, 'released_at' => null],
+                    [
+                        'station_id' => $stationId,
+                        'assigned_by' => $actor->id,
+                        'role_on_incident' => 'Response Team',
+                        'status' => 'assigned',
+                        'assigned_at' => now(),
+                        'notes' => 'Auto-assigned because the municipal administrator verified this incident by phone.',
+                    ],
+                );
+
+                $person->update(['availability_status' => 'assigned']);
+                $this->notifications->create(
+                    $person,
+                    'incident.assigned',
+                    'New incident assignment',
+                    "You were automatically assigned to {$incident->incident_number}: {$incident->title}.",
+                    ['incident_id' => $incident->id, 'url' => "/admin/incidents/{$incident->id}"],
+                );
+            }
+
+            ReportStatusHistory::query()->create([
+                'report_id' => $locked->id,
+                'status' => Report::STATUS_VERIFIED,
+                'title' => $actor->isMunicipalBfpAdministrator() ? 'Verified by municipal administrator' : 'Verified by BFP',
+                'description' => $actor->isMunicipalBfpAdministrator()
+                    ? "Municipal BFP verified the phone report and created {$incident->incident_number}."
+                    : "BFP verified the report and created {$incident->incident_number}.",
+                'changed_by' => $actor->id,
+                'metadata' => $this->historySnapshot($actor),
+                'occurred_at' => now(),
+            ]);
+
+            IncidentStatusHistory::query()->create([
+                'incident_id' => $incident->id,
+                'status' => Incident::STATUS_ASSIGNED,
+                'title' => 'External report verified and station dispatched',
+                'description' => $actor->isMunicipalBfpAdministrator()
+                    ? "Municipal BFP verified the external report and dispatched the primary station."
+                    : "Official incident {$incident->incident_number} was created from {$locked->reference_number}.",
+                'changed_by' => $actor->id,
+                'metadata' => $this->historySnapshot($actor),
+                'occurred_at' => now(),
+            ]);
+
+            return $incident;
+        });
+
+        $this->auditReviewAction($request, $actor, $report, 'report_verified_external', ['incident_id' => $incident->id, 'incident_number' => $incident->incident_number]);
+        $report->refresh();
+        $this->realtime->dispatch(new OperationsReportUpdated($report, 'verified'));
+        $this->realtime->dispatch(new OperationsIncidentUpdated($incident, 'created'));
+        $this->realtime->dispatch(new PublicIncidentUpdated($incident));
+
+        if ($report->reporter) {
+            $this->notifications->create($report->reporter, 'report.verified', 'Report verified by BFP', "{$report->reference_number} is now linked to {$incident->incident_number}.", ['report_id' => $report->id, 'incident_id' => $incident->id, 'url' => "/citizen/incident/{$incident->id}"]);
+        }
+
+        return $incident->fresh(['station', 'commander', 'reports.media', 'assignments.personnel', 'statusHistory.actor', 'stationAssignments.station']);
+    }
+
     public function duplicateSuggestions(Report $report): array
     {
         if ($report->latitude === null || $report->longitude === null) return [];
@@ -430,17 +790,45 @@ class ReportWorkflowService
     {
         if ($report->reporter_user_id !== $user->id) abort(403);
         if ($report->verification_status !== Report::STATUS_DRAFT) throw ValidationException::withMessages(['report'=>['Only draft reports can be deleted.']]);
-        foreach ($report->media as $media) Storage::disk('local')->delete($media->path);
+        $mediaStorage = app(ReportMediaStorage::class);
+        foreach ($report->media as $media) {
+            $disk = $mediaStorage->diskFor($media->path);
+
+            if ($disk !== null) {
+                Storage::disk($disk)->delete($media->path);
+            }
+        }
         $this->securityLogService->audit($request,scope:'reporting',action:'report_draft_deleted',description:"{$user->email} deleted draft {$report->reference_number}.",actor:$user,auditable:$report);
         $report->delete();
     }
 
     private function storeMedia(Report $report, array $files): void
     {
+        $disk = app(ReportMediaStorage::class)->writeDisk();
+
         foreach ($files as $file) {
-            if (!$file) continue;
-            $path=$file->store('report-media','local'); $mime=$file->getMimeType();
-            ReportMedia::query()->create(['report_id'=>$report->id,'media_type'=>str_starts_with((string)$mime,'video/')?'video':'image','path'=>$path,'mime_type'=>$mime,'size_bytes'=>$file->getSize(),'original_name'=>$file->getClientOriginalName()]);
+            if (!$file) {
+                continue;
+            }
+
+            $path = $file->store('report-media', $disk);
+
+            if (!$path) {
+                throw new \RuntimeException(
+                    'Failed to store report evidence.'
+                );
+            }
+
+            $mime = $file->getMimeType();
+
+            ReportMedia::query()->create([
+                'report_id' => $report->id,
+                'media_type' => str_starts_with((string) $mime, 'video/') ? 'video' : 'image',
+                'path' => $path,
+                'mime_type' => $mime,
+                'size_bytes' => $file->getSize(),
+                'original_name' => $file->getClientOriginalName(),
+            ]);
         }
     }
 
@@ -453,7 +841,7 @@ class ReportWorkflowService
         return $ref;
     }
     private function titleForType(string $type): string { return match($type){'smoke'=>'Smoke report','chemical'=>'Chemical incident report','other'=>'Emergency report',default=>'Fire incident report'}; }
-    private function priorityFromSeverity(string $severity): string { return in_array($severity,['low','medium','high','critical'],true)?$severity:'medium'; }
+    public function priorityFromSeverity(string $severity): string { return in_array($severity,['low','medium','high','critical'],true)?$severity:'medium'; }
     private function ensureReviewable(Report $report): void
     {
         if (!in_array($report->verification_status,[Report::STATUS_PENDING,Report::STATUS_UNDER_REVIEW,Report::STATUS_NEEDS_INFORMATION],true)) {
@@ -463,8 +851,11 @@ class ReportWorkflowService
     private function ensureReviewOwner(Report $report, User $actor): void
     {
         abort_unless($actor->canVerifyReports(), 403);
+
         if (!$report->reviewClaimIsOwnedBy($actor)) {
-            throw ValidationException::withMessages(['report'=>['Claim this report before making a verification decision.']]);
+            throw ValidationException::withMessages([
+                'report' => ['Claim this report before making a verification decision.'],
+            ]);
         }
     }
     private function actorSnapshot(User $actor, string $prefix): array
