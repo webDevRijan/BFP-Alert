@@ -33,7 +33,10 @@ class AuthController extends Controller
             'phone' => ['required', 'string', 'max:20'],
             'address' => ['required', 'string', 'max:500'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'terms_accepted' => ['required', 'accepted'],
+            'privacy_accepted' => ['required', 'accepted'],
         ]);
+        unset($validated['terms_accepted'], $validated['privacy_accepted']);
 
         $user = User::query()->create([
             ...$validated,

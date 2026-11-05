@@ -128,6 +128,43 @@ export function validateRegisterForm(data) {
   };
 }
 
+export function isRegistrationEligible(
+  data,
+  { loading = false, socialLoading = false } = {},
+) {
+  return (
+    !loading &&
+    !socialLoading &&
+    Boolean(data.agree) &&
+    validateRegisterForm(data).isValid
+  );
+}
+
+export function registrationPayload(data) {
+  const { agree, ...fields } = data;
+
+  return {
+    ...fields,
+    terms_accepted: Boolean(agree),
+    privacy_accepted: Boolean(agree),
+  };
+}
+
+export function createRegistrationSubmitter(register) {
+  let submitting = false;
+
+  return async (data) => {
+    if (submitting) return false;
+
+    submitting = true;
+    try {
+      return await register(registrationPayload(data));
+    } finally {
+      submitting = false;
+    }
+  };
+}
+
 export function validateLoginForm(data) {
   const errors = {};
 

@@ -329,7 +329,12 @@
             <button
               type="submit"
               class="submit-btn"
-              :disabled="loading || socialLoading"
+              :disabled="
+                !isRegistrationEligible(form, {
+                  loading,
+                  socialLoading: Boolean(socialLoading),
+                })
+              "
             >
               <LoaderCircle v-if="loading" :size="17" class="spin" />
               <UserPlus v-else :size="17" />
@@ -391,7 +396,11 @@ import {
   UserRound,
 } from "lucide-vue-next";
 import { useAuth } from "../composables/useAuth";
-import { validateRegisterForm } from "../utils/validators";
+import {
+  createRegistrationSubmitter,
+  isRegistrationEligible,
+  validateRegisterForm,
+} from "../utils/validators";
 import { AuthService } from "../services/auth";
 import MainLayout from "../layouts/MainLayout.vue";
 import NotificationModal from "../components/NotificationModal.vue";
@@ -544,6 +553,7 @@ const form = reactive({
 const errors = reactive({});
 const loading = ref(false);
 const socialLoading = ref("");
+const submitRegistration = createRegistrationSubmitter(AuthService.register);
 const showPassword = ref(false);
 const showConfirm = ref(false);
 let redirectTimer = null;
@@ -581,6 +591,8 @@ function startSocialRegister(provider) {
 }
 
 async function handleRegister() {
+  if (loading.value || socialLoading.value) return;
+
   const validation = validateRegisterForm(form);
   Object.keys(errors).forEach((key) => (errors[key] = null));
   if (!validation.isValid) {
@@ -593,7 +605,8 @@ async function handleRegister() {
   }
   loading.value = true;
   try {
-    const result = await AuthService.register(form);
+    const result = await submitRegistration(form);
+    if (!result) return;
     login(result.user);
     notify("success", t("successTitle"), t("successHelp"));
     redirectTimer = window.setTimeout(
