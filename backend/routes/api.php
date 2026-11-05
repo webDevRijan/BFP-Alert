@@ -169,21 +169,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/barangays/{barangay}', [BarangayController::class, 'update']);
         Route::patch('/barangays/{barangay}/toggle-active', [BarangayController::class, 'toggleActive']);
         Route::delete('/barangays/{barangay}', [BarangayController::class, 'destroy']);
-        // TEMPORARY: Remove after production Reverb connectivity verification.
-        Route::post('/realtime-test', function () {
-            $testId = (string) \Illuminate\Support\Str::uuid();
-
-            event(new \App\Events\ReverbConnectivityTest($testId));
-
-            return response()->json([
-                'message' => 'Realtime test event dispatched.',
-                'test_id' => $testId,
-                'channel' => 'reverb-connectivity-test',
-                'event' => 'reverb.connectivity-test',
-            ]);
-        })->middleware('throttle:3,1');
     });
-
     // Municipal administrators accept station dispatches and compose the team.
     Route::prefix('admin')->middleware('role:municipal_bfp_administrator,provincial_bfp_administrator')->group(function () {
         Route::get('/station-assignments', [StationOperationsController::class, 'assignments']);
