@@ -84,6 +84,21 @@ class SocialAuthController extends Controller
             }
 
             if ($email === '') {
+                if ($provider === 'facebook') {
+                    $rawProfile = $providerUser->getRaw();
+                    $approvedScopes = (array) ($providerUser->approvedScopes ?? []);
+
+                    Log::warning('Facebook OAuth returned no email address.', [
+                        'profile_fields' => array_keys($rawProfile),
+                        'email_field_present' => array_key_exists('email', $rawProfile),
+                        'email_scope_reported' => in_array('email', $approvedScopes, true),
+                        'reported_scope_names' => array_values(array_intersect(
+                            $approvedScopes,
+                            ['email', 'public_profile']
+                        )),
+                    ]);
+                }
+
                 return $this->frontendError('email_permission_required', $provider);
             }
 
