@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from io import BytesIO
+import warnings
 
-import cv2
 import numpy as np
+from PIL import Image, UnidentifiedImageError
 
 from .config import settings
 
@@ -39,23 +41,48 @@ def validate_and_decode(data: bytes, mime_type: str | None) -> ValidatedImage:
             "The uploaded image exceeds the AI service size limit."
         )
 
-    array = np.frombuffer(data, dtype=np.uint8)
-    image = cv2.imdecode(array, cv2.IMREAD_COLOR)
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
 
-    if image is None or image.size == 0:
+            with Image.open(BytesIO(data)) as source:
+                if source.format not in {"JPEG", "PNG", "WEBP"}:
+                    raise ImageValidationError(
+                        "The uploaded file format does not match the supported image formats."
+                    )
+
+                width, height = source.size
+                megapixels = (width * height) / 1_000_000
+
+                if width < 16 or height < 16:
+                    raise ImageValidationError(
+                        "The image is too small to analyze."
+                    )
+
+                if megapixels > settings.max_megapixels:
+                    raise ImageValidationError(
+                        f"The image exceeds the {settings.max_megapixels:g} MP safety limit."
+                    )
+
+                source.load()
+                image = np.asarray(source.convert("RGB"), dtype=np.uint8)
+
+    except ImageValidationError:
+        raise
+    except (
+        UnidentifiedImageError,
+        OSError,
+        ValueError,
+        Image.DecompressionBombError,
+        Image.DecompressionBombWarning,
+    ) as exc:
+        raise ImageValidationError(
+            "The uploaded file could not be decoded as a valid image."
+        ) from exc
+
+    if image.size == 0:
         raise ImageValidationError(
             "The uploaded file could not be decoded as an image."
-        )
-
-    height, width = image.shape[:2]
-    megapixels = (width * height) / 1_000_000
-
-    if width < 16 or height < 16:
-        raise ImageValidationError("The image is too small to analyze.")
-
-    if megapixels > settings.max_megapixels:
-        raise ImageValidationError(
-            f"The image exceeds the {settings.max_megapixels:g} MP safety limit."
         )
 
     return ValidatedImage(

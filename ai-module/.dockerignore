@@ -1,4 +1,4 @@
-﻿# Python virtual environments
+# Python virtual environments
 .venv/
 venv/
 
@@ -14,7 +14,7 @@ __pycache__/
 .env
 .env.*
 
-# Model files are downloaded and checksum-verified during the image build
+# Original PyTorch checkpoint is excluded; verified ONNX model is included
 models/*.pt
 
 # Tests are not needed in the production image
@@ -22,3 +22,4 @@ tests/
 
 # Git files
 .git/
+*.bak

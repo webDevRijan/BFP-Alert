@@ -90,8 +90,7 @@ async def health() -> HealthResponse:
             model_version=settings.model_version,
             device=settings.device,
             message=(
-                "Model weights are missing. Run "
-                "`python scripts/download_model.py`."
+                "The configured ONNX model file is missing from the service."
             ),
         )
 
@@ -225,7 +224,7 @@ async def analyze(
                 status_code=500,
                 detail={
                     "code": "inference_failed",
-                    "message": "YOLO inference failed.",
+                    "message": "ONNX inference failed.",
                 },
             ) from exc
 
