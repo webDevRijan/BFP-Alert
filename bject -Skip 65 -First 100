@@ -1,0 +1,176 @@
+[1mdiff --git a/backend/app/Services/AiModuleClient.php b/backend/app/Services/AiModuleClient.php[m
+[1mindex 3fa4234..1ea0d15 100644[m
+[1m--- a/backend/app/Services/AiModuleClient.php[m
+[1m+++ b/backend/app/Services/AiModuleClient.php[m
+[36m@@ -9,12 +9,17 @@[m
+ use Illuminate\Support\Collection;[m
+ use Illuminate\Support\Facades\Cache;[m
+ use Illuminate\Support\Facades\Http;[m
+[31m-use Illuminate\Support\Facades\Storage;[m
+ use Throwable;[m
+ [m
+ class AiModuleClient[m
+ {[m
+     private const HEALTH_CACHE_SECONDS = 30;[m
+[32m+[m[32m    private const MAX_IMAGES_PER_REQUEST = 5;[m
+[32m+[m
+[32m+[m[32m    public function __construct([m
+[32m+[m[32m        private readonly AiImagePreparer $imagePreparer,[m
+[32m+[m[32m    ) {[m
+[32m+[m[32m    }[m
+ [m
+     public function health(bool $fresh = false): array[m
+     {[m
+[36m@@ -92,7 +97,9 @@[m [mpublic function analyze(Report $report, Collection $media): array[m
+             );[m
+         }[m
+ [m
+[31m-        if ($media->isEmpty()) {[m
+[32m+[m[32m        $originalMedia = $media->values();[m
+[32m+[m
+[32m+[m[32m        if ($originalMedia->isEmpty()) {[m
+             throw new AiModuleException([m
+                 'No compatible image evidence was supplied.',[m
+                 'no_visual_evidence',[m
+[36m@@ -100,43 +107,76 @@[m [mpublic function analyze(Report $report, Collection $media): array[m
+             );[m
+         }[m
+ [m
+[32m+[m[32m        if ($originalMedia->count() > self::MAX_IMAGES_PER_REQUEST) {[m
+[32m+[m[32m            throw new AiModuleException([m
+[32m+[m[32m                'A maximum of five images may be analyzed in one request.',[m
+[32m+[m[32m                'too_many_images',[m
+[32m+[m[32m                422,[m
+[32m+[m[32m            );[m
+[32m+[m[32m        }[m
+[32m+[m
+[32m+[m[32m        $recoverablePreparationErrors = [[m
+[32m+[m[32m            'evidence_missing',[m
+[32m+[m[32m            'evidence_unreadable',[m
+[32m+[m[32m            'source_image_too_large',[m
+[32m+[m[32m            'unsupported_image',[m
+[32m+[m[32m            'image_dimensions_exceeded',[m
+[32m+[m[32m            'invalid_image',[m
+[32m+[m[32m            'image_compression_failed',[m
+[32m+[m[32m        ];[m
+[32m+[m
+         $pending = Http::connectTimeout(config('ai.connect_timeout'))[m
+             ->timeout(config('ai.timeout'))[m
+             ->withHeaders($this->headers())[m
+             ->acceptJson();[m
+ [m
+         $streams = [];[m
+[32m+[m[32m        $preparedOriginalIndexes = [];[m
+[32m+[m[32m        $preparationFailures = [];[m
+[32m+[m[32m        $firstPreparationError = null;[m
+ [m
+         try {[m
+[31m-            foreach ($media->values() as $index => $item) {[m
+[32m+[m[32m            foreach ($originalMedia as $originalIndex => $item) {[m
+                 /** @var ReportMedia $item */[m
+[31m-                $disk = app(ReportMediaStorage::class)->diskFor($item->path);[m
+[31m-[m
+[31m-                if ($disk === null) {[m
+[31m-                    throw new AiModuleException([m
+[31m-                        "Evidence file #{$item->id} is missing from private storage.",[m
+[31m-                        'evidence_missing',[m
+[31m-                        422,[m
+[31m-                    );[m
+[31m-                }[m
+[31m-[m
+[31m-                $stream = Storage::disk($disk)->readStream($item->path);[m
+[31m-[m
+[31m-                if (!is_resource($stream)) {[m
+[31m-                    throw new AiModuleException([m
+[31m-                        "Evidence file #{$item->id} could not be opened.",[m
+[31m-                        'evidence_unreadable',[m
+[31m-                        422,[m
+[31m-                    );[m
+[32m+[m[32m                try {[m
+[32m+[m[32m                    $prepared = $this->imagePreparer->prepare($item);[m
+[32m+[m[32m                } catch (AiModuleException $error) {[m
+[32m+[m[32m                    if (!in_array([m
+[32m+[m[32m                        $error->errorCode,[m
+[32m+[m[32m                        $recoverablePreparationErrors,[m
+[32m+[m[32m                        true,[m
+[32m+[m[32m                    )) {[m
+[32m+[m[32m                        throw $error;[m
+[32m+[m[32m                    }[m
+[32m+[m
+[32m+[m[32m                    $firstPreparationError ??= $error;[m
+[32m+[m
+[32m+[m[32m                    $preparationFailures[] = [[m
+[32m+[m[32m                        'index' => $originalIndex,[m
+[32m+[m[32m                        'status' => 'failed',[m
+[32m+[m[32m                        'error_message' => $error->getMessage(),[m
+[32m+[m[32m                    ];[m
+[32m+[m
+[32m+[m[32m                    continue;[m
+                 }[m
+ [m
+[32m+[m[32m                $stream = $prepared['stream'];[m
+                 $streams[] = $stream;[m
+[32m+[m[32m                $preparedOriginalIndexes[] = $originalIndex;[m
+ [m
+                 $pending = $pending->attach([m
+                     'images',[m
+                     $stream,[m
+[31m-                    $item->original_name ?: "report-image-{$item->id}.jpg",[m
+[31m-                    ['Content-Type' => $item->mime_type ?: 'application/octet-stream'],[m
+[32m+[m[32m                    $prepared['filename'],[m
+[32m+[m[32m                    ['Content-Type' => $prepared['mime_type']],[m
+[32m+[m[32m                );[m
+[32m+[m[32m            }[m
+[32m+[m
+[32m+[m[32m            if ($preparedOriginalIndexes === []) {[m
+[32m+[m[32m                throw $firstPreparationError ?? new AiModuleException([m
+[32m+[m[32m                    'No report images could be prepared for AI analysis.',[m
+[32m+[m[32m                    'no_visual_evidence',[m
+[32m+[m[32m                    422,[m
+                 );[m
+             }[m
+ [m
+[36m@@ -182,7 +222,7 @@[m [mpublic function analyze(Report $report, Collection $media): array[m
+ [m
+         $payload = $response->json();[m
+ [m
+[31m-        if (!is_array($payload) || !isset($payload['overall'], $payload['evidence'])) {[m
+[32m+[m[32m        if (!is_array($payload) || !isset($payload['overall'], $payload['evidence']) || !is_array($payload['overall']) || !is_array($payload['evidence'])) {[m
+             throw new AiModuleException([m
+                 'AI service returned an invalid response.',[m
+                 'invalid_ai_response',[m
+[36m@@ -190,9 +230,33 @@[m [mpublic function analyze(Report $report, Collection $media): array[m
+             );[m
+         }[m
+ [m
+[32m+[m[32m        $remappedEvidence = [];[m
+[32m+[m
+[32m+[m[32m        foreach ($payload['evidence'] as $responseIndex => $item) {[m
+[32m+[m[32m            $preparedIndex = (int) ($item['index'] ?? $responseIndex);[m
+[32m+[m[32m            $originalIndex = $preparedOriginalIndexes[$preparedIndex] ?? null;[m
+[32m+[m
+[32m+[m[32m            if ($originalIndex === null) {[m
+[32m+[m[32m                continue;[m
+[32m+[m[32m            }[m
+[32m+[m
+[32m+[m[32m            $item['index'] = $originalIndex;[m
+[32m+[m[32m            $remappedEvidence[] = $item;[m
+[32m+[m[32m        }[m
+[32m+[m
+[32m+[m[32m        $payload['evidence'] = array_merge([m
+[32m+[m[32m            $remappedEvidence,[m
+[32m+[m[32m            $preparationFailures,[m
+[32m+[m[32m        );[m
+[32m+[m
+[32m+[m[32m        usort([m
+[32m+[m[32m            $payload['evidence'],[m
+[32m+[m[32m            fn (array $left, array $right): int =>[m
+[32m+[m[32m                ($left['index'] ?? 0) <=> ($right['index'] ?? 0),[m
+[32m+[m[32m        );[m
+[32m+[m
+         return $payload;[m
+     }[m
+[31m-[m
+     private function headers(): array[m
+     {[m
+         $headers = [[m

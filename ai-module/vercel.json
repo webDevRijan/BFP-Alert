@@ -1,0 +1,13 @@
+{
+    "$schema":  "https://openapi.vercel.sh/vercel.json",
+    "functions":  {
+                      "app/main.py":  {
+                                          "maxDuration":  300,
+                                          "includeFiles":  "models/fire_smoke_yolov8n.onnx",
+                                          "excludeFiles":  "{.env,.env.**,.venv/**,.pytest_cache/**,**/__pycache__/**,tests/**,scripts/**,models/*.pt,**/*.bak,README.md,README.md.*,Dockerfile,.dockerignore,.gitignore}"
+                                      }
+                  },
+    "regions":  [
+                    "sin1"
+                ]
+}

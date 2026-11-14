@@ -39,7 +39,7 @@
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | System name                  | BFP-Alert                                                                                                                                                                              |
 | Repository name              | `bfp-alert`                                                                                                                                                                            |
-| Generation date              | 2026-08-26                                                                                                                                                                             |
+| Generation date              | 2026-11-14                                                                                                                                                                             |
 | Detected application version | Frontend `0.0.0`; AI service `1.0.0`; no separate backend application version was declared in `backend/composer.json`                                                                  |
 | Frameworks                   | Vue `^3.5.24`, Vite `^7.2.4`, Laravel `^12.0`, FastAPI `>=0.115,<1`                                                                                                                    |
 | Scope                        | Source-grounded description of the frontend, Laravel backend, database migrations/models, AI service, tests, configuration, assets, and deployment material present in this repository |
@@ -60,9 +60,9 @@ Confirmed users are `citizen`, `bfp_personnel`, municipal/provincial BFP adminis
 ### High-level design
 
 - `frontend/` is a Vite-built Vue application. `frontend/src/services/api.js` provides Axios calls to Laravel; views and components consume service modules.
-- `backend/` is a Laravel application. `backend/routes/api.php` defines 121 API routes; controllers validate requests and delegate domain work to services/models/resources.
+- `backend/` is a Laravel application. `backend/routes/api.php` currently resolves to 125 non-vendor routes; controllers validate requests and delegate domain work to services/models/resources.
 - `backend/database/migrations/` defines users, reports, incidents, dispatch, stations, announcements, notifications, AI results, settings, audit/login records, and supporting tables.
-- `ai-module/` is a stateless FastAPI service. Laravel uploads compatible report images to `/v1/analyze`; the service validates images, runs an Ultralytics model, and returns advisory structured scores.
+- `ai-module/` is a stateless FastAPI service. Laravel prepares compatible report images and uploads them to `/v1/analyze`; the service validates images, runs an ONNX Runtime CPU model, and returns advisory structured scores.
 - Realtime events are defined in `backend/app/Events/` and consumed through `frontend/src/realtime/echo.js` where configured.
 - Firebase browser messaging is configured in `frontend/src/firebase.js` and `frontend/public/firebase-messaging-sw.js`; server-side Firebase credentials are not present in readable documentation.
 - Media is stored through Laravel filesystem disks. Report evidence is private and served through `ReportMediaController`; announcement images use public storage paths.
@@ -76,7 +76,7 @@ flowchart LR
   API --> Private[(Private report media)]
   API --> Public[(Public announcement media)]
   API -->|multipart images and advisory fields| AI[FastAPI AI module]
-  AI --> Model[Ultralytics fire/smoke YOLO weights]
+  AI --> Model[ONNX fire/smoke YOLO model]
   API -->|configured geocoding request| Geo[Nominatim/OpenStreetMap endpoint]
   API -->|configured LLM request| Gemini[Google Gemini endpoint]
   API --> RT
@@ -93,7 +93,7 @@ flowchart LR
 | Laravel to geocoder/Gemini     | External HTTP integrations in services; exact availability is configuration-dependent                                                                                                                         |
 | Laravel to realtime            | Event broadcasting via event classes and `RealtimeService`; delivery is asynchronous from the browser perspective                                                                                             |
 | Notifications                  | Database notification records are persisted; Firebase delivery is optional/configuration-dependent                                                                                                            |
-| Queue                          | `backend/composer.json` development script runs `queue:listen`; AI documentation states current Laravel AI job uses after-response behavior, so a separate worker is not required for the local Sprint 1 path |
+| Queue                          | `backend/composer.json` development script runs `queue:listen`; report AI assessment is dispatched with `dispatchAfterResponse`, so it runs after the HTTP response in the current workflow rather than requiring a queue worker for that path |
 
 When AI is unavailable, report persistence and the no-image/report-review path are supported; the exact queued assessment status and UI behavior are implemented in `AiAssessmentService` and should be checked with configured runtime tests. Realtime, Firebase, geocoding, Gemini, and internet-dependent map tiles are not guaranteed offline. The offline report store can preserve drafts and retry submission, but authenticated API access and remote synchronization still require connectivity.
 
@@ -112,11 +112,11 @@ bfp-alert/
 |-- backend - Shortcut (3).lnk
 |-- .vscode/settings.json
 |-- ai-module/
-|   |-- .env.example, .env, .gitignore, README.md, MODEL_SOURCE.md, requirements.txt
+|   |-- .env.example, .env, .gitignore, .python-version, .vercelignore, README.md, MODEL_SOURCE.md, requirements.txt, vercel.json
 |   |-- app/{__init__.py,config.py,confidence.py,detector.py,image_validation.py,main.py,model_loader.py,schemas.py}
-|   |-- models/{.gitkeep,README.md,fire_smoke_yolov8n.pt}
-|   |-- scripts/{download_model.py,verify_model.py}
-|   `-- tests/test_confidence.py
+|   |-- models/{.gitkeep,README.md,fire_smoke_yolov8n.onnx,fire_smoke_yolov8n.pt}
+|   |-- scripts/{download_model.py,verify_model.py,verify_onnx_model.py}
+|   `-- tests/{test_api.py,test_confidence.py}
 |-- backend/
 |   |-- .editorconfig, .env, .gitattributes, .gitignore, .phpunit.result.cache, AI_ENV_SNIPPET.txt
 |   |-- artisan, composer.json, composer.lock, package.json, phpunit.xml, vite.config.js
@@ -160,7 +160,7 @@ bfp-alert/
 - Frontend domain surfaces: the views listed in section 8, reusable components in `frontend/src/components/`, service modules in `frontend/src/services/`, and composables in `frontend/src/composables/`.
 - Backend boundaries: `backend/routes/api.php`, `backend/routes/web.php`, `backend/routes/channels.php`, controllers under `backend/app/Http/Controllers/`, middleware under `backend/app/Http/Middleware/`, resources under `backend/app/Http/Resources/`.
 - Backend domain: services under `backend/app/Services/`, events under `backend/app/Events/`, job `backend/app/Jobs/AnalyzeReportEvidence.php`, and models under `backend/app/Models/`.
-- AI: `ai-module/app/main.py`, `config.py`, `schemas.py`, `image_validation.py`, `model_loader.py`, `detector.py`, `confidence.py`; model asset `ai-module/models/fire_smoke_yolov8n.pt`.
+- AI: `ai-module/app/main.py`, `config.py`, `schemas.py`, `image_validation.py`, `model_loader.py`, `detector.py`, `confidence.py`; the deployed ONNX asset is `ai-module/models/fire_smoke_yolov8n.onnx`, while the original `.pt` asset is retained for provenance/local conversion.
 - Tests: `ai-module/tests/test_confidence.py` and all PHP tests under `backend/tests/Feature/` and `backend/tests/Unit/`.
 - Documentation/source notes: `FRONTEND_COMPLETE.md`, `TODO.md`, `migration-list.txt`, `backend/README.md`, `frontend/README.md`, `ai-module/README.md`, `ai-module/MODEL_SOURCE.md`, and `ai-module/models/README.md`.
 
@@ -191,7 +191,7 @@ bfp-alert/
 | Social auth    | Socialite `^5.23`                                                                                          | Google/Facebook OAuth                      | `backend/composer.json`, `backend/app/Services/SocialAuth*`/controller |
 | Realtime       | Laravel Reverb `^1.11`, Echo/Pusher-compatible frontend                                                    | Broadcast operational/public/user updates  | `backend/config/reverb.php`, event classes                             |
 | Database       | MySQL driver configuration; SQLite file exists                                                             | Persistent domain data                     | `backend/config/database.php`, migrations                              |
-| AI             | FastAPI `>=0.115,<1`; Uvicorn `>=0.30,<1`; Ultralytics `>=8.3,<9`; OpenCV `>=4.10,<5`; Pydantic `>=2.8,<3` | Fire/smoke image assessment                | `ai-module/requirements.txt`                                           |
+| AI             | FastAPI `>=0.115,<1`; Uvicorn `>=0.30,<1`; ONNX Runtime `>=1.20,<2`; NumPy `>=2,<3`; OpenCV headless `>=4.10,<5`; Pillow `>=10,<14`; Pydantic `>=2.8,<3` | Fire/smoke image assessment | `ai-module/requirements.txt` |
 | Geocoding      | Nominatim/OpenStreetMap default endpoint                                                                   | Report location lookup when enabled        | `backend/config/services.php`, `ReportLocationGeocoder.php`            |
 | LLM            | Gemini model setting default `gemini-3.1-flash-lite`                                                       | Chatbot integration when configured        | `backend/config/services.php`, `GeminiService.php`                     |
 | Notifications  | Firebase Cloud Messaging configuration; database notifications                                             | Push and in-app notifications              | `backend/config/bfp_alert.php`, frontend Firebase files                |
@@ -206,7 +206,7 @@ bfp-alert/
 Backend setup is defined by `backend/composer.json`:
 
 ```powershell
-Set-Location C:\Users\91460\Desktop\bfp-alert\backend
+Set-Location D:\System\Projects\bfp-alert\backend
 composer install
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 php artisan key:generate
@@ -215,12 +215,12 @@ npm install
 npm run build
 ```
 
-The repository does not expose `backend/.env.example` in the inventory; the copy command therefore requires a suitable environment template or an existing `.env`. Do not copy secret values into documentation.
+`backend/.env.example` provides non-secret local defaults and integration variable names. Do not copy secret values into documentation.
 
 Frontend:
 
 ```powershell
-Set-Location C:\Users\91460\Desktop\bfp-alert\frontend
+Set-Location D:\System\Projects\bfp-alert\frontend
 npm install
 npm run dev
 # production build
@@ -231,7 +231,7 @@ npm run preview
 AI module instructions are confirmed in `ai-module/README.md`:
 
 ```powershell
-Set-Location C:\Users\91460\Desktop\bfp-alert\ai-module
+Set-Location D:\System\Projects\bfp-alert\ai-module
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
@@ -239,6 +239,7 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 python scripts\download_model.py
 python scripts\verify_model.py
+python scripts\verify_onnx_model.py
 uvicorn app.main:app --host 127.0.0.1 --port 8100 --reload
 Invoke-RestMethod http://127.0.0.1:8100/health
 python -m unittest discover -s tests
@@ -279,17 +280,18 @@ Only names and purposes are recorded here. Values from `backend/.env`, `frontend
 | `QUEUE_CONNECTION`, `CACHE_STORE`, `SESSION_DRIVER`, mail variables                                                                                | Laravel infrastructure                        | Configuration-dependent                                                 | `<driver>` / `<host>`                                              | corresponding `backend/config/*.php`                                |
 | `BFP_REVIEW_CLAIM_MINUTES`, `BFP_DISPATCH_CLAIM_MINUTES`                                                                                           | Operational claim expiry defaults             | Optional                                                                | `15` / `20`                                                        | `backend/config/bfp_alert.php`                                      |
 
-The backend source references environment-driven integrations beyond any visible example template. The checked-in inventory has `backend/.env` but no `backend/.env.example`; this is an explicit setup/documentation inconsistency. Exact frontend variable names beyond the tracked reverb example are **Not confirmed from the current source code** without exposing `.env` values.
+The backend source references environment-driven integrations beyond the sanitized example template. Exact frontend variable names beyond the tracked reverb example are **Not confirmed from the current source code** without exposing `.env` values.
 
 ### AI variables
 
 | Variable                                | Purpose                                                    | Required                                 | Safe format                    | Evidence                                                    |
 | --------------------------------------- | ---------------------------------------------------------- | ---------------------------------------- | ------------------------------ | ----------------------------------------------------------- |
-| `BFP_AI_API_KEY`                        | Protects `/v1/analyze` when API-key enforcement is enabled | Required if `REQUIRE_API_KEY` is enabled | `<random-url-safe-secret>`     | `ai-module/app/config.py`, `main.py`, `ai-module/README.md` |
-| `REQUIRE_API_KEY`                       | Enables AI API-key enforcement                             | Optional                                 | `true`                         | `config.py`                                                 |
-| `MODEL_PATH`                            | Model weights path                                         | Optional if default exists               | `models/fire_smoke_yolov8n.pt` | `config.py`                                                 |
-| `MODEL_NAME`, `MODEL_VERSION`, `DEVICE` | Health/metadata and inference device                       | Optional                                 | `<name>` / `<version>` / `cpu` | `config.py`, `main.py`                                      |
-| `MAX_IMAGES`                            | Maximum images accepted per request                        | Optional                                 | `10`                           | `config.py`, `main.py`                                      |
+| `BFP_AI_API_KEY`                        | Protects `/v1/analyze` when API-key enforcement is enabled | Required if `AI_REQUIRE_API_KEY=true`    | `<random-url-safe-secret>`     | `ai-module/app/config.py`, `main.py`, `ai-module/README.md` |
+| `AI_REQUIRE_API_KEY`                    | Enables AI API-key enforcement                             | Optional                                 | `true`                         | `config.py`                                                 |
+| `AI_MODEL_PATH`                         | ONNX model path loaded by the service                     | Required for the current ONNX deployment | `models/fire_smoke_yolov8n.onnx` | `config.py`, `Dockerfile`, `vercel.json`                 |
+| `AI_MODEL_NAME`, `AI_MODEL_VERSION`, `AI_MODEL_SOURCE`, `AI_MODEL_LICENSE` | Model metadata returned by health/analysis | Optional | `<name>` / `<version>` / `<url>` / `<license>` | `config.py`, `main.py` |
+| `AI_CONFIDENCE_THRESHOLD`, `AI_IOU_THRESHOLD`, `AI_IMAGE_SIZE`, `AI_DEVICE` | Inference preprocessing/NMS/device settings | Optional | `0.15` / `0.45` / `640` / `cpu` | `config.py`, `detector.py` |
+| `AI_MAX_IMAGES`, `AI_MAX_FILE_BYTES`, `AI_MAX_MEGAPIXELS` | Request and image safety limits | Optional | `5` / `26214400` / `30` | `config.py`, `main.py`, `image_validation.py` |
 
 ## 8. Frontend Documentation
 
@@ -555,7 +557,7 @@ Important constraints include foreign keys/indexes declared in migrations, uniqu
 
 ## 13. API Reference
 
-Laravel inspection command executed: `php artisan route:list --except-vendor` on 2026-08-26; it reported 121 routes. Middleware shown below is inherited from route groups unless stated.
+Laravel inspection command executed: `php artisan route:list --except-vendor` on 2026-11-14; it reported 125 routes. Middleware shown below is inherited from route groups unless stated.
 
 ### Public and authentication routes
 
@@ -668,13 +670,13 @@ Request validation, responses, and error statuses are implemented in each contro
 
 ## 14. AI Module
 
-`ai-module/app/main.py` creates FastAPI application `BFP-Alert AI Incident Assessment`, version `1.0.0`, with `GET /health` and protected `POST /v1/analyze`. Requests contain multipart `images`, `reported_severity`, `people_at_risk`, and optional `report_reference`. The reference is intentionally discarded and not logged/stored. Images are decoded/validated by `image_validation.py`; `detector.py` invokes the model loaded by `model_loader.py`; `schemas.py` defines `HealthResponse`, `AnalysisResponse`, `EvidenceResult`, `OverallResult`, and `ModelInfo`; `confidence.py` summarizes strongest fire/smoke detection.
+`ai-module/app/main.py` creates FastAPI application `BFP-Alert AI Incident Assessment`, version `1.0.0`, with `GET /health` and protected `POST /v1/analyze`. Requests contain multipart `images`, `reported_severity`, `people_at_risk`, and optional `report_reference`. The reference is intentionally discarded and not logged/stored. Images are decoded/validated by `image_validation.py`; `detector.py` performs letterbox preprocessing, ONNX Runtime inference, class-aware NMS, and normalized bounding-box conversion; `schemas.py` defines `HealthResponse`, `AnalysisResponse`, `EvidenceResult`, `OverallResult`, and `ModelInfo`; `confidence.py` summarizes strongest fire/smoke detection.
 
 The service accepts JPEG/PNG/WebP evidence, returns per-image status/confidences/normalized boxes and overall visual/fire/smoke confidence, positive evidence count, reasons, summary, and suggested priority. Thresholds in `confidence.py` are `0.25` evidence, `0.35` medium, `0.65` high, and `0.80` fire critical; reported severity and `people_at_risk` can raise suggested priority. The score is not calibrated incident probability and does not verify or dispatch.
 
-Laravel `AiModuleClient` uploads private report media to `config('ai.url')/v1/analyze`, sends the shared `X-BFP-AI-Key` when configured, and translates connection/HTTP/invalid-payload failures into `AiModuleException`. `AiAssessmentService` persists assessment/evidence rows and broadcasts completion/failure updates. `AnalyzeReportEvidence` is the Laravel job boundary; admin pages use `AiAssessmentController` and frontend AI components.
+Laravel `AiImagePreparer` reads private report media, validates dimensions and formats, and converts supported evidence to bounded JPEG streams before `AiModuleClient` uploads at most five images to `config('ai.url')/v1/analyze`. The client sends the shared `X-BFP-AI-Key` when configured, validates response indexes, preserves per-image preparation failures, and translates connection/HTTP/invalid-payload failures into `AiModuleException`. `AiAssessmentService` persists assessment/evidence rows and broadcasts completion/failure updates. `AnalyzeReportEvidence` is dispatched after the response; admin pages use `AiAssessmentController` and frontend AI components.
 
-Without compatible images, Laravel records `no_visual_evidence`; the UI uses `N/A`, not 0%. AI availability is not a prerequisite for storing a report according to the AI README and workflow code. Hardware/memory requirements are not specified beyond installed PyTorch/Ultralytics compatibility; no training dataset/configuration or training script was found. Model limitations are explicitly the fire/smoke class scope, image quality dependence, non-calibrated score, and advisory nature.
+Without compatible images, Laravel records `no_visual_evidence`; the UI uses `N/A`, not 0%. AI availability is not a prerequisite for storing a report according to the AI README and workflow code. The current service uses CPU ONNX Runtime and the bundled `fire_smoke_yolov8n.onnx`; the Docker/Vercel deployment explicitly includes that file. The model's original `.pt` artifact and provenance remain in the repository, but inference does not use PyTorch/Ultralytics. Model limitations are explicitly the fire/smoke class scope, image quality dependence, non-calibrated score, and advisory nature.
 
 ## 15. Incident Reporting Lifecycle
 
@@ -724,7 +726,7 @@ sequenceDiagram
 
 `frontend/public/sw.js` caches only the application shell/assets for the frontend origin and explicitly excludes requests with `Authorization` or `/api/`, `/auth/`, `/sanctum/` paths. It removes legacy caches and sensitive entries. `frontend/public/manifest.webmanifest` and icons support installable PWA behavior. The service worker cannot provide authenticated API data offline.
 
-`offlineReportStore.js`, `offlineReportSync.js`, and `useOfflineReportForm.js` implement draft/pending synchronization. The repository contains report fields for `client_submission_id`, `offline_created_at`, `synced_at`, `original_reported_at`, and media upload identifiers as used by synchronization code/tests. Pending/failed state names and retry paths are exposed by those modules and `PendingReportUploads.vue`. Guest and citizen report support is present in public/citizen form paths, but authenticated synchronization still requires a valid session when the backend route requires it.
+`offlineReportStore.js` uses IndexedDB database `bfp-alert-offline-reports` with a `reports` object store keyed by `clientSubmissionId`; `offlineReportSync.js` and `useOfflineReportForm.js` implement draft/pending/uploading/failed states, exponential retry scheduling, and online/service-worker-triggered synchronization. The repository contains report fields for `client_submission_id`, `offline_created_at`, `synced_at`, and `original_reported_at` as used by synchronization code/tests. Guest, citizen, and authorized BFP manual-report drafts have separate owner keys; authenticated synchronization still requires a valid session when the backend route requires it.
 
 Confirmed protections include exclusion of auth/API requests from service-worker caching, session cleanup on logout/account replacement, and backend duplicate/idempotency tests. Exact browser database technology and every retry timing must be read from the implementation; no claim of offline map tiles or offline AI is made. Offline submissions cannot complete remote validation, media persistence, AI, realtime, Firebase, or geocoding until connectivity returns.
 
@@ -743,7 +745,7 @@ Reconnection/fallback behavior is not fully confirmed from the current source; o
 
 ## 18. Notifications
 
-The frontend includes Firebase SDK integration (`frontend/src/firebase.js`), service worker handling (`frontend/public/firebase-messaging-sw.js`), permission/token logic (`usePushNotifications.js`, `PushSettingsCard.vue`, `PushNotificationHost.vue`), and device registration calls (`notificationDevices.js`). Laravel persists devices in `notification_devices`, notifications in `user_notifications`, emits `UserNotificationCreated`, and exposes list/read/read-all/revoke routes. Browser permission, token refresh, and failures are handled only where implemented in the push composable; Firebase private credentials are intentionally omitted.
+The frontend includes Firebase SDK integration (`frontend/src/firebase.js`), service worker handling (`frontend/public/firebase-messaging-sw.js`), permission/token logic (`usePushNotifications.js`, `PushSettingsCard.vue`, `PushNotificationHost.vue`), and device registration calls (`notificationDevices.js`). Laravel persists devices in `notification_devices`, notifications in `user_notifications`, emits `UserNotificationCreated`, and exposes list/read/read-all/revoke routes. Browser permission, token refresh, and failures are handled only where implemented in the push composable. The checked-in messaging worker contains public Firebase web configuration; server credentials remain environment/configuration-dependent and are not documented here.
 
 Nearby alerts and role-specific delivery depend on `UserNotificationService`, operational settings, incident workflows, and configured Firebase. Database notifications support unread/read and read-all behavior; deletion behavior is endpoint/model dependent. SMS configuration names exist, but a working SMS provider implementation is not confirmed.
 
@@ -824,7 +826,7 @@ Known incomplete areas: no universal documented retry policy for every external 
 
 ### AI
 
-`ai-module/tests/test_confidence.py`, `ConfidenceTests`: no-detection low score/non-rejection, strong fire critical priority, and people-at-risk priority escalation. Uses `unittest` and `EvidenceResult`; no model/network mock is required.
+`ai-module/tests/test_confidence.py`, `ConfidenceTests`: no-detection low score/non-rejection, strong fire critical priority, and people-at-risk priority escalation. `ai-module/tests/test_api.py` covers bounded upload reads, upload cleanup, valid-image inference delegation, and mixed valid/invalid images. The API tests mock inference and do not require a model/network call.
 
 ### Backend feature tests
 
@@ -840,12 +842,17 @@ Known incomplete areas: no universal documented retry policy for every external 
 | `OfflineReportSynchronizationTest.php`          | Offline report idempotency/synchronization.                                      |
 | `ProvincialOperationsWorkflowTest.php`          | Provincial review/dispatch workflow.                                             |
 | `ReportWorkflowTest.php`                        | Report submission/review lifecycle.                                              |
+| `MunicipalExternalReportWorkflowTest.php`       | Municipal external-report verification, station scope, backup requests, and dispatch boundaries. |
 | `RoleAccessTest.php`                            | Citizen/admin/system role access and manageable roles.                           |
 | `SettingsRoleAccessTest.php`                    | Personal/operational/system settings role boundaries.                            |
 | `SocialCitizenAuthTest.php`                     | Social registration/login, one-time exchange, account linking/password behavior. |
 | `UserSettingsTest.php`                          | User settings/account actions.                                                   |
+| `backend/tests/Unit/AiImagePreparerTest.php`    | Image format conversion, size/dimension limits, and malformed/missing evidence.  |
+| `backend/tests/Unit/AiModuleClientTest.php`     | AI multipart preparation, response validation, preview opt-in header, and error translation. |
+| `backend/tests/Unit/MediaStorageTest.php`       | R2-preferred and local/public media-disk fallback behavior.                       |
+| `backend/tests/Feature/AiPreviewIntegrationTest.php` | Opt-in preview endpoint analysis persistence; skipped unless explicitly enabled. |
 
-`backend/tests/TestCase.php` is the base test case; factories include `database/factories/UserFactory.php`; tests use RefreshDatabase, Sanctum, Faker, and mocked providers where needed. `backend/tests/Unit/ExampleTest.php` is the Laravel unit smoke test. The AI unit suite was not executed in this documentation pass. Backend tests were not executed because no safe test result was obtained in the inspection commands. Do not interpret `backend/.phpunit.result.cache` as a fresh test run.
+`backend/tests/TestCase.php` is the base test case; factories include `database/factories/UserFactory.php`; tests use RefreshDatabase, Sanctum, Faker, HTTP fakes, and mocked providers where needed. `backend/tests/Unit/ExampleTest.php` is the Laravel unit smoke test. This documentation pass inspected the added AI tests but does not claim a fresh full-suite result. Do not interpret `backend/.phpunit.result.cache` as a fresh test run.
 
 ## 26. Deployment Readiness
 
@@ -859,7 +866,9 @@ Queues: the Composer `dev` script starts `queue:listen`; production queue requir
 
 | Severity      | Evidence                                                                                                                                     | Impact/recommendation                                                                                             |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Medium        | No `frontend/.env.example` found; backend `.env.example` also not in inventory while setup script references it                              | New developers cannot reproduce configuration safely; add sanitized templates.                                    |
+| Medium        | No `frontend/.env.example` found; only the Reverb example and runtime `.env` are present                                      | New developers cannot reproduce all frontend integration settings safely; add a sanitized frontend template.       |
+| Medium        | `ai-module/app/config.py` defaults `AI_MODEL_PATH` to the `.pt` filename, while the ONNX loader, Dockerfile, and Vercel config use `fire_smoke_yolov8n.onnx` | Set `AI_MODEL_PATH=models/fire_smoke_yolov8n.onnx` in local/deployed AI environments or align the default before deployment. |
+| Medium        | `ai-module/.env.example` still uses the older `.pt` model path while deployment files use the ONNX path | Keep the example file synchronized with the ONNX deployment and current variable defaults.                              |
 | Medium        | `frontend/src/constants/roles1.js` conflicts with current provincial role model                                                              | Legacy imports could expose incorrect navigation/labels; remove or document migration.                            |
 | Medium        | Backend announcement middleware includes literal `bfp_administrator` while canonical current value aliases municipal                         | Role compatibility may be inconsistent during migration; standardize after old tokens expire.                     |
 | Medium        | Extra namespaced controllers under `backend/app/Http/Controllers/Api/` are present but primary route file uses parallel controllers          | Potential dead/unused code or duplicate behavior; verify route ownership before changes.                          |
@@ -930,7 +939,7 @@ Every non-dependency project-owned path detected in the repository is represente
 | `ai-module/app/detector.py`                                                                                                                  | AI source                | Prepared evidence and inference                                                                                            | 14                      |
 | `ai-module/app/confidence.py`                                                                                                                | AI source/tested         | Confidence and priority summarization                                                                                      | 14, 25                  |
 | `ai-module/scripts/download_model.py`, `verify_model.py`                                                                                     | AI tooling               | Download/check model weights                                                                                               | 6, 14                   |
-| `ai-module/models/.gitkeep`, `fire_smoke_yolov8n.pt`                                                                                         | Asset/binary             | Model directory and YOLO weights; contents not reproduced                                                                  | 14                      |
+| `ai-module/models/.gitkeep`, `fire_smoke_yolov8n.onnx`, `fire_smoke_yolov8n.pt`                                                              | Asset/binary             | ONNX inference artifact and retained original YOLO/PyTorch artifact; contents not reproduced                             | 14                      |
 | `ai-module/tests/test_confidence.py`                                                                                                         | Test                     | Confidence unit tests                                                                                                      | 25                      |
 | `backend/composer.json`, `composer.lock`                                                                                                     | Backend configuration    | Laravel/PHP dependencies/scripts/lock data                                                                                 | 5, 6                    |
 | `backend/package.json`, `vite.config.js`                                                                                                     | Backend tooling          | Laravel-side asset/dev manifest                                                                                            | 5, 6                    |
@@ -938,7 +947,7 @@ Every non-dependency project-owned path detected in the repository is represente
 | `backend/artisan`, `public/index.php`, `public/.htaccess`, `public/robots.txt`, `public/favicon.ico`                                         | Backend entry/asset      | Laravel CLI/web entry/web-server/favicon                                                                                   | 4, 6                    |
 | `backend/bootstrap/*`                                                                                                                        | Backend bootstrap        | Application/provider/cache bootstrap                                                                                       | 9                       |
 | `backend/config/*.php`                                                                                                                       | Backend configuration    | Auth, database, filesystems, queue, CORS, Sanctum, Reverb, services, app settings                                          | 5, 7, 9, 26             |
-| `backend/routes/api.php`                                                                                                                     | Backend routes           | 121 API route definitions and role groups                                                                                  | 10, 13                  |
+| `backend/routes/api.php`                                                                                                                     | Backend routes           | 125 resolved non-vendor API routes and role groups                                                                         | 10, 13                  |
 | `backend/routes/web.php`                                                                                                                     | Backend routes           | Web root/auth/social callback routes                                                                                       | 10, 13                  |
 | `backend/routes/channels.php`                                                                                                                | Backend realtime         | Broadcast channel authorization                                                                                            | 17                      |
 | `backend/routes/console.php`                                                                                                                 | Backend routes           | Console route file; no custom scheduler confirmed                                                                          | 26, 27                  |
@@ -947,7 +956,8 @@ Every non-dependency project-owned path detected in the repository is represente
 | `backend/app/Http/Middleware/*.php`                                                                                                          | Backend security         | Admin/user/role middleware                                                                                                 | 10, 23                  |
 | `backend/app/Http/Requests/SendChatMessageRequest.php`                                                                                       | Backend validation       | Chat message request validation                                                                                            | 9, 13                   |
 | `backend/app/Http/Resources/*.php`                                                                                                           | Backend serialization    | Incident/report/AI/notification API resources                                                                              | 9, 13                   |
-| `backend/app/Services/*.php`                                                                                                                 | Backend domain           | Workflow, AI, dispatch, geocoding, Gemini, settings, notification, realtime, logging, readiness                            | 3, 9, 14-24             |
+| `backend/app/Services/*.php`                                                                                                                 | Backend domain           | Workflow, AI preparation/client/assessment, dispatch, geocoding, Gemini, settings, notification, realtime, logging, readiness | 3, 9, 14-24             |
+| `backend/tests/Unit/AiImagePreparerTest.php`, `AiModuleClientTest.php`, `backend/tests/Feature/AiPreviewIntegrationTest.php`                 | AI integration tests     | Image safety/preparation, multipart client behavior, and opt-in preview integration coverage                              | 14, 25                  |
 | `backend/app/Events/*.php`                                                                                                                   | Backend realtime         | Four broadcast event classes                                                                                               | 17, 18                  |
 | `backend/app/Jobs/AnalyzeReportEvidence.php`                                                                                                 | Backend async            | AI evidence analysis job                                                                                                   | 3, 14, 15               |
 | `backend/app/Console/Commands/BackfillAiAssessments.php`                                                                                     | Backend command          | AI assessment backfill                                                                                                     | 9, 28                   |
@@ -998,4 +1008,4 @@ The repository contains `.git/`, `.venv/`, `backend/vendor/`, and framework/runt
 
 ### Second-pass verification
 
-The repository was rescanned after the documentation inventory was assembled for route definitions, environment access, API URLs, role constants, database migration/table names, event/broadcast symbols, service-worker rules, and external SDK references. `php artisan route:list --except-vendor` independently reported 121 routes. No secret values were copied into this document. Areas that remain unconfirmed are explicitly labeled, especially deployment artifacts, scheduler configuration, complete frontend environment example coverage, exact per-view route-call parity, map tile provider, and comprehensive production security controls.
+The repository was rescanned after the documentation inventory was assembled for route definitions, environment access, API URLs, role constants, database migration/table names, event/broadcast symbols, service-worker rules, and external SDK references. `php artisan route:list --except-vendor` independently reported 125 routes on 2026-11-14. No secret values were copied into this document. Areas that remain unconfirmed are explicitly labeled, especially deployment artifacts, scheduler configuration, complete frontend environment example coverage, exact per-view route-call parity, map tile provider, and comprehensive production security controls.

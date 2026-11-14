@@ -62,6 +62,7 @@
     <ConfirmationModal
       v-model="logoutConfirmOpen"
       variant="primary"
+      :loading="isLoggingOut"
       :title="t('sidebar.logoutTitle')"
       :description="t('sidebar.logoutDescription')"
       :confirm-text="t('sidebar.logoutConfirm')"
@@ -248,6 +249,7 @@ const brandLogo = computed(() =>
 );
 
 const logoutConfirmOpen = ref(false);
+const isLoggingOut = ref(false);
 const pendingVerificationCount = ref(0);
 const dispatchAttentionCount = ref(0);
 const activeIncidentCount = ref(0);
@@ -793,6 +795,9 @@ function handleNavigate() {
 }
 
 async function confirmLogout() {
+  if (isLoggingOut.value) return;
+  isLoggingOut.value = true;
+
   try {
     await AuthService.logout();
   } catch (error) {
@@ -873,7 +878,8 @@ onBeforeUnmount(() => {
   background-color: var(--bg-secondary);
   border-right: 1px solid var(--border-light);
   height: 100vh;
-  overflow-y: auto;
+  height: 100dvh;
+  overflow: hidden;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -945,6 +951,7 @@ onBeforeUnmount(() => {
 
 .sidebar-nav {
   flex: 1;
+  min-height: 0;
   padding: 1.5rem 0;
   display: flex;
   flex-direction: column;
@@ -1055,6 +1062,7 @@ onBeforeUnmount(() => {
   font-size: 0.9rem;
   width: calc(100% - 2rem);
   box-sizing: border-box;
+  flex-shrink: 0;
 }
 
 .logout-btn:hover {
@@ -1134,6 +1142,7 @@ onBeforeUnmount(() => {
 
   .logout-btn {
     margin: 0.75rem 1rem;
+    min-height: 44px;
     padding: 0.65rem 1rem;
     font-size: 0.85rem;
     width: calc(100% - 2rem);
@@ -1204,6 +1213,7 @@ onBeforeUnmount(() => {
 
   .logout-btn {
     margin: 0.5rem;
+    min-height: 44px;
     padding: 0.5rem;
     font-size: 0.75rem;
     width: calc(100% - 1rem);

@@ -1,6 +1,6 @@
 # BFP-Alert AI Incident Assessment Service
 
-This is the Sprint 1 local AI service for BFP-Alert.
+This is the FastAPI-based AI incident assessment service for BFP-Alert. It uses ONNX Runtime on CPU to run YOLOv8 fire and smoke detection.
 
 It accepts compatible report images from the Laravel backend, runs the selected
 fire/smoke YOLO model, and returns structured detection data. It does **not**
@@ -35,11 +35,11 @@ The UI displays AI confidence as `N/A`, never `0%`.
 
 ## Install on Windows
 
-Use Python 3.11 or another Python version supported by your installed PyTorch /
-Ultralytics release.
+The currently verified local Windows virtual environment uses Python 3.11.9. The Vercel deployment is configured for Python 3.12. Both environments use ONNX Runtime on CPU. Keep the runtime version aligned with the target
+environment when creating or rebuilding its dependencies.
 
 ```powershell
-cd C:\Users\91460\Desktop\bfp-alert\ai-module
+Set-Location "D:\System\Projects\bfp-alert\ai-module"
 
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -70,18 +70,6 @@ and put the **same** value in `backend\.env`:
 AI_SERVICE_KEY=YOUR_RANDOM_SECRET
 ```
 
-## Download the selected pretrained model
-
-```powershell
-python scripts\download_model.py
-python scripts\verify_model.py
-```
-
-The downloader checks the checkpoint against the published SHA-256 before it
-copies the model into `models\fire_smoke_yolov8n.pt`.
-
-The `.pt` file is intentionally excluded from this package and from Git.
-
 ## Start the service
 
 ```powershell
@@ -104,12 +92,11 @@ ready  : True
 ## Run local unit tests
 
 ```powershell
-python -m unittest discover -s tests
+python -m pytest tests -v
 ```
 
 ## Production note
 
-Sprint 1 is optimized for the capstone/local development environment. Laravel
-uses an after-response job so a separate queue worker is not required. For a
-production multi-station deployment, move AI analysis to a durable queue worker
-and run the AI service behind a private network/service boundary.
+The AI service has been deployed to a protected Vercel Preview environment and successfully exercised through Laravel's authenticated Preview integration test. This validates the Preview integration path only; it does not establish that a production AI endpoint is deployed or ready.
+
+The production AI endpoint, hosting limits, and runtime behavior still require verification before enabling production analysis. Laravel must continue accepting citizen reports if the AI service is unavailable. Before production enablement, implement and verify durable background processing and retry behavior, API-key authentication, an appropriate network boundary, resource limits, and monitoring.

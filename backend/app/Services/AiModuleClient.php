@@ -9,12 +9,19 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 class AiModuleClient
 {
     private const HEALTH_CACHE_SECONDS = 30;
+    private const MAX_IMAGES_PER_REQUEST = 5;
+    private const APPROVED_PREVIEW_URL =
+        'https://bfp-alert-ai-academic-1lsh6svjl-webdevrijans-projects.vercel.app';
+
+    public function __construct(
+        private readonly AiImagePreparer $imagePreparer,
+    ) {
+    }
 
     public function health(bool $fresh = false): array
     {
@@ -92,7 +99,9 @@ class AiModuleClient
             );
         }
 
-        if ($media->isEmpty()) {
+        $originalMedia = $media->values();
+
+        if ($originalMedia->isEmpty()) {
             throw new AiModuleException(
                 'No compatible image evidence was supplied.',
                 'no_visual_evidence',
@@ -100,43 +109,76 @@ class AiModuleClient
             );
         }
 
+        if ($originalMedia->count() > self::MAX_IMAGES_PER_REQUEST) {
+            throw new AiModuleException(
+                'A maximum of five images may be analyzed in one request.',
+                'too_many_images',
+                422,
+            );
+        }
+
+        $recoverablePreparationErrors = [
+            'evidence_missing',
+            'evidence_unreadable',
+            'source_image_too_large',
+            'unsupported_image',
+            'image_dimensions_exceeded',
+            'invalid_image',
+            'image_compression_failed',
+        ];
+
         $pending = Http::connectTimeout(config('ai.connect_timeout'))
             ->timeout(config('ai.timeout'))
             ->withHeaders($this->headers())
             ->acceptJson();
 
         $streams = [];
+        $preparedOriginalIndexes = [];
+        $preparationFailures = [];
+        $firstPreparationError = null;
 
         try {
-            foreach ($media->values() as $index => $item) {
+            foreach ($originalMedia as $originalIndex => $item) {
                 /** @var ReportMedia $item */
-                $disk = app(ReportMediaStorage::class)->diskFor($item->path);
+                try {
+                    $prepared = $this->imagePreparer->prepare($item);
+                } catch (AiModuleException $error) {
+                    if (!in_array(
+                        $error->errorCode,
+                        $recoverablePreparationErrors,
+                        true,
+                    )) {
+                        throw $error;
+                    }
 
-                if ($disk === null) {
-                    throw new AiModuleException(
-                        "Evidence file #{$item->id} is missing from private storage.",
-                        'evidence_missing',
-                        422,
-                    );
+                    $firstPreparationError ??= $error;
+
+                    $preparationFailures[] = [
+                        'index' => $originalIndex,
+                        'status' => 'failed',
+                        'error_message' => $error->getMessage(),
+                    ];
+
+                    continue;
                 }
 
-                $stream = Storage::disk($disk)->readStream($item->path);
-
-                if (!is_resource($stream)) {
-                    throw new AiModuleException(
-                        "Evidence file #{$item->id} could not be opened.",
-                        'evidence_unreadable',
-                        422,
-                    );
-                }
-
+                $stream = $prepared['stream'];
                 $streams[] = $stream;
+                $preparedOriginalIndexes[] = $originalIndex;
 
                 $pending = $pending->attach(
                     'images',
                     $stream,
-                    $item->original_name ?: "report-image-{$item->id}.jpg",
-                    ['Content-Type' => $item->mime_type ?: 'application/octet-stream'],
+                    $prepared['filename'],
+                    ['Content-Type' => $prepared['mime_type']],
+                );
+            }
+
+            if ($preparedOriginalIndexes === []) {
+                throw $firstPreparationError ?? new AiModuleException(
+                    'No report images could be prepared for AI analysis.',
+                    'no_visual_evidence',
+                    422,
                 );
             }
 
@@ -182,13 +224,62 @@ class AiModuleClient
 
         $payload = $response->json();
 
-        if (!is_array($payload) || !isset($payload['overall'], $payload['evidence'])) {
+        if (
+            !is_array($payload)
+            || !isset($payload['model'], $payload['overall'], $payload['evidence'])
+            || !is_array($payload['model'])
+            || !is_array($payload['overall'])
+            || !is_array($payload['evidence'])
+        ) {
             throw new AiModuleException(
                 'AI service returned an invalid response.',
                 'invalid_ai_response',
                 502,
             );
         }
+
+        $remappedEvidence = [];
+        $seenResponseIndexes = [];
+
+        foreach ($payload['evidence'] as $responseIndex => $item) {
+            if (
+                !is_array($item)
+                || !array_key_exists('index', $item)
+                || !is_int($item['index'])
+                || !array_key_exists($item['index'], $preparedOriginalIndexes)
+                || array_key_exists($item['index'], $seenResponseIndexes)
+            ) {
+                throw new AiModuleException(
+                    'AI service returned an invalid response.',
+                    'invalid_ai_response',
+                    502,
+                );
+            }
+
+            $originalIndex = $preparedOriginalIndexes[$item['index']];
+            $seenResponseIndexes[$item['index']] = true;
+            $item['index'] = $originalIndex;
+            $remappedEvidence[] = $item;
+        }
+
+        if (count($seenResponseIndexes) !== count($preparedOriginalIndexes)) {
+            throw new AiModuleException(
+                'AI service returned an invalid response.',
+                'invalid_ai_response',
+                502,
+            );
+        }
+
+        $payload['evidence'] = array_merge(
+            $remappedEvidence,
+            $preparationFailures,
+        );
+
+        usort(
+            $payload['evidence'],
+            fn (array $left, array $right): int =>
+                ($left['index'] ?? 0) <=> ($right['index'] ?? 0),
+        );
 
         return $payload;
     }
@@ -201,6 +292,18 @@ class AiModuleClient
 
         if (filled(config('ai.key'))) {
             $headers['X-BFP-AI-Key'] = (string) config('ai.key');
+        }
+
+        $bypassCredential = config('ai.vercel_protection_bypass');
+
+        if (
+            app()->environment('testing')
+            && config('ai.preview_integration_test_enabled') === true
+            && config('ai.url') === self::APPROVED_PREVIEW_URL
+            && is_string($bypassCredential)
+            && trim($bypassCredential) !== ''
+        ) {
+            $headers['x-vercel-protection-bypass'] = $bypassCredential;
         }
 
         return $headers;

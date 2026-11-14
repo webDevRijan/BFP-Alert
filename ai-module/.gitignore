@@ -7,3 +7,6 @@ __pycache__/
 models/*.pt
 !models/.gitkeep
 tests/test_images/
+.vercel/
+.vercel
+.env*

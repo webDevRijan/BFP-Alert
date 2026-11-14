@@ -167,7 +167,7 @@ async def analyze(
 
     for index, upload in enumerate(images):
         try:
-            data = await upload.read()
+            data = await upload.read(settings.max_file_bytes + 1)
             validated = validate_and_decode(
                 data,
                 upload.content_type,

@@ -368,7 +368,7 @@
 
       <Teleport to="body">
         <div v-if="modalOpen" class="modal-backdrop" @mousedown.self="requestCloseModal">
-          <form class="account-modal" @submit.prevent="requestSaveAccount">
+          <form class="account-modal" novalidate @submit.prevent="requestSaveAccount">
             <header class="modal-header">
               <div class="modal-title-wrap">
                 <span class="modal-icon"><UserCog v-if="editingUser" :size="20" /><UserPlus v-else :size="20" /></span>
@@ -427,7 +427,7 @@
                     <span>{{ t("users.role") }} <b>*</b></span>
                     <div class="input-shell select-shell" :class="{ readonly: isSelfEditing }">
                       <Shield :size="15" />
-                      <select v-model="form.role" required :disabled="isSelfEditing" @change="handleRoleChange">
+                      <select v-model="form.role" required :disabled="isSelfEditing">
                         <option v-for="option in roleOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                       </select>
                     </div>
@@ -555,7 +555,7 @@
               <span v-if="editingUser && !isDirty" class="no-change-note">{{ t("users.noChanges") }}</span>
               <div>
                 <button class="secondary-button" type="button" :disabled="saving" @click="requestCloseModal">{{ t("users.cancel") }}</button>
-                <button class="primary-button" type="submit" :disabled="!canSave">
+                <button class="primary-button" type="submit" :disabled="saving">
                   <LoaderCircle v-if="saving" class="spinning" :size="15" />
                   <Save v-else :size="15" />
                   {{ saving ? t("users.saving") : editingUser ? t("users.saveChanges") : t("users.createAccount") }}
@@ -774,6 +774,10 @@ const messages = {
     "users.invalidRole": "Select a valid account role before saving.",
     "users.stationRequired": "Select the Municipal/City BFP station for this account.",
     "users.passwordInvalid": "The temporary password must contain at least 8 characters and both password fields must match.",
+    "users.validationTitle": "Check account details",
+    "users.requiredFields": "Complete the required fields: {fields}.",
+    "users.invalidEmail": "Enter a valid email address.",
+    "users.invalidPhone": "Enter a valid contact number.",
     "users.roleMismatch": "The server returned a different account role than the one selected. The editor was kept open so the mismatch is not hidden.",
     "users.discardTitle": "Discard account changes?",
     "users.discardHelp": "Unsaved account changes will be lost.",
@@ -914,6 +918,10 @@ const messages = {
     "users.invalidRole": "Pumili ng wastong account role bago mag-save.",
     "users.stationRequired": "Piliin ang Municipal/City BFP station para sa account.",
     "users.passwordInvalid": "Dapat may hindi bababa sa 8 characters ang temporary password at magkapareho ang dalawang password field.",
+    "users.validationTitle": "Suriin ang detalye ng account",
+    "users.requiredFields": "Kumpletuhin ang mga kinakailangang field: {fields}.",
+    "users.invalidEmail": "Maglagay ng wastong email address.",
+    "users.invalidPhone": "Maglagay ng wastong contact number.",
     "users.roleMismatch": "Ibang account role ang ibinalik ng server kumpara sa napili. Nanatiling bukas ang editor para hindi maitago ang mismatch.",
     "users.discardTitle": "I-discard ang account changes?",
     "users.discardHelp": "Mawawala ang hindi pa nase-save na account changes.",
@@ -1059,15 +1067,6 @@ const formSignature = computed(() => JSON.stringify({
   is_active: Boolean(form.is_active),
 }));
 const isDirty = computed(() => !editingUser.value || formSignature.value !== formSnapshot.value);
-const baseFormValid = computed(() =>
-  Boolean(form.name.trim() && form.email.trim() && form.role) &&
-  (!stationRequired.value || Boolean(form.station_id)),
-);
-const canSave = computed(() =>
-  !saving.value &&
-  baseFormValid.value &&
-  (editingUser.value ? isDirty.value : passwordLengthValid.value && passwordsMatch.value),
-);
 
 const accessDescription = computed(() => {
   if (userRole.value === ROLES.SYSTEM_ADMINISTRATOR) return t("users.systemScope");
@@ -1116,6 +1115,22 @@ async function ensureStationsLoaded() {
   }
 }
 
+watch(
+  () => form.role,
+  async () => {
+    replacementAcknowledged.value = false;
+    if (!stationRequired.value) {
+      form.station_id = "";
+      return;
+    }
+    if (userRole.value === ROLES.MUNICIPAL_BFP_ADMINISTRATOR) {
+      form.station_id = Number(user.value?.station_id) || "";
+      return;
+    }
+    await ensureStationsLoaded();
+  },
+);
+
 function applyFilters() {
   Object.assign(appliedFilters, {
     search: draftFilters.search.trim(),
@@ -1138,12 +1153,14 @@ async function openCreate() {
   replacementAcknowledged.value = false;
   showPassword.value = false;
   showPasswordConfirmation.value = false;
-  const defaultRole = roleOptions.value[0]?.value ||
-    (userRole.value === ROLES.PROVINCIAL_BFP_ADMINISTRATOR
-      ? ROLES.PROVINCIAL_OPERATIONS_ADMIN
-      : userRole.value === ROLES.MUNICIPAL_BFP_ADMINISTRATOR
-        ? ROLES.BFP_PERSONNEL
-        : ROLES.SYSTEM_ADMINISTRATOR);
+  const preferredRole = userRole.value === ROLES.PROVINCIAL_BFP_ADMINISTRATOR
+    ? ROLES.MUNICIPAL_BFP_ADMINISTRATOR
+    : userRole.value === ROLES.MUNICIPAL_BFP_ADMINISTRATOR
+      ? ROLES.BFP_PERSONNEL
+      : ROLES.SYSTEM_ADMINISTRATOR;
+  const defaultRole = roleOptions.value.find((option) => option.value === preferredRole)?.value ||
+    roleOptions.value[0]?.value ||
+    preferredRole;
   Object.assign(form, emptyForm(), {
     role: defaultRole,
     station_id: userRole.value === ROLES.MUNICIPAL_BFP_ADMINISTRATOR ? Number(user.value?.station_id) || "" : "",
@@ -1201,31 +1218,41 @@ function closeModal() {
   Object.assign(form, emptyForm());
 }
 
-async function handleRoleChange() {
-  replacementAcknowledged.value = false;
-  if (!stationRequired.value) {
-    form.station_id = "";
-    return;
-  }
-  if (userRole.value === ROLES.MUNICIPAL_BFP_ADMINISTRATOR) {
-    form.station_id = Number(user.value?.station_id) || "";
-    return;
-  }
-  await ensureStationsLoaded();
-}
-
 function requestSaveAccount() {
   modalError.value = "";
+  const missingFields = [];
+  if (!form.name.trim()) missingFields.push(t("users.fullName"));
+  if (!form.email.trim()) missingFields.push(t("users.email"));
+  if (!form.role) missingFields.push(t("users.role"));
+  if (stationRequired.value && !form.station_id) missingFields.push(t("users.station"));
+  if (!editingUser.value && !form.password) missingFields.push(t("users.tempPassword"));
+  if (!editingUser.value && !form.password_confirmation) missingFields.push(t("users.confirmPassword"));
+  if (missingFields.length) {
+    showNotice(
+      "warning",
+      t("users.validationTitle"),
+      t("users.requiredFields", { fields: missingFields.join(", ") }),
+    );
+    return;
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+    showNotice("warning", t("users.validationTitle"), t("users.invalidEmail"));
+    return;
+  }
+  if (form.phone.trim() && !/^[0-9+()\-\s]{7,20}$/.test(form.phone.trim())) {
+    showNotice("warning", t("users.validationTitle"), t("users.invalidPhone"));
+    return;
+  }
   if (!roleOptions.value.some((option) => option.value === form.role)) {
-    modalError.value = t("users.invalidRole");
+    showNotice("warning", t("users.validationTitle"), t("users.invalidRole"));
     return;
   }
   if (stationRequired.value && !form.station_id) {
-    modalError.value = t("users.stationRequired");
+    showNotice("warning", t("users.validationTitle"), t("users.stationRequired"));
     return;
   }
   if (!editingUser.value && (!passwordLengthValid.value || !passwordsMatch.value)) {
-    modalError.value = t("users.passwordInvalid");
+    showNotice("warning", t("users.validationTitle"), t("users.passwordInvalid"));
     return;
   }
   if (selectedStationHasAnotherAdmin.value && !replacementAcknowledged.value) {
@@ -1276,7 +1303,7 @@ async function persistAccount() {
     }
 
     if (result.user?.role && result.user.role !== submittedRole) {
-      modalError.value = t("users.roleMismatch");
+      showNotice("error", t("users.saveFailed"), t("users.roleMismatch"));
       return;
     }
 
@@ -1288,7 +1315,9 @@ async function persistAccount() {
       wasEditing ? t("users.accountUpdatedHelp") : t("users.accountCreatedHelp"),
     );
   } catch (error) {
-    modalError.value = apiError(error, t("users.saveFailed"));
+    const message = apiError(error, t("users.saveFailed"));
+    modalError.value = message;
+    showNotice("error", t("users.saveFailed"), message);
   } finally {
     saving.value = false;
   }

@@ -115,4 +115,85 @@ class RoleAccessTest extends TestCase
             Roles::SYSTEM_ADMINISTRATOR,
         ], $manageableRoles);
     }
+
+    public function test_provincial_bfp_administrator_can_create_a_municipal_administrator(): void
+    {
+        $station = Station::query()->create([
+            'code' => 'TEST-PROVINCIAL-STATION',
+            'name' => 'Test Provincial Station',
+            'province' => 'Oriental Mindoro',
+            'is_active' => true,
+        ]);
+        $admin = User::factory()->create([
+            'role' => Roles::PROVINCIAL_BFP_ADMINISTRATOR,
+            'province' => 'Oriental Mindoro',
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->postJson('/api/admin/users', [
+                'name' => 'Municipal Administrator',
+                'email' => 'municipal-admin@example.test',
+                'role' => Roles::MUNICIPAL_BFP_ADMINISTRATOR,
+                'station_id' => $station->id,
+                'password' => 'password-123',
+                'password_confirmation' => 'password-123',
+            ])
+            ->assertCreated();
+
+        $response->assertJsonPath('user.role', Roles::MUNICIPAL_BFP_ADMINISTRATOR);
+        $response->assertJsonPath('user.station_id', $station->id);
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'municipal-admin@example.test',
+            'role' => Roles::MUNICIPAL_BFP_ADMINISTRATOR,
+            'station_id' => $station->id,
+            'province' => 'Oriental Mindoro',
+        ]);
+        $this->assertDatabaseHas('stations', [
+            'id' => $station->id,
+            'municipal_admin_id' => $response->json('user.id'),
+        ]);
+    }
+
+    public function test_provincial_bfp_administrator_receives_municipal_role_option(): void
+    {
+        $admin = User::factory()->create([
+            'role' => Roles::PROVINCIAL_BFP_ADMINISTRATOR,
+            'province' => 'Oriental Mindoro',
+            'is_active' => true,
+        ]);
+
+        $roles = $this->actingAs($admin)
+            ->getJson('/api/admin/users')
+            ->assertOk()
+            ->json('role_options');
+
+        $this->assertContains(
+            Roles::MUNICIPAL_BFP_ADMINISTRATOR,
+            array_column($roles, 'value'),
+        );
+    }
+
+    public function test_provincial_operations_admin_cannot_access_user_management(): void
+    {
+        $admin = User::factory()->create([
+            'role' => Roles::PROVINCIAL_OPERATIONS_ADMIN,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->getJson('/api/admin/users')
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->postJson('/api/admin/users', [
+                'name' => 'Unauthorized Account',
+                'email' => 'unauthorized@example.test',
+                'role' => Roles::MUNICIPAL_BFP_ADMINISTRATOR,
+                'password' => 'password-123',
+                'password_confirmation' => 'password-123',
+            ])
+            ->assertForbidden();
+    }
 }
