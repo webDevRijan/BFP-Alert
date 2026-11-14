@@ -23,7 +23,11 @@
       </div>
     </div>
 
-    <nav class="sidebar-nav">
+    <nav
+      ref="navigationRef"
+      class="sidebar-nav"
+      @scroll="saveScrollPosition"
+    >
       <div
         v-for="section in navigation"
         :key="section.title"
@@ -84,6 +88,7 @@ import { AuthService } from "../services/auth";
 import { useAuth } from "../composables/useAuth";
 import { useI18n } from "../composables/useI18n";
 import { useTheme } from "../composables/useTheme";
+import { useSidebarScrollPosition } from "../composables/useSidebarScrollPosition";
 import { DISPATCH_ROLES, ROLES, VERIFICATION_ROLES } from "../constants/roles";
 import { fetchAdminIncidents } from "../services/incidents";
 import { fetchDispatchQueue } from "../services/operations";
@@ -243,6 +248,10 @@ const route = useRoute();
 const { logout, user, userRole, userRoleLabel } = useAuth();
 const { theme, compactLayout, reducedMotion } = useTheme();
 const { t } = useI18n(messages);
+const { navigationRef, saveScrollPosition } = useSidebarScrollPosition(
+  "admin",
+  user,
+);
 
 const brandLogo = computed(() =>
   theme.value === "dark" ? logoDark : logoLight,
@@ -791,6 +800,7 @@ function isActive(path) {
 }
 
 function handleNavigate() {
+  saveScrollPosition();
   emit("close");
 }
 

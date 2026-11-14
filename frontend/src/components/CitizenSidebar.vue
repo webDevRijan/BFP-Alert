@@ -18,7 +18,11 @@
     </div>
 
     <!-- Navigation Sections -->
-    <nav class="sidebar-nav">
+    <nav
+      ref="navigationRef"
+      class="sidebar-nav"
+      @scroll="saveScrollPosition"
+    >
       <!-- Main Section -->
       <div class="nav-section">
         <p class="nav-section-title">Main</p>
@@ -186,6 +190,7 @@ import ConfirmationModal from "./ConfirmationModal.vue";
 import { AuthService } from "../services/auth";
 import { useAuth } from "../composables/useAuth";
 import { useTheme } from "../composables/useTheme";
+import { useSidebarScrollPosition } from "../composables/useSidebarScrollPosition";
 import { subscribeUser } from "../realtime/echo";
 import {
   fetchUserNotifications,
@@ -220,6 +225,10 @@ const emit = defineEmits(["close"]);
 const route = useRoute();
 const { user, logout } = useAuth();
 const { theme } = useTheme();
+const { navigationRef, saveScrollPosition } = useSidebarScrollPosition(
+  "citizen",
+  user,
+);
 const brandLogo = computed(() =>
   theme.value === "dark" ? logoDark : logoLight,
 );
@@ -346,6 +355,7 @@ const isActive = (path) => {
 };
 
 const handleNavigate = () => {
+  saveScrollPosition();
   emit("close");
 };
 
