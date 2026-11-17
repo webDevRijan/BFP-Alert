@@ -1,5 +1,10 @@
 FROM php:8.2-apache
-
+# Allow Apache's www-data user to read Render-mounted secret files.
+# Render secret files may be owned by group ID 1000.
+RUN if ! getent group 1000 >/dev/null; then \
+        groupadd --gid 1000 render-secrets; \
+    fi \
+    && usermod --append --groups "$(getent group 1000 | cut -d: -f1)" www-data
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public \
     COMPOSER_ALLOW_SUPERUSER=1
 
