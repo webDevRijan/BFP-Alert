@@ -29,6 +29,7 @@
           <template v-else>
             <div v-if="!defaultLocation" class="sos-notice">Save your default SOS location first. This will be available every time you open Fire SOS.</div>
             <div v-if="defaultLocation" class="sos-choice">
+              <button v-if="!editingDefault" type="button" class="sos-alt" @click="startEditDefault">Update saved default location</button>
               <label><input v-model="choice" type="radio" value="default" /> Use my default location</label>
               <label><input v-model="choice" type="radio" value="new" /> Choose a new fire location</label>
             </div>
@@ -36,19 +37,20 @@
               <MapPin :size="17" /><div><strong>Default fire location</strong><p>{{ defaultLocation.address }}</p></div>
             </div>
 
-            <template v-if="!defaultLocation || choice === 'new'">
-              <h4>{{ defaultLocation ? "New fire location" : "Set your default location" }}</h4>
+            <template v-if="!defaultLocation || choice === 'new' || editingDefault">
+              <h4>{{ editingDefault ? "Update your default SOS location" : (defaultLocation ? "New fire location" : "Set your default location") }}</h4>
               <label class="sos-field">Location address or landmark
                 <input v-model.trim="locationAddress" type="text" maxlength="500" placeholder="Street / barangay / municipality" />
               </label>
               <IncidentLocationPicker v-if="panelOpen" v-model="mapLocation" :locale="locale" @location-error="setError" />
               <p class="sos-help">Choose the actual fire location on the map. GPS detects your position, which might differ from the fire's location.</p>
-              <button v-if="!defaultLocation" class="sos-primary" type="button" :disabled="savingDefault || !validLocation" @click="saveDefault">
-                {{ savingDefault ? "Saving..." : "Save default location" }}
+              <button v-if="!defaultLocation || editingDefault" class="sos-primary" type="button" :disabled="savingDefault || !validLocation" @click="saveDefault">
+                {{ savingDefault ? "Saving..." : (editingDefault ? "Update default location" : "Save default location") }}
               </button>
+              <button v-if="editingDefault" class="sos-alt" type="button" @click="cancelEditDefault">Cancel editing</button>
             </template>
 
-            <template v-if="defaultLocation">
+            <template v-if="defaultLocation && !editingDefault">
               <label class="sos-field">Short note (optional)
                 <textarea v-model.trim="note" rows="2" maxlength="500" placeholder="Visible smoke, landmark or other useful detail"></textarea>
               </label>
@@ -122,6 +124,7 @@ const successOpen = ref(false);
 const dontShowAgain = ref(false);
 const loading = ref(false);
 const savingDefault = ref(false);
+const editingDefault = ref(false);
 const sending = ref(false);
 const setupError = ref("");
 const error = ref("");
@@ -170,12 +173,13 @@ async function loadSetup() {
   }
 }
 
-watch(isCitizen, async (active) => {
+watch(() => [isCitizen.value, user.value?.id], async ([active]) => {
   if (!active) {
     introOpen.value = false;
     panelOpen.value = false;
     successOpen.value = false;
     defaultLocation.value = null;
+    cancelHold();
     return;
   }
   await loadSetup();
@@ -197,8 +201,32 @@ async function openPanel() {
   error.value = "";
   note.value = "";
   requestId = null;
+  editingDefault.value = false;
   await loadSetup();
 }
+
+function startEditDefault() {
+  if (!defaultLocation.value) return;
+  editingDefault.value = true;
+  choice.value = "default";
+  locationAddress.value = defaultLocation.value.address;
+  mapLocation.value = { lat: defaultLocation.value.lat, lng: defaultLocation.value.lng };
+}
+
+function cancelEditDefault() {
+  editingDefault.value = false;
+  error.value = "";
+}
+
+watch(choice, (value) => {
+  if (editingDefault.value) return;
+  if (value === "new") {
+    locationAddress.value = "";
+    mapLocation.value = { lat: null, lng: null };
+  } else if (defaultLocation.value) {
+    mapLocation.value = { lat: defaultLocation.value.lat, lng: defaultLocation.value.lng };
+  }
+});
 
 function closePanel() {
   cancelHold();
@@ -219,6 +247,7 @@ async function saveDefault() {
       },
     });
     defaultLocation.value = data.default_location;
+    editingDefault.value = false;
     choice.value = "default";
   } catch (e) {
     error.value = e?.response?.data?.message || "Unable to save default location.";
