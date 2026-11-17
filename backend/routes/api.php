@@ -60,6 +60,36 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/notifications/{notification}/read', [UserNotificationController::class, 'markRead']);
     Route::post('/notifications/read-all', [UserNotificationController::class, 'markAllRead']);
 
+    // Temporary Firebase push self-test. Authenticated, disabled by default,
+    // restricted to one configured user, and limited to one request per minute.
+    Route::post('/notifications/push-self-test', function (
+        \Illuminate\Http\Request $request,
+        \App\Services\UserNotificationService $notifications,
+    ) {
+        $pushEnabled = config('bfp_alert.integrations.firebase.push_enabled', false);
+        $testEnabled = config('bfp_alert.integrations.firebase.push_test_enabled', false);
+        $testUserId = (int) config('bfp_alert.integrations.firebase.push_test_user_id', 0);
+
+        abort_unless(
+            $pushEnabled && $testEnabled && $testUserId > 0
+                && (int) $request->user()->id === $testUserId,
+            404
+        );
+
+        $notification = $notifications->create(
+            $request->user(),
+            'push_test',
+            'BFP-Alert Production Push Test',
+            'This is a Firebase delivery test only. No actual emergency.',
+            ['url' => '/'],
+        );
+
+        return response()->json([
+            'message' => 'Test notification accepted.',
+            'notification_id' => $notification->id,
+        ], 202);
+    })->middleware('throttle:1,1');
+
     // Notification device management for all authenticated roles.
     Route::get('/notification-devices', [NotificationDeviceController::class, 'index']);
     Route::post('/notification-devices', [NotificationDeviceController::class, 'store']);

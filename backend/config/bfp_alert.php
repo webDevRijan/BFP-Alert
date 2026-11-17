@@ -34,6 +34,9 @@ return [
             'push_enabled' => (bool) env('FIREBASE_PUSH_ENABLED', false),
             // Relative to the backend/ directory; never store in public/.
             'credentials_path' => env('FIREBASE_CREDENTIALS_PATH', ''),
+            // Temporary production self-test: disabled unless explicitly enabled.
+            'push_test_enabled' => (bool) env('FIREBASE_PUSH_TEST_ENABLED', false),
+            'push_test_user_id' => (int) env('FIREBASE_PUSH_TEST_USER_ID', 0),
             // Explicit notification type => UserSetting preference field.
             // These entries are examples. Confirm actual type strings used
             // by your incident/report workflows before enabling production push.
