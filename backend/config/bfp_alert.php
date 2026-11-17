@@ -69,6 +69,21 @@ return [
                 'dispatch.station_assigned' => 'assignment_notifications',
             ],
         ],
+        'email' => [
+            'enabled' => (bool) env('EMAIL_DELIVERY_ENABLED', false),
+            'api_key' => env('BREVO_API_KEY', ''),
+            'sender_email' => env('BREVO_SENDER_EMAIL', ''),
+            'sender_name' => env('BREVO_SENDER_NAME', 'BFP-Alert'),
+            // Conservatively allow only citizen report-status emails.
+            'type_preferences' => [
+                'report.submitted' => 'report_status_notifications',
+                'report.reviewing' => 'report_status_notifications',
+                'report.verified' => 'report_status_notifications',
+                'report.needs_information' => 'report_status_notifications',
+                'report.rejected' => 'report_status_notifications',
+                'report.merged' => 'report_status_notifications',
+            ],
+        ],
         'sms' => [
             'provider' => env('SMS_PROVIDER'),
             'api_key' => env('SMS_API_KEY'),

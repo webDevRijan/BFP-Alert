@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Events\UserNotificationCreated;
+use App\Jobs\SendUserEmailNotification;
 use App\Jobs\SendUserPushNotification;
 use App\Models\User;
 use App\Models\UserNotification;
@@ -61,6 +62,22 @@ class UserNotificationService
                         'exception_class' => get_class($exception),
                     ]
                 );
+            }
+        }
+
+        // Email is independent of Firebase push and uses a deliberately
+        // limited set of approved notification types.
+        if (config('bfp_alert.integrations.email.enabled', false)
+            && array_key_exists($type, config('bfp_alert.integrations.email.type_preferences', []))) {
+            try {
+                SendUserEmailNotification::dispatch($notification->id)
+                    ->onConnection('deferred')
+                    ->afterCommit();
+            } catch (Throwable $exception) {
+                Log::warning('Could not dispatch email notification.', [
+                    'notification_id' => $notification->id,
+                    'exception_class' => get_class($exception),
+                ]);
             }
         }
 

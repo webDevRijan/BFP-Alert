@@ -164,10 +164,9 @@ class SettingsService
         $firebaseVapid = config('bfp_alert.integrations.firebase.web_vapid_key');
         $smsProvider = config('bfp_alert.integrations.sms.provider');
         $smsKey = config('bfp_alert.integrations.sms.api_key');
-        $mailer = config('mail.default');
 
         return [
-            'email_delivery_available' => !in_array($mailer, [null, 'log', 'array'], true),
+            'email_delivery_available' => app(BrevoEmailService::class)->configured(),
             'push_delivery_available' => filled($firebaseProject) && filled($firebaseVapid),
             'sms_delivery_available' => filled($smsProvider) && filled($smsKey),
             'firebase_configured' => filled($firebaseProject) && filled($firebaseVapid),
