@@ -24,6 +24,7 @@ import AdminBarangays from "../views/AdminBarangays.vue";
 import AdminAnnouncements from "../views/AdminAnnouncements.vue";
 import AdminPersonnel from "../views/AdminPersonnel.vue";
 import AdminNotifications from "../views/AdminNotifications.vue";
+import AdminEmergencyAlerts from "../views/AdminEmergencyAlerts.vue";
 import AdminLogs from "../views/AdminLogs.vue";
 import AdminProfile from "../views/AdminProfile.vue";
 import AdminSettings from "../views/AdminSettings.vue";
@@ -197,6 +198,16 @@ const routes = [
     name: "AdminPersonnel",
     component: AdminPersonnel,
     meta: { requiresAuth: true, roles: OPERATIONAL_ROLES },
+  },
+  {
+    path: "/admin/emergency-alerts",
+    name: "AdminEmergencyAlerts",
+    component: AdminEmergencyAlerts,
+    meta: { requiresAuth: true, roles: [
+      ROLES.MUNICIPAL_BFP_ADMINISTRATOR,
+      ROLES.PROVINCIAL_OPERATIONS_ADMIN,
+      ROLES.PROVINCIAL_BFP_ADMINISTRATOR,
+    ] },
   },
   {
     path: "/admin/notifications",

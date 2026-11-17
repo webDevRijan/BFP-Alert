@@ -135,6 +135,7 @@ const messages = {
     "sidebar.profile": "Profile",
     "sidebar.operationalDashboard": "Operational Dashboard",
     "sidebar.reportVerification": "Report Verification",
+    "sidebar.emergencyAlerts": "Emergency Fire Alerts",
     "sidebar.aiAssessments": "AI Assessments",
     "sidebar.provincialDispatch": "Provincial Dispatch",
     "sidebar.stationAssignments": "Station Assignments",
@@ -191,6 +192,7 @@ const messages = {
     "sidebar.profile": "Profile",
     "sidebar.operationalDashboard": "Operational Dashboard",
     "sidebar.reportVerification": "Pag-verify ng Report",
+    "sidebar.emergencyAlerts": "Mga Emergency Fire Alert",
     "sidebar.aiAssessments": "AI Assessments",
     "sidebar.provincialDispatch": "Panlalawigang Dispatch",
     "sidebar.stationAssignments": "Mga Takdang-Estasyon",
@@ -354,6 +356,11 @@ const navigation = computed(() => {
     ...(isBfpPersonnel.value
       ? []
       : [
+          {
+            to: "/admin/emergency-alerts",
+            label: t("sidebar.emergencyAlerts"),
+            icon: Siren,
+          },
           {
             to: "/admin/reports",
             label: t("sidebar.reportVerification"),

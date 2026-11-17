@@ -12,6 +12,7 @@ use App\Http\Controllers\ChatbotController;
 use App\Http\Controllers\CitizenReportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DispatchController;
+use App\Http\Controllers\FireSosController;
 use App\Http\Controllers\IncidentController;
 use App\Http\Controllers\IncidentRecordsController;
 use App\Http\Controllers\LogController;
@@ -82,6 +83,19 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/settings/account-deletion-request', [UserSettingsController::class, 'deletionStatus']);
         Route::post('/settings/account-deletion-request', [UserSettingsController::class, 'requestDeletion']);
         Route::delete('/settings/account-deletion-request', [UserSettingsController::class, 'cancelDeletion']);
+    });
+
+    // Fire SOS is separate from the detailed report verification workflow.
+    Route::middleware('role:citizen')->group(function () {
+        Route::get('/citizen/fire-sos/setup', [FireSosController::class, 'setup']);
+        Route::put('/citizen/fire-sos/setup', [FireSosController::class, 'saveSetup']);
+        Route::get('/citizen/fire-sos', [FireSosController::class, 'mine']);
+        Route::post('/citizen/fire-sos', [FireSosController::class, 'store'])->middleware('throttle:3,10');
+    });
+
+    Route::prefix('admin')->middleware('role:municipal_bfp_administrator,provincial_operations_admin,provincial_bfp_administrator')->group(function () {
+        Route::get('/emergency-alerts', [FireSosController::class, 'index']);
+        Route::patch('/emergency-alerts/{fireSosAlert}/status', [FireSosController::class, 'changeStatus']);
     });
 
     // Citizen report submission, drafts, tracking, and verified incident viewing.
