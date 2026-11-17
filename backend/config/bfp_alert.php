@@ -15,7 +15,6 @@ return [
         'audit_log_retention_days' => 365,
         'account_deletion_delay_days' => 30,
     ],
-
     'operational_defaults' => [
         'default_alert_radius_m' => 1000,
         'public_alert_requires_manual_approval' => true,
@@ -27,11 +26,42 @@ return [
         'default_map_latitude' => 13.3233,
         'default_map_longitude' => 121.3028,
     ],
-
     'integrations' => [
         'firebase' => [
             'project_id' => env('FIREBASE_PROJECT_ID'),
             'web_vapid_key' => env('FIREBASE_WEB_VAPID_KEY'),
+            // Opt in only after valid server credentials are configured.
+            'push_enabled' => (bool) env('FIREBASE_PUSH_ENABLED', false),
+            // Relative to the backend/ directory; never store in public/.
+            'credentials_path' => env('FIREBASE_CREDENTIALS_PATH', ''),
+            // Explicit notification type => UserSetting preference field.
+            // These entries are examples. Confirm actual type strings used
+            // by your incident/report workflows before enabling production push.
+            // A null preference means only the global push_notifications toggle applies.
+
+            'type_preferences' => [
+                'push_test' => null,
+
+                // Citizen report notifications
+                'report.submitted' => 'report_status_notifications',
+                'report.reviewing' => 'report_status_notifications',
+                'report.verified' => 'report_status_notifications',
+                'report.needs_information' => 'report_status_notifications',
+                'report.rejected' => 'report_status_notifications',
+                'report.merged' => 'report_status_notifications',
+
+                // Operational BFP notifications
+                'report.new_for_review' => null,
+
+                // Other notification categories
+                'report_status' => 'report_status_notifications',
+                'nearby_incident' => 'nearby_incident_notifications',
+                'assignment' => 'assignment_notifications',
+                'escalation' => 'escalation_notifications',
+                'status_reminder' => 'status_reminder_notifications',
+                'announcement' => 'announcement_notifications',
+                'safety_reminder' => 'safety_reminders',
+            ],
         ],
         'sms' => [
             'provider' => env('SMS_PROVIDER'),

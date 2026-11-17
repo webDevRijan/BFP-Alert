@@ -12,9 +12,9 @@ use App\Models\IncidentStatusHistory;
 use App\Models\Report;
 use App\Models\ReportMedia;
 use App\Models\ReportStatusHistory;
+use App\Models\Station;
 use App\Models\User;
 use App\Support\Roles;
-use App\Models\Station;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -30,8 +30,7 @@ class ReportWorkflowService
         private readonly RealtimeService $realtime,
         private readonly AiAssessmentService $aiAssessments,
         private readonly ReportLocationGeocoder $locationGeocoder,
-    ) {
-    }
+    ) {}
 
     public function create(
         Request $request,
@@ -40,52 +39,52 @@ class ReportWorkflowService
         bool $draft = false,
         ?User $actor = null,
     ): Report {
-            $actor ??= $reporter;
+        $actor ??= $reporter;
 
-            $source = $data['source'] ?? ($reporter ? 'citizen' : 'guest');
-            $stationId = null;
+        $source = $data['source'] ?? ($reporter ? 'citizen' : 'guest');
+        $stationId = null;
 
-            if ($actor?->isMunicipalBfpAdministrator()) {
-                $allowedExternalSources = [
-                    '911',
-                    'station_call',
-                    'radio',
-                    'walk_in',
-                    'barangay_official',
-                    'agency',
-                    'bfp_manual',
-                ];
+        if ($actor?->isMunicipalBfpAdministrator()) {
+            $allowedExternalSources = [
+                '911',
+                'station_call',
+                'radio',
+                'walk_in',
+                'barangay_official',
+                'agency',
+                'bfp_manual',
+            ];
 
-                abort_unless(
-                    in_array($source, $allowedExternalSources, true),
-                    403,
-                    'Municipal administrators can only create external reports.',
-                );
+            abort_unless(
+                in_array($source, $allowedExternalSources, true),
+                403,
+                'Municipal administrators can only create external reports.',
+            );
 
-                $station = $actor->station_id !== null
-                    ? Station::query()->find($actor->station_id)
-                    : null;
+            $station = $actor->station_id !== null
+                ? Station::query()->find($actor->station_id)
+                : null;
 
-                if (!$station || !$actor->canManageStation($station->id)) {
-                    throw ValidationException::withMessages([
-                        'station_id' => [
-                            'Your account must be assigned to a valid fire station before encoding external reports.',
-                        ],
-                    ]);
-                }
-
-                $stationId = $station->id;
+            if (! $station || ! $actor->canManageStation($station->id)) {
+                throw ValidationException::withMessages([
+                    'station_id' => [
+                        'Your account must be assigned to a valid fire station before encoding external reports.',
+                    ],
+                ]);
             }
 
-            $report = DB::transaction(function () use (
-                $request,
-                $data,
-                $reporter,
-                $draft,
-                $actor,
-                $source,
-                $stationId,
-            ) {
+            $stationId = $station->id;
+        }
+
+        $report = DB::transaction(function () use (
+            $request,
+            $data,
+            $reporter,
+            $draft,
+            $actor,
+            $source,
+            $stationId,
+        ) {
             $status = $draft ? Report::STATUS_DRAFT : Report::STATUS_PENDING;
             $type = $data['incident_type'] ?? 'fire';
 
@@ -144,7 +143,7 @@ class ReportWorkflowService
             return $report;
         });
 
-        if (!$draft) {
+        if (! $draft) {
             $report = $this->locationGeocoder->resolve($report);
         }
 
@@ -163,11 +162,11 @@ class ReportWorkflowService
             ],
         );
 
-        if (!$draft) {
+        if (! $draft) {
             $this->realtime->dispatch(new OperationsReportUpdated($report, 'created'));
 
             $this->notifications->notifyOperationalUsers(
-                'report.submitted',
+                'report.new_for_review',
                 'New incident report',
                 "{$report->reference_number}: {$report->title}",
                 ['report_id' => $report->id, 'url' => "/admin/reports/{$report->id}"],
@@ -196,17 +195,18 @@ class ReportWorkflowService
 
     public function updateCitizenReport(Request $request, Report $report, array $data, User $user): Report
     {
-        if ($report->reporter_user_id !== $user->id) abort(403);
+        if ($report->reporter_user_id !== $user->id) {
+            abort(403);
+        }
 
         $newImageEvidence = collect($request->file('media', []))
-            ->contains(fn ($file) =>
-                $file
+            ->contains(fn ($file) => $file
                 && str_starts_with(
                     (string) $file->getMimeType(),
                     'image/'
                 )
             );
-        if (!$report->isEditableByCitizen()) {
+        if (! $report->isEditableByCitizen()) {
             throw ValidationException::withMessages(['report' => ['This report can no longer be edited.']]);
         }
 
@@ -286,19 +286,29 @@ class ReportWorkflowService
 
     public function submitDraft(Request $request, Report $report, User $user): Report
     {
-        if ($report->reporter_user_id !== $user->id) abort(403);
+        if ($report->reporter_user_id !== $user->id) {
+            abort(403);
+        }
         if ($report->verification_status !== Report::STATUS_DRAFT) {
             throw ValidationException::withMessages(['report' => ['Only draft reports can be submitted.']]);
         }
 
         $missing = [];
-        if (!filled($report->description) || mb_strlen(trim((string) $report->description)) < 10) $missing[] = 'description';
+        if (! filled($report->description) || mb_strlen(trim((string) $report->description)) < 10) {
+            $missing[] = 'description';
+        }
         $hasCoordinates = $report->latitude !== null && $report->longitude !== null;
         $hasAdministrativeArea = filled($report->municipality_city) && filled($report->barangay);
         $hasWrittenLocation = filled($report->address) || filled($report->landmark);
-        if (!$hasCoordinates && !$hasAdministrativeArea && !$hasWrittenLocation) $missing[] = 'location';
-        if (!filled($report->incident_type)) $missing[] = 'incident type';
-        if (!filled($report->severity_reported)) $missing[] = 'severity';
+        if (! $hasCoordinates && ! $hasAdministrativeArea && ! $hasWrittenLocation) {
+            $missing[] = 'location';
+        }
+        if (! filled($report->incident_type)) {
+            $missing[] = 'incident type';
+        }
+        if (! filled($report->severity_reported)) {
+            $missing[] = 'severity';
+        }
         if ($missing) {
             throw ValidationException::withMessages([
                 'report' => ['Complete the '.implode(', ', $missing).' before submitting the draft.'],
@@ -316,10 +326,10 @@ class ReportWorkflowService
             'occurred_at' => now(),
         ]);
 
-        $this->securityLogService->audit($request, scope:'reporting', action:'report_draft_submitted', description:"{$user->email} submitted {$report->reference_number}.", actor:$user, auditable:$report);
+        $this->securityLogService->audit($request, scope: 'reporting', action: 'report_draft_submitted', description: "{$user->email} submitted {$report->reference_number}.", actor: $user, auditable: $report);
         $this->realtime->dispatch(new OperationsReportUpdated($report->fresh(), 'submitted'));
-        $this->notifications->notifyOperationalUsers('report.submitted','New incident report',"{$report->reference_number}: {$report->title}",['report_id'=>$report->id,'url'=>"/admin/reports/{$report->id}"]);
-        $this->notifications->create($user,'report.submitted','Report submitted',"{$report->reference_number} is now pending BFP verification.",['report_id'=>$report->id,'url'=>"/citizen/my-reports/{$report->id}"]);
+        $this->notifications->notifyOperationalUsers('report.new_for_review', 'New incident report', "{$report->reference_number}: {$report->title}", ['report_id' => $report->id, 'url' => "/admin/reports/{$report->id}"]);
+        $this->notifications->create($user, 'report.submitted', 'Report submitted', "{$report->reference_number} is now pending BFP verification.", ['report_id' => $report->id, 'url' => "/citizen/my-reports/{$report->id}"]);
 
         $this->queueAiSafely(
             $report->fresh(['media']),
@@ -357,18 +367,19 @@ class ReportWorkflowService
             ], $snapshot));
 
             ReportStatusHistory::query()->create([
-                'report_id'=>$locked->id,'status'=>Report::STATUS_UNDER_REVIEW,
-                'title'=>'Review claimed','description'=>'A Provincial Operations Administrator claimed the report for verification.',
-                'changed_by'=>$actor->id,'metadata'=>$this->historySnapshot($actor),'occurred_at'=>now(),
+                'report_id' => $locked->id, 'status' => Report::STATUS_UNDER_REVIEW,
+                'title' => 'Review claimed', 'description' => 'A Provincial Operations Administrator claimed the report for verification.',
+                'changed_by' => $actor->id, 'metadata' => $this->historySnapshot($actor), 'occurred_at' => now(),
             ]);
         });
 
         $fresh = $report->fresh($this->relations());
-        $this->auditReviewAction($request,$actor,$fresh,'report_review_claimed');
+        $this->auditReviewAction($request, $actor, $fresh, 'report_review_claimed');
         $this->realtime->dispatch(new OperationsReportUpdated($fresh, 'review_claimed'));
         if ($fresh->reporter) {
-            $this->notifications->create($fresh->reporter,'report.reviewing','BFP is reviewing your report',"{$fresh->reference_number} is now under review.",['report_id'=>$fresh->id,'url'=>"/citizen/my-reports/{$fresh->id}"]);
+            $this->notifications->create($fresh->reporter, 'report.reviewing', 'BFP is reviewing your report', "{$fresh->reference_number} is now under review.", ['report_id' => $fresh->id, 'url' => "/citizen/my-reports/{$fresh->id}"]);
         }
+
         return $fresh;
     }
 
@@ -381,14 +392,15 @@ class ReportWorkflowService
             403
         );
         $report->update([
-            'verification_status'=>Report::STATUS_PENDING,'reviewed_by'=>null,
-            'review_claimed_at'=>null,'review_claim_expires_at'=>null,
-            'review_name_snapshot'=>null,'review_role_snapshot'=>null,'review_position_snapshot'=>null,
-            'review_station_id_snapshot'=>null,
+            'verification_status' => Report::STATUS_PENDING, 'reviewed_by' => null,
+            'review_claimed_at' => null, 'review_claim_expires_at' => null,
+            'review_name_snapshot' => null, 'review_role_snapshot' => null, 'review_position_snapshot' => null,
+            'review_station_id_snapshot' => null,
         ]);
-        ReportStatusHistory::query()->create(['report_id'=>$report->id,'status'=>Report::STATUS_PENDING,'title'=>'Review released','description'=>'The report returned to the provincial verification queue.','changed_by'=>$actor->id,'metadata'=>$this->historySnapshot($actor),'occurred_at'=>now()]);
-        $this->auditReviewAction($request,$actor,$report,'report_review_released');
+        ReportStatusHistory::query()->create(['report_id' => $report->id, 'status' => Report::STATUS_PENDING, 'title' => 'Review released', 'description' => 'The report returned to the provincial verification queue.', 'changed_by' => $actor->id, 'metadata' => $this->historySnapshot($actor), 'occurred_at' => now()]);
+        $this->auditReviewAction($request, $actor, $report, 'report_review_released');
         $this->realtime->dispatch(new OperationsReportUpdated($report->fresh(), 'review_released'));
+
         return $report->fresh($this->relations());
     }
 
@@ -396,47 +408,50 @@ class ReportWorkflowService
     {
         abort_unless($actor->isProvincialBfpAdministrator(), 403);
         $previous = $report->reviewed_by;
-        DB::transaction(function () use ($report,$actor,$reason,$previous) {
+        DB::transaction(function () use ($report, $actor, $reason, $previous) {
             $locked = Report::query()->lockForUpdate()->findOrFail($report->id);
             $this->ensureReviewable($locked);
             $locked->update(array_merge([
-                'verification_status'=>Report::STATUS_UNDER_REVIEW,'reviewed_by'=>$actor->id,
-                'reviewed_at'=>now(),'review_claimed_at'=>now(),
-                'review_claim_expires_at'=>now()->addMinutes((int)config('bfp_alert.review_claim_minutes',15)),
-            ],$this->actorSnapshot($actor,'review')));
-            ReportStatusHistory::query()->create(['report_id'=>$locked->id,'status'=>Report::STATUS_UNDER_REVIEW,'title'=>'Review taken over by provincial supervisor','description'=>$reason,'changed_by'=>$actor->id,'metadata'=>array_merge($this->historySnapshot($actor),['previous_owner_id'=>$previous]),'occurred_at'=>now()]);
+                'verification_status' => Report::STATUS_UNDER_REVIEW, 'reviewed_by' => $actor->id,
+                'reviewed_at' => now(), 'review_claimed_at' => now(),
+                'review_claim_expires_at' => now()->addMinutes((int) config('bfp_alert.review_claim_minutes', 15)),
+            ], $this->actorSnapshot($actor, 'review')));
+            ReportStatusHistory::query()->create(['report_id' => $locked->id, 'status' => Report::STATUS_UNDER_REVIEW, 'title' => 'Review taken over by provincial supervisor', 'description' => $reason, 'changed_by' => $actor->id, 'metadata' => array_merge($this->historySnapshot($actor), ['previous_owner_id' => $previous]), 'occurred_at' => now()]);
         });
-        $this->auditReviewAction($request,$actor,$report,'report_review_taken_over',['reason'=>$reason,'previous_owner_id'=>$previous]);
-        $fresh=$report->fresh($this->relations());
-        $this->realtime->dispatch(new OperationsReportUpdated($fresh,'review_taken_over'));
+        $this->auditReviewAction($request, $actor, $report, 'report_review_taken_over', ['reason' => $reason, 'previous_owner_id' => $previous]);
+        $fresh = $report->fresh($this->relations());
+        $this->realtime->dispatch(new OperationsReportUpdated($fresh, 'review_taken_over'));
+
         return $fresh;
     }
 
     public function requestInformation(Request $request, Report $report, User $actor, string $message): Report
     {
         $this->ensureReviewable($report);
-        $this->ensureReviewOwner($report,$actor);
-        $report->update(array_merge(['verification_status'=>Report::STATUS_NEEDS_INFORMATION,'reviewed_by'=>$actor->id,'reviewed_at'=>$report->reviewed_at??now(),'information_request'=>$message,'review_claim_expires_at'=>null],$this->decisionFields($actor,'information_requested')));
-        ReportStatusHistory::query()->create(['report_id'=>$report->id,'status'=>Report::STATUS_NEEDS_INFORMATION,'title'=>'More information requested','description'=>$message,'changed_by'=>$actor->id,'metadata'=>$this->historySnapshot($actor),'occurred_at'=>now()]);
-        $this->auditReviewAction($request,$actor,$report,'report_information_requested');
+        $this->ensureReviewOwner($report, $actor);
+        $report->update(array_merge(['verification_status' => Report::STATUS_NEEDS_INFORMATION, 'reviewed_by' => $actor->id, 'reviewed_at' => $report->reviewed_at ?? now(), 'information_request' => $message, 'review_claim_expires_at' => null], $this->decisionFields($actor, 'information_requested')));
+        ReportStatusHistory::query()->create(['report_id' => $report->id, 'status' => Report::STATUS_NEEDS_INFORMATION, 'title' => 'More information requested', 'description' => $message, 'changed_by' => $actor->id, 'metadata' => $this->historySnapshot($actor), 'occurred_at' => now()]);
+        $this->auditReviewAction($request, $actor, $report, 'report_information_requested');
         $this->realtime->dispatch(new OperationsReportUpdated($report->fresh(), 'needs_information'));
         if ($report->reporter) {
-            $this->notifications->create($report->reporter,'report.needs_information','BFP needs more information',$message,['report_id'=>$report->id,'url'=>"/citizen/my-reports/{$report->id}"]);
+            $this->notifications->create($report->reporter, 'report.needs_information', 'BFP needs more information', $message, ['report_id' => $report->id, 'url' => "/citizen/my-reports/{$report->id}"]);
         }
+
         return $report->fresh($this->relations());
     }
 
     public function reject(Request $request, Report $report, User $actor, string $reason): Report
     {
         $this->ensureReviewable($report);
-        $this->ensureReviewOwner($report,$actor);
-        $report->update(array_merge(['verification_status'=>Report::STATUS_REJECTED,'reviewed_by'=>$actor->id,'reviewed_at'=>$report->reviewed_at??now(),'rejection_reason'=>$reason,'review_claim_expires_at'=>null],$this->decisionFields($actor,'rejected')));
-        ReportStatusHistory::query()->create(['report_id'=>$report->id,'status'=>Report::STATUS_REJECTED,'title'=>'Report rejected','description'=>$reason,'changed_by'=>$actor->id,'metadata'=>$this->historySnapshot($actor),'occurred_at'=>now()]);
-        $this->auditReviewAction($request,$actor,$report,'report_rejected',['reason'=>$reason]);
+        $this->ensureReviewOwner($report, $actor);
+        $report->update(array_merge(['verification_status' => Report::STATUS_REJECTED, 'reviewed_by' => $actor->id, 'reviewed_at' => $report->reviewed_at ?? now(), 'rejection_reason' => $reason, 'review_claim_expires_at' => null], $this->decisionFields($actor, 'rejected')));
+        ReportStatusHistory::query()->create(['report_id' => $report->id, 'status' => Report::STATUS_REJECTED, 'title' => 'Report rejected', 'description' => $reason, 'changed_by' => $actor->id, 'metadata' => $this->historySnapshot($actor), 'occurred_at' => now()]);
+        $this->auditReviewAction($request, $actor, $report, 'report_rejected', ['reason' => $reason]);
         $this->realtime->dispatch(new OperationsReportUpdated($report->fresh(), 'rejected'));
         if ($report->reporter) {
-            $this->notifications->create($report->reporter,'report.rejected','Report not verified',$reason,['report_id'=>$report->id,'url'=>"/citizen/my-reports/{$report->id}"]);
+            $this->notifications->create($report->reporter, 'report.rejected', 'Report not verified', $reason, ['report_id' => $report->id, 'url' => "/citizen/my-reports/{$report->id}"]);
         }
+
         return $report->fresh($this->relations());
     }
 
@@ -539,6 +554,7 @@ class ReportWorkflowService
                 ],
             );
         }
+
         return $incident->fresh([
             'station',
             'commander',
@@ -551,20 +567,21 @@ class ReportWorkflowService
     public function attachToIncident(Request $request, Report $report, Incident $incident, User $actor, ?Report $duplicateOf = null): Report
     {
         $this->ensureReviewable($report);
-        $this->ensureReviewOwner($report,$actor);
-        if (in_array($incident->status,[Incident::STATUS_RESOLVED,Incident::STATUS_CANCELLED],true)) {
-            throw ValidationException::withMessages(['incident_id'=>['A report cannot be merged into a closed incident.']]);
+        $this->ensureReviewOwner($report, $actor);
+        if (in_array($incident->status, [Incident::STATUS_RESOLVED, Incident::STATUS_CANCELLED], true)) {
+            throw ValidationException::withMessages(['incident_id' => ['A report cannot be merged into a closed incident.']]);
         }
 
-        $report->update(array_merge(['verification_status'=>Report::STATUS_DUPLICATE,'verified_by'=>$actor->id,'verified_at'=>now(),'reviewed_by'=>$report->reviewed_by??$actor->id,'reviewed_at'=>$report->reviewed_at??now(),'incident_id'=>$incident->id,'duplicate_of_report_id'=>$duplicateOf?->id,'is_primary'=>false,'review_claim_expires_at'=>null],$this->decisionFields($actor,'duplicate')));
-        ReportStatusHistory::query()->create(['report_id'=>$report->id,'status'=>Report::STATUS_DUPLICATE,'title'=>'Matched to existing incident','description'=>"BFP linked this report to {$incident->incident_number}.",'changed_by'=>$actor->id,'metadata'=>$this->historySnapshot($actor),'occurred_at'=>now()]);
-        IncidentStatusHistory::query()->create(['incident_id'=>$incident->id,'status'=>$incident->status,'title'=>'Additional report linked','description'=>"{$report->reference_number} was merged into this incident.",'changed_by'=>$actor->id,'metadata'=>array_merge($this->historySnapshot($actor),['report_id'=>$report->id]),'occurred_at'=>now()]);
-        $this->auditReviewAction($request,$actor,$report,'report_merged',['incident_id'=>$incident->id]);
+        $report->update(array_merge(['verification_status' => Report::STATUS_DUPLICATE, 'verified_by' => $actor->id, 'verified_at' => now(), 'reviewed_by' => $report->reviewed_by ?? $actor->id, 'reviewed_at' => $report->reviewed_at ?? now(), 'incident_id' => $incident->id, 'duplicate_of_report_id' => $duplicateOf?->id, 'is_primary' => false, 'review_claim_expires_at' => null], $this->decisionFields($actor, 'duplicate')));
+        ReportStatusHistory::query()->create(['report_id' => $report->id, 'status' => Report::STATUS_DUPLICATE, 'title' => 'Matched to existing incident', 'description' => "BFP linked this report to {$incident->incident_number}.", 'changed_by' => $actor->id, 'metadata' => $this->historySnapshot($actor), 'occurred_at' => now()]);
+        IncidentStatusHistory::query()->create(['incident_id' => $incident->id, 'status' => $incident->status, 'title' => 'Additional report linked', 'description' => "{$report->reference_number} was merged into this incident.", 'changed_by' => $actor->id, 'metadata' => array_merge($this->historySnapshot($actor), ['report_id' => $report->id]), 'occurred_at' => now()]);
+        $this->auditReviewAction($request, $actor, $report, 'report_merged', ['incident_id' => $incident->id]);
         $this->realtime->dispatch(new OperationsReportUpdated($report->fresh(), 'merged'));
         $this->realtime->dispatch(new OperationsIncidentUpdated($incident->fresh(), 'report_attached'));
         if ($report->reporter) {
-            $this->notifications->create($report->reporter,'report.merged','Report matched to an existing incident',"{$report->reference_number} was linked to {$incident->incident_number}.",['report_id'=>$report->id,'incident_id'=>$incident->id,'url'=>"/citizen/incident/{$incident->id}"]);
+            $this->notifications->create($report->reporter, 'report.merged', 'Report matched to an existing incident', "{$report->reference_number} was linked to {$incident->incident_number}.", ['report_id' => $report->id, 'incident_id' => $incident->id, 'url' => "/citizen/incident/{$incident->id}"]);
         }
+
         return $report->fresh($this->relations());
     }
 
@@ -584,13 +601,13 @@ class ReportWorkflowService
                 'bfp_manual',
             ];
 
-            if (!in_array($report->source, $allowedExternalSources, true)) {
+            if (! in_array($report->source, $allowedExternalSources, true)) {
                 abort(403, 'Municipal administrators can only verify external reports.');
             }
             if ($report->verification_status === Report::STATUS_DRAFT) {
                 throw ValidationException::withMessages(['report' => ['Only active reports can be verified.']]);
             }
-            if (!in_array($report->verification_status, [Report::STATUS_PENDING, Report::STATUS_UNDER_REVIEW, Report::STATUS_NEEDS_INFORMATION], true)) {
+            if (! in_array($report->verification_status, [Report::STATUS_PENDING, Report::STATUS_UNDER_REVIEW, Report::STATUS_NEEDS_INFORMATION], true)) {
                 throw ValidationException::withMessages(['report' => ['This report is no longer available for verification.']]);
             }
         } else {
@@ -598,62 +615,62 @@ class ReportWorkflowService
             $this->ensureReviewOwner($report, $actor);
         }
 
-            $incident = DB::transaction(function () use ($report, $actor, $data) {
-                $locked = Report::query()->lockForUpdate()->findOrFail($report->id);
+        $incident = DB::transaction(function () use ($report, $actor, $data) {
+            $locked = Report::query()->lockForUpdate()->findOrFail($report->id);
 
-                if ($actor->isMunicipalBfpAdministrator()) {
-                    // Confirm that the municipal administrator has a valid station assignment.
-                    abort_unless(
-                        $actor->station_id !== null
-                            && $actor->canManageStation($actor->station_id),
-                        403,
-                        'You are not assigned to a valid fire station.',
-                    );
+            if ($actor->isMunicipalBfpAdministrator()) {
+                // Confirm that the municipal administrator has a valid station assignment.
+                abort_unless(
+                    $actor->station_id !== null
+                        && $actor->canManageStation($actor->station_id),
+                    403,
+                    'You are not assigned to a valid fire station.',
+                );
 
-                    // Municipal administrators can only verify external reports.
-                    $allowedExternalSources = [
-                        '911',
-                        'station_call',
-                        'radio',
-                        'walk_in',
-                        'barangay_official',
-                        'agency',
-                        'bfp_manual',
-                    ];
+                // Municipal administrators can only verify external reports.
+                $allowedExternalSources = [
+                    '911',
+                    'station_call',
+                    'radio',
+                    'walk_in',
+                    'barangay_official',
+                    'agency',
+                    'bfp_manual',
+                ];
 
-                    abort_unless(
-                        in_array($locked->source, $allowedExternalSources, true),
-                        403,
-                        'Municipal administrators can only verify external reports.',
-                    );
+                abort_unless(
+                    in_array($locked->source, $allowedExternalSources, true),
+                    403,
+                    'Municipal administrators can only verify external reports.',
+                );
 
-                    // The report must belong to the administrator's assigned station.
-                    abort_unless(
-                        $locked->station_id !== null
-                            && (int) $locked->station_id === (int) $actor->station_id,
-                        403,
-                        'Municipal administrators can only verify external reports assigned to their own station.',
-                    );
+                // The report must belong to the administrator's assigned station.
+                abort_unless(
+                    $locked->station_id !== null
+                        && (int) $locked->station_id === (int) $actor->station_id,
+                    403,
+                    'Municipal administrators can only verify external reports assigned to their own station.',
+                );
 
-                    // Check the report's status after locking it.
-                    $this->ensureReviewable($locked);
+                // Check the report's status after locking it.
+                $this->ensureReviewable($locked);
 
-                    // Always dispatch to the municipal administrator's own station.
-                    $stationId = (int) $actor->station_id;
-                } else {
-                    // Preserve the existing provincial verification workflow.
-                    $this->ensureReviewOwner($locked, $actor);
+                // Always dispatch to the municipal administrator's own station.
+                $stationId = (int) $actor->station_id;
+            } else {
+                // Preserve the existing provincial verification workflow.
+                $this->ensureReviewOwner($locked, $actor);
 
-                    $stationId = $actor->station_id ?? $locked->station_id ?? null;
-                }
+                $stationId = $actor->station_id ?? $locked->station_id ?? null;
+            }
 
-                if ($stationId === null) {
-                    throw ValidationException::withMessages([
-                        'station_id' => [
-                            'This municipal administrator is not assigned to a fire station.',
-                        ],
-                    ]);
-                }
+            if ($stationId === null) {
+                throw ValidationException::withMessages([
+                    'station_id' => [
+                        'This municipal administrator is not assigned to a fire station.',
+                    ],
+                ]);
+            }
 
             $incident = Incident::query()->create([
                 'incident_number' => $this->reference('INC'),
@@ -751,7 +768,7 @@ class ReportWorkflowService
                 'status' => Incident::STATUS_ASSIGNED,
                 'title' => 'External report verified and station dispatched',
                 'description' => $actor->isMunicipalBfpAdministrator()
-                    ? "Municipal BFP verified the external report and dispatched the primary station."
+                    ? 'Municipal BFP verified the external report and dispatched the primary station.'
                     : "Official incident {$incident->incident_number} was created from {$locked->reference_number}.",
                 'changed_by' => $actor->id,
                 'metadata' => $this->historySnapshot($actor),
@@ -776,20 +793,28 @@ class ReportWorkflowService
 
     public function duplicateSuggestions(Report $report): array
     {
-        if ($report->latitude === null || $report->longitude === null) return [];
+        if ($report->latitude === null || $report->longitude === null) {
+            return [];
+        }
+
         return Incident::query()->active()->whereNotNull('latitude')->whereNotNull('longitude')->latest('verified_at')->limit(100)->get()
-            ->map(function(Incident $incident) use ($report) {
-                $distance=GeoService::distanceKm((float)$report->latitude,(float)$report->longitude,(float)$incident->latitude,(float)$incident->longitude);
-                return ['id'=>$incident->id,'incident_number'=>$incident->incident_number,'title'=>$incident->title,'status'=>$incident->status,'barangay'=>$incident->barangay,'incident_type'=>$incident->incident_type,'distance_km'=>round($distance,2),'verified_at'=>$incident->verified_at?->toISOString()];
+            ->map(function (Incident $incident) use ($report) {
+                $distance = GeoService::distanceKm((float) $report->latitude, (float) $report->longitude, (float) $incident->latitude, (float) $incident->longitude);
+
+                return ['id' => $incident->id, 'incident_number' => $incident->incident_number, 'title' => $incident->title, 'status' => $incident->status, 'barangay' => $incident->barangay, 'incident_type' => $incident->incident_type, 'distance_km' => round($distance, 2), 'verified_at' => $incident->verified_at?->toISOString()];
             })
-            ->filter(fn($item)=>$item['distance_km']<=2 && $item['incident_type']===$report->incident_type)
+            ->filter(fn ($item) => $item['distance_km'] <= 2 && $item['incident_type'] === $report->incident_type)
             ->sortBy('distance_km')->take(8)->values()->all();
     }
 
     public function deleteDraft(Request $request, Report $report, User $user): void
     {
-        if ($report->reporter_user_id !== $user->id) abort(403);
-        if ($report->verification_status !== Report::STATUS_DRAFT) throw ValidationException::withMessages(['report'=>['Only draft reports can be deleted.']]);
+        if ($report->reporter_user_id !== $user->id) {
+            abort(403);
+        }
+        if ($report->verification_status !== Report::STATUS_DRAFT) {
+            throw ValidationException::withMessages(['report' => ['Only draft reports can be deleted.']]);
+        }
         $mediaStorage = app(ReportMediaStorage::class);
         foreach ($report->media as $media) {
             $disk = $mediaStorage->diskFor($media->path);
@@ -798,7 +823,7 @@ class ReportWorkflowService
                 Storage::disk($disk)->delete($media->path);
             }
         }
-        $this->securityLogService->audit($request,scope:'reporting',action:'report_draft_deleted',description:"{$user->email} deleted draft {$report->reference_number}.",actor:$user,auditable:$report);
+        $this->securityLogService->audit($request, scope: 'reporting', action: 'report_draft_deleted', description: "{$user->email} deleted draft {$report->reference_number}.", actor: $user, auditable: $report);
         $report->delete();
     }
 
@@ -807,13 +832,13 @@ class ReportWorkflowService
         $disk = app(ReportMediaStorage::class)->writeDisk();
 
         foreach ($files as $file) {
-            if (!$file) {
+            if (! $file) {
                 continue;
             }
 
             $path = $file->store('report-media', $disk);
 
-            if (!$path) {
+            if (! $path) {
                 throw new \RuntimeException(
                     'Failed to store report evidence.'
                 );
@@ -835,52 +860,70 @@ class ReportWorkflowService
     private function reference(string $prefix): string
     {
         do {
-            $ref=$prefix.'-'.now()->format('Ymd').'-'.Str::upper(Str::random(6));
-            $exists=$prefix==='INC'?Incident::query()->where('incident_number',$ref)->exists():Report::query()->where('reference_number',$ref)->exists();
+            $ref = $prefix.'-'.now()->format('Ymd').'-'.Str::upper(Str::random(6));
+            $exists = $prefix === 'INC' ? Incident::query()->where('incident_number', $ref)->exists() : Report::query()->where('reference_number', $ref)->exists();
         } while ($exists);
+
         return $ref;
     }
-    private function titleForType(string $type): string { return match($type){'smoke'=>'Smoke report','chemical'=>'Chemical incident report','other'=>'Emergency report',default=>'Fire incident report'}; }
-    public function priorityFromSeverity(string $severity): string { return in_array($severity,['low','medium','high','critical'],true)?$severity:'medium'; }
+
+    private function titleForType(string $type): string
+    {
+        return match ($type) {
+            'smoke' => 'Smoke report','chemical' => 'Chemical incident report','other' => 'Emergency report',default => 'Fire incident report'
+        };
+    }
+
+    public function priorityFromSeverity(string $severity): string
+    {
+        return in_array($severity, ['low', 'medium', 'high', 'critical'], true) ? $severity : 'medium';
+    }
+
     private function ensureReviewable(Report $report): void
     {
-        if (!in_array($report->verification_status,[Report::STATUS_PENDING,Report::STATUS_UNDER_REVIEW,Report::STATUS_NEEDS_INFORMATION],true)) {
-            throw ValidationException::withMessages(['report'=>['This report is no longer available for verification.']]);
+        if (! in_array($report->verification_status, [Report::STATUS_PENDING, Report::STATUS_UNDER_REVIEW, Report::STATUS_NEEDS_INFORMATION], true)) {
+            throw ValidationException::withMessages(['report' => ['This report is no longer available for verification.']]);
         }
     }
+
     private function ensureReviewOwner(Report $report, User $actor): void
     {
         abort_unless($actor->canVerifyReports(), 403);
 
-        if (!$report->reviewClaimIsOwnedBy($actor)) {
+        if (! $report->reviewClaimIsOwnedBy($actor)) {
             throw ValidationException::withMessages([
                 'report' => ['Claim this report before making a verification decision.'],
             ]);
         }
     }
+
     private function actorSnapshot(User $actor, string $prefix): array
     {
         return [
-            "{$prefix}_name_snapshot"=>$actor->name,
-            "{$prefix}_role_snapshot"=>$actor->role,
-            "{$prefix}_position_snapshot"=>$actor->position,
-            "{$prefix}_station_id_snapshot"=>$actor->station_id,
+            "{$prefix}_name_snapshot" => $actor->name,
+            "{$prefix}_role_snapshot" => $actor->role,
+            "{$prefix}_position_snapshot" => $actor->position,
+            "{$prefix}_station_id_snapshot" => $actor->station_id,
         ];
     }
+
     private function decisionFields(User $actor, string $action): array
     {
         return array_merge([
-            'decision_by'=>$actor->id,'decision_action'=>$action,'decision_at'=>now(),
-        ],$this->actorSnapshot($actor,'decision'));
+            'decision_by' => $actor->id, 'decision_action' => $action, 'decision_at' => now(),
+        ], $this->actorSnapshot($actor, 'decision'));
     }
+
     private function historySnapshot(User $actor): array
     {
-        return ['actor_name'=>$actor->name,'actor_role'=>$actor->role,'actor_role_label'=>$actor->role_label,'actor_position'=>$actor->position,'actor_rank'=>$actor->rank,'actor_station_id'=>$actor->station_id];
+        return ['actor_name' => $actor->name, 'actor_role' => $actor->role, 'actor_role_label' => $actor->role_label, 'actor_position' => $actor->position, 'actor_rank' => $actor->rank, 'actor_station_id' => $actor->station_id];
     }
-    private function auditReviewAction(Request $request,User $actor,Report $report,string $action,array $metadata=[]): void
+
+    private function auditReviewAction(Request $request, User $actor, Report $report, string $action, array $metadata = []): void
     {
-        $this->securityLogService->audit($request,scope:'operations',action:$action,description:"{$actor->email} performed {$action} on {$report->reference_number}.",actor:$actor,auditable:$report,metadata:$metadata);
+        $this->securityLogService->audit($request, scope: 'operations', action: $action, description: "{$actor->email} performed {$action} on {$report->reference_number}.", actor: $actor, auditable: $report, metadata: $metadata);
     }
+
     private function queueAiSafely(
         Report $report,
         ?User $requestedBy,

@@ -14,15 +14,8 @@
         <div class="push-title-row">
           <strong>{{ t("push.title") }}</strong>
 
-          <span
-            v-if="!loading"
-            class="push-status"
-            :class="statusTone"
-          >
-            <component
-              :is="statusIcon"
-              :size="13"
-            />
+          <span v-if="!loading" class="push-status" :class="statusTone">
+            <component :is="statusIcon" :size="13" />
             {{ statusLabel }}
           </span>
         </div>
@@ -31,11 +24,7 @@
       </div>
     </div>
 
-    <div
-      v-if="loading"
-      class="push-loading"
-      :aria-label="t('push.checking')"
-    >
+    <div v-if="loading" class="push-loading" :aria-label="t('push.checking')">
       <div class="push-loading-copy">
         <span class="skeleton line-skeleton"></span>
         <span class="skeleton line-skeleton short"></span>
@@ -51,9 +40,7 @@
           <span>
             <strong>{{ t("push.browserSupport") }}</strong>
             {{
-              support.supported
-                ? t("push.supported")
-                : t("push.unsupported")
+              support.supported ? t("push.supported") : t("push.unsupported")
             }}
           </span>
         </div>
@@ -71,34 +58,23 @@
           <span>
             <strong>{{ t("push.delivery") }}</strong>
             {{
-              deliveryAvailable
-                ? t("push.configured")
-                : t("push.notConfigured")
+              deliveryAvailable ? t("push.configured") : t("push.notConfigured")
             }}
           </span>
         </div>
       </div>
 
-      <div
-        v-if="support.permission === 'denied'"
-        class="push-warning"
-      >
+      <div v-if="support.permission === 'denied'" class="push-warning">
         <TriangleAlert :size="17" />
         <p>{{ t("push.permissionDeniedHelp") }}</p>
       </div>
 
-      <div
-        v-else-if="!deliveryAvailable"
-        class="push-info"
-      >
+      <div v-else-if="!deliveryAvailable" class="push-info">
         <CircleAlert :size="17" />
         <p>{{ t("push.deliveryUnavailableHelp") }}</p>
       </div>
 
-      <div
-        v-else-if="!support.supported"
-        class="push-info"
-      >
+      <div v-else-if="!support.supported" class="push-info">
         <CircleAlert :size="17" />
         <p>{{ t("push.unsupportedHelp") }}</p>
       </div>
@@ -121,18 +97,10 @@
           "
           @click="askEnable"
         >
-          <LoaderCircle
-            v-if="busy"
-            :size="16"
-            class="spinning"
-          />
+          <LoaderCircle v-if="busy" :size="16" class="spinning" />
           <BellPlus v-else :size="16" />
 
-          {{
-            busy
-              ? t("push.enabling")
-              : t("push.enable")
-          }}
+          {{ busy ? t("push.enabling") : t("push.enable") }}
         </button>
 
         <button
@@ -142,18 +110,10 @@
           :disabled="busy"
           @click="askDisable"
         >
-          <LoaderCircle
-            v-if="busy"
-            :size="16"
-            class="spinning"
-          />
+          <LoaderCircle v-if="busy" :size="16" class="spinning" />
           <BellOff v-else :size="16" />
 
-          {{
-            busy
-              ? t("push.disabling")
-              : t("push.disable")
-          }}
+          {{ busy ? t("push.disabling") : t("push.disable") }}
         </button>
       </div>
     </template>
@@ -178,12 +138,7 @@
 </template>
 
 <script setup>
-import {
-  computed,
-  onMounted,
-  reactive,
-  ref,
-} from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import {
   BellOff,
   BellPlus,
@@ -246,8 +201,7 @@ const messages = {
       "Browser push delivery is not configured on this BFP-Alert deployment yet.",
     "push.unsupportedHelp":
       "This browser or device does not support the push-notification features required by BFP-Alert.",
-    "push.deviceSpecific":
-      "Push registration applies to this browser/device.",
+    "push.deviceSpecific": "Push registration applies to this browser/device.",
     "push.enable": "Enable push",
     "push.enabling": "Enabling...",
     "push.disable": "Disable push",
@@ -279,6 +233,11 @@ const messages = {
     "push.disableErrorTitle": "Unable to disable push",
     "push.disableErrorMessage":
       "This browser/device could not be unregistered from push notifications.",
+    "push.disabledWithWarningTitle": "Push disabled with a warning",
+    "push.firebaseCleanupWarning":
+      "The device was revoked in BFP-Alert, but Firebase could not complete token deletion. The browser push subscription may still exist.",
+    "push.settingsUpdateWarning":
+      "Your notification preference could not be saved. Please check your settings again.",
   },
 
   fil: {
@@ -336,6 +295,11 @@ const messages = {
     "push.disableErrorTitle": "Hindi ma-disable ang push",
     "push.disableErrorMessage":
       "Hindi ma-unregister ang browser/device na ito mula sa push notifications.",
+    "push.disabledWithWarningTitle": "Na-disable ang push, ngunit may babala",
+    "push.firebaseCleanupWarning":
+      "Na-revoke ang device sa BFP-Alert, pero hindi natapos ng Firebase ang pagtanggal ng token. Maaaring mayroon pang browser push subscription.",
+    "push.settingsUpdateWarning":
+      "Hindi na-save ang notification preference. Pakisuri muli ang settings.",
   },
 };
 
@@ -346,9 +310,7 @@ const internalLoading = ref(true);
 const busy = ref(false);
 const enabled = ref(false);
 
-const support = reactive(
-  pushSupportStatus(),
-);
+const support = reactive(pushSupportStatus());
 
 const confirm = reactive({
   open: false,
@@ -367,15 +329,10 @@ const notice = reactive({
   message: "",
 });
 
-const loading = computed(
-  () =>
-    props.parentLoading ||
-    internalLoading.value,
-);
+const loading = computed(() => props.parentLoading || internalLoading.value);
 
 const permissionLabel = computed(() => {
-  const permission =
-    support.permission || "unknown";
+  const permission = support.permission || "unknown";
 
   const labels = {
     granted: t("push.permissionGranted"),
@@ -383,17 +340,11 @@ const permissionLabel = computed(() => {
     default: t("push.permissionDefault"),
   };
 
-  return (
-    labels[permission] ||
-    t("push.permissionUnknown")
-  );
+  return labels[permission] || t("push.permissionUnknown");
 });
 
 const statusLabel = computed(() => {
-  if (
-    !props.deliveryAvailable ||
-    !support.supported
-  ) {
+  if (!props.deliveryAvailable || !support.supported) {
     return t("push.statusUnavailable");
   }
 
@@ -401,9 +352,7 @@ const statusLabel = computed(() => {
     return t("push.statusBlocked");
   }
 
-  return enabled.value
-    ? t("push.statusEnabled")
-    : t("push.statusDisabled");
+  return enabled.value ? t("push.statusEnabled") : t("push.statusDisabled");
 });
 
 const statusTone = computed(() => {
@@ -411,24 +360,15 @@ const statusTone = computed(() => {
     return "status-warning";
   }
 
-  if (
-    !props.deliveryAvailable ||
-    !support.supported
-  ) {
+  if (!props.deliveryAvailable || !support.supported) {
     return "status-muted";
   }
 
-  return enabled.value
-    ? "status-success"
-    : "status-muted";
+  return enabled.value ? "status-success" : "status-muted";
 });
 
 const statusIcon = computed(() => {
-  if (
-    enabled.value &&
-    props.deliveryAvailable &&
-    support.supported
-  ) {
+  if (enabled.value && props.deliveryAvailable && support.supported) {
     return CheckCircle2;
   }
 
@@ -449,11 +389,7 @@ function notify(variant, title, message) {
 }
 
 function apiError(error, fallback) {
-  return (
-    error?.response?.data?.message ||
-    error?.message ||
-    fallback
-  );
+  return error?.response?.data?.message || error?.message || fallback;
 }
 
 function askEnable() {
@@ -461,12 +397,8 @@ function askEnable() {
     open: true,
     variant: "warning",
     title: t("push.enableConfirmTitle"),
-    description: t(
-      "push.enableConfirmDescription",
-    ),
-    confirmText: t(
-      "push.enableConfirmButton",
-    ),
+    description: t("push.enableConfirmDescription"),
+    confirmText: t("push.enableConfirmButton"),
     action: "enable",
   });
 }
@@ -476,19 +408,60 @@ function askDisable() {
     open: true,
     variant: "warning",
     title: t("push.disableConfirmTitle"),
-    description: t(
-      "push.disableConfirmDescription",
-    ),
-    confirmText: t(
-      "push.disableConfirmButton",
-    ),
+    description: t("push.disableConfirmDescription"),
+    confirmText: t("push.disableConfirmButton"),
     action: "disable",
   });
 }
 
-async function runConfirm(
-  { close } = {},
-) {
+async function disable() {
+  busy.value = true;
+
+  try {
+    const result = await disablePushNotifications();
+
+    // The Laravel device revocation succeeded.
+    enabled.value = false;
+
+    let settingsError = null;
+
+    try {
+      await updateMySettings({
+        push_notifications: false,
+      });
+    } catch (error) {
+      settingsError = error;
+    }
+
+    emit("updated", false);
+
+    if (result.firebaseCleanupPending || settingsError) {
+      const warnings = [];
+
+      if (result.firebaseCleanupPending) {
+        warnings.push(t("push.firebaseCleanupWarning"));
+      }
+
+      if (settingsError) {
+        warnings.push(t("push.settingsUpdateWarning"));
+      }
+
+      notify("warning", t("push.disabledWithWarningTitle"), warnings.join(" "));
+    } else {
+      notify("success", t("push.disabledTitle"), t("push.disabledMessage"));
+    }
+  } catch (error) {
+    notify(
+      "error",
+      t("push.disableErrorTitle"),
+      apiError(error, t("push.disableErrorMessage")),
+    );
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function runConfirm({ close } = {}) {
   if (!confirm.action) return;
 
   confirm.loading = true;
@@ -496,9 +469,7 @@ async function runConfirm(
   try {
     if (confirm.action === "enable") {
       await enable();
-    } else if (
-      confirm.action === "disable"
-    ) {
+    } else if (confirm.action === "disable") {
       await disable();
     }
 
@@ -514,13 +485,9 @@ async function enable() {
   busy.value = true;
 
   try {
-    const result =
-      await enablePushNotifications();
+    const result = await enablePushNotifications();
 
-    Object.assign(
-      support,
-      pushSupportStatus(),
-    );
+    Object.assign(support, pushSupportStatus());
 
     if (!result.enabled) {
       notify(
@@ -539,52 +506,12 @@ async function enable() {
 
     emit("updated", true);
 
-    notify(
-      "success",
-      t("push.enabledTitle"),
-      t("push.enabledMessage"),
-    );
+    notify("success", t("push.enabledTitle"), t("push.enabledMessage"));
   } catch (error) {
     notify(
       "error",
       t("push.enableErrorTitle"),
-      apiError(
-        error,
-        t("push.enableErrorMessage"),
-      ),
-    );
-  } finally {
-    busy.value = false;
-  }
-}
-
-async function disable() {
-  busy.value = true;
-
-  try {
-    await disablePushNotifications();
-
-    enabled.value = false;
-
-    await updateMySettings({
-      push_notifications: false,
-    });
-
-    emit("updated", false);
-
-    notify(
-      "success",
-      t("push.disabledTitle"),
-      t("push.disabledMessage"),
-    );
-  } catch (error) {
-    notify(
-      "error",
-      t("push.disableErrorTitle"),
-      apiError(
-        error,
-        t("push.disableErrorMessage"),
-      ),
+      apiError(error, t("push.enableErrorMessage")),
     );
   } finally {
     busy.value = false;
@@ -593,18 +520,13 @@ async function disable() {
 
 onMounted(async () => {
   try {
-    const result =
-      await synchronizePushRegistration();
+    const result = await synchronizePushRegistration();
 
-    enabled.value =
-      Boolean(result.enabled);
+    enabled.value = Boolean(result.enabled);
   } catch {
     // Keep the settings page usable if push synchronization is unavailable.
   } finally {
-    Object.assign(
-      support,
-      pushSupportStatus(),
-    );
+    Object.assign(support, pushSupportStatus());
 
     internalLoading.value = false;
   }
@@ -693,11 +615,7 @@ onMounted(async () => {
 
 .push-details {
   display: grid;
-  grid-template-columns:
-    repeat(
-      auto-fit,
-      minmax(min(100%, 170px), 1fr)
-    );
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
   gap: 0.45rem;
   margin-top: 0.65rem;
 }
@@ -857,13 +775,12 @@ onMounted(async () => {
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background:
-    linear-gradient(
-      90deg,
-      transparent,
-      rgba(148, 163, 184, 0.16),
-      transparent
-    );
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(148, 163, 184, 0.16),
+    transparent
+  );
   animation: shimmer 1.2s infinite;
 }
 

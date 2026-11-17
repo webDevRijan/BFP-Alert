@@ -3,9 +3,12 @@
 namespace App\Services;
 
 use App\Events\UserNotificationCreated;
+use App\Jobs\SendUserPushNotification;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Support\Roles;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class UserNotificationService
 {
@@ -29,9 +32,21 @@ class UserNotificationService
             'data' => $data,
         ]);
 
-        $this->realtime->dispatch(
-            new UserNotificationCreated($notification)
-        );
+        // Preserve the existing in-app and realtime notification behavior.
+        $this->realtime->dispatch(new UserNotificationCreated($notification));
+
+        if (config('bfp_alert.integrations.firebase.push_enabled', false)) {
+            try {
+                SendUserPushNotification::dispatch($notification->id)->afterCommit();
+            } catch (Throwable $exception) {
+                // Sending push must never prevent emergency workflows from
+                // persisting their in-app notification.
+                Log::warning('Could not enqueue Firebase push notification.', [
+                    'notification_id' => $notification->id,
+                    'exception_class' => get_class($exception),
+                ]);
+            }
+        }
 
         return $notification;
     }
