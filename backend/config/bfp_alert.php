@@ -76,7 +76,6 @@ return [
             'sender_name' => env('BREVO_SENDER_NAME', 'BFP-Alert'),
             // Conservatively allow only citizen report-status emails.
             'type_preferences' => [
-                'email.test' => null,
                 'report.submitted' => 'report_status_notifications',
                 'report.reviewing' => 'report_status_notifications',
                 'report.verified' => 'report_status_notifications',
