@@ -35,16 +35,13 @@ return [
             // Relative to the backend/ directory; never store in public/.
             'credentials_path' => env('FIREBASE_CREDENTIALS_PATH', ''),
             // Temporary production self-test: disabled unless explicitly enabled.
-            'push_test_enabled' => (bool) env('FIREBASE_PUSH_TEST_ENABLED', false),
-            'push_test_user_id' => (int) env('FIREBASE_PUSH_TEST_USER_ID', 0),
+
             // Explicit notification type => UserSetting preference field.
             // These entries are examples. Confirm actual type strings used
             // by your incident/report workflows before enabling production push.
             // A null preference means only the global push_notifications toggle applies.
 
             'type_preferences' => [
-                'push_test' => null,
-
                 // Citizen report notifications
                 'report.submitted' => 'report_status_notifications',
                 'report.reviewing' => 'report_status_notifications',
@@ -64,6 +61,12 @@ return [
                 'status_reminder' => 'status_reminder_notifications',
                 'announcement' => 'announcement_notifications',
                 'safety_reminder' => 'safety_reminders',
+                // Actual announcement event
+                'announcement.published' => 'announcement_notifications',
+
+                // Actual incident and dispatch assignment events
+                'incident.assigned' => 'assignment_notifications',
+                'dispatch.station_assigned' => 'assignment_notifications',
             ],
         ],
         'sms' => [

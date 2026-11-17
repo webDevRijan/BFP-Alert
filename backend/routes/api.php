@@ -1,30 +1,31 @@
 <?php
 
+use App\Http\Controllers\AdminReportController;
 use App\Http\Controllers\AiAssessmentController;
+use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BackupRequestController;
+use App\Http\Controllers\BarangayController;
+use App\Http\Controllers\BfpCommunicationController;
 use App\Http\Controllers\ChatbotController;
-use App\Http\Controllers\LogController;
-use App\Http\Controllers\OperationalSettingsController;
-use App\Http\Controllers\SystemSettingsController;
-use App\Http\Controllers\UserSettingsController;
-use App\Http\Controllers\UserManagementController;
-use App\Http\Controllers\NotificationDeviceController;
-use App\Http\Controllers\AdminReportController;
 use App\Http\Controllers\CitizenReportController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DispatchController;
 use App\Http\Controllers\IncidentController;
 use App\Http\Controllers\IncidentRecordsController;
+use App\Http\Controllers\LogController;
+use App\Http\Controllers\NotificationDeviceController;
 use App\Http\Controllers\OperationalDirectoryController;
+use App\Http\Controllers\OperationalSettingsController;
 use App\Http\Controllers\PublicReportController;
 use App\Http\Controllers\ReportMediaController;
-use App\Http\Controllers\UserNotificationController;
-use App\Http\Controllers\DispatchController;
-use App\Http\Controllers\StationOperationsController;
-use App\Http\Controllers\BfpCommunicationController;
-use App\Http\Controllers\BarangayController;
-use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\SocialAuthController;
+use App\Http\Controllers\StationOperationsController;
+use App\Http\Controllers\SystemSettingsController;
+use App\Http\Controllers\UserManagementController;
+use App\Http\Controllers\UserNotificationController;
+use App\Http\Controllers\UserSettingsController;
 use Illuminate\Support\Facades\Route;
 
 // Public routes
@@ -62,33 +63,6 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Temporary Firebase push self-test. Authenticated, disabled by default,
     // restricted to one configured user, and limited to one request per minute.
-    Route::post('/notifications/push-self-test', function (
-        \Illuminate\Http\Request $request,
-        \App\Services\UserNotificationService $notifications,
-    ) {
-        $pushEnabled = config('bfp_alert.integrations.firebase.push_enabled', false);
-        $testEnabled = config('bfp_alert.integrations.firebase.push_test_enabled', false);
-        $testUserId = (int) config('bfp_alert.integrations.firebase.push_test_user_id', 0);
-
-        abort_unless(
-            $pushEnabled && $testEnabled && $testUserId > 0
-                && (int) $request->user()->id === $testUserId,
-            404
-        );
-
-        $notification = $notifications->create(
-            $request->user(),
-            'push_test',
-            'BFP-Alert Production Push Test',
-            'This is a Firebase delivery test only. No actual emergency.',
-            ['url' => '/'],
-        );
-
-        return response()->json([
-            'message' => 'Test notification accepted.',
-            'notification_id' => $notification->id,
-        ], 202);
-    })->middleware('throttle:1,1');
 
     // Notification device management for all authenticated roles.
     Route::get('/notification-devices', [NotificationDeviceController::class, 'index']);
@@ -180,10 +154,10 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     Route::prefix('admin')->middleware('role:municipal_bfp_administrator,provincial_bfp_administrator')->group(function () {
-        Route::get('/backup-requests', [\App\Http\Controllers\BackupRequestController::class, 'index']);
-        Route::post('/backup-requests', [\App\Http\Controllers\BackupRequestController::class, 'store']);
-        Route::post('/backup-requests/{backupRequest}/approve', [\App\Http\Controllers\BackupRequestController::class, 'approve']);
-        Route::post('/backup-requests/{backupRequest}/reject', [\App\Http\Controllers\BackupRequestController::class, 'reject']);
+        Route::get('/backup-requests', [BackupRequestController::class, 'index']);
+        Route::post('/backup-requests', [BackupRequestController::class, 'store']);
+        Route::post('/backup-requests/{backupRequest}/approve', [BackupRequestController::class, 'approve']);
+        Route::post('/backup-requests/{backupRequest}/reject', [BackupRequestController::class, 'reject']);
     });
 
     // Provincial supervisors can explicitly take over stale or emergency work
