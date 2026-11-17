@@ -90,7 +90,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/citizen/fire-sos/setup', [FireSosController::class, 'setup']);
         Route::put('/citizen/fire-sos/setup', [FireSosController::class, 'saveSetup']);
         Route::get('/citizen/fire-sos', [FireSosController::class, 'mine']);
-        Route::post('/citizen/fire-sos', [FireSosController::class, 'store'])->middleware('throttle:3,10');
+        Route::post('/citizen/fire-sos', [FireSosController::class, 'store'])->middleware('throttle:10,10');
     });
 
     Route::prefix('admin')->middleware('role:municipal_bfp_administrator,provincial_operations_admin,provincial_bfp_administrator')->group(function () {
