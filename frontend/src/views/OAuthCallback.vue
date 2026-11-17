@@ -27,6 +27,7 @@ import { CheckCircle2, CircleAlert, LoaderCircle, LogIn, ShieldCheck, UserPlus }
 import MainLayout from "../layouts/MainLayout.vue";
 import { useAuth } from "../composables/useAuth";
 import { AuthService } from "../services/auth";
+import { dashboardForRole } from "../constants/roles";
 import "../styles/bfpTypography.css";
 
 const route = useRoute();
@@ -95,11 +96,8 @@ onMounted(async () => {
     }
 
     login(verifiedUser);
-    const profileIncomplete = !verifiedUser.phone || !verifiedUser.address;
-    destination.value = profileIncomplete ? "/citizen/profile?complete=1" : "/citizen/dashboard";
-    detail.value = profileIncomplete
-      ? "Your Citizen account is ready. Complete your phone number and address before submitting account-based reports."
-      : "Opening your Citizen dashboard…";
+    destination.value = dashboardForRole(verifiedUser.role);
+    detail.value = "Opening your dashboard…";
     state.value = "success";
     window.setTimeout(() => router.replace(destination.value), 850);
   } catch (error) {
