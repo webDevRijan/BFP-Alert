@@ -60,6 +60,30 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/notifications', [UserNotificationController::class, 'index']);
     Route::patch('/notifications/{notification}/read', [UserNotificationController::class, 'markRead']);
     Route::post('/notifications/read-all', [UserNotificationController::class, 'markAllRead']);
+    // TEMPORARY: authenticated, single-account, rate-limited email delivery test.
+    Route::post('/notifications/email-self-test', function (
+        \Illuminate\Http\Request $request,
+        \App\Services\UserNotificationService $notifications
+    ) {
+        abort_unless(
+            config('bfp_alert.integrations.email.enabled', false)
+                && (int) $request->user()->id === 1533386,
+            404
+        );
+
+        $notification = $notifications->create(
+            $request->user(),
+            'email.test',
+            'BFP-Alert Email Self-Test',
+            'This is an email delivery test only. No emergency or report was created.',
+            ['url' => '/']
+        );
+
+        return response()->json([
+            'message' => 'Email test notification created; delivery is pending.',
+            'notification_id' => $notification->id,
+        ], 202);
+    })->middleware('throttle:1,1');
 
     // Temporary Firebase push self-test. Authenticated, disabled by default,
     // restricted to one configured user, and limited to one request per minute.
