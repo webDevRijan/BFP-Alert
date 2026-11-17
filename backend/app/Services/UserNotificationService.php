@@ -14,8 +14,7 @@ class UserNotificationService
 {
     public function __construct(
         private readonly RealtimeService $realtime,
-    ) {
-    }
+    ) {}
 
     public function create(
         User $user,
@@ -24,6 +23,7 @@ class UserNotificationService
         string $message,
         array $data = [],
     ): UserNotification {
+        // Store the notification in the database.
         $notification = UserNotification::query()->create([
             'user_id' => $user->id,
             'type' => $type,
@@ -33,18 +33,34 @@ class UserNotificationService
         ]);
 
         // Preserve the existing in-app and realtime notification behavior.
-        $this->realtime->dispatch(new UserNotificationCreated($notification));
+        $this->realtime->dispatch(
+            new UserNotificationCreated($notification)
+        );
 
+        // Send Firebase push notifications when enabled.
         if (config('bfp_alert.integrations.firebase.push_enabled', false)) {
             try {
-                SendUserPushNotification::dispatch($notification->id)->afterCommit();
+                // Use Laravel's deferred queue connection.
+                //
+                // This processes the push job after the HTTP response
+                // without requiring a dedicated queue worker.
+                //
+                // The afterCommit() call ensures that database
+                // transactions are committed before sending push.
+                SendUserPushNotification::dispatch($notification->id)
+                    ->onConnection('deferred')
+                    ->afterCommit();
+
             } catch (Throwable $exception) {
-                // Sending push must never prevent emergency workflows from
-                // persisting their in-app notification.
-                Log::warning('Could not enqueue Firebase push notification.', [
-                    'notification_id' => $notification->id,
-                    'exception_class' => get_class($exception),
-                ]);
+                // Firebase push must never prevent emergency workflows
+                // from persisting their in-app notifications.
+                Log::warning(
+                    'Could not dispatch Firebase push notification.',
+                    [
+                        'notification_id' => $notification->id,
+                        'exception_class' => get_class($exception),
+                    ]
+                );
             }
         }
 
@@ -61,12 +77,14 @@ class UserNotificationService
             ->whereIn('role', Roles::operational())
             ->where('is_active', true)
             ->get()
-            ->each(fn (User $user) => $this->create(
-                $user,
-                $type,
-                $title,
-                $message,
-                $data,
-            ));
+            ->each(
+                fn (User $user) => $this->create(
+                    $user,
+                    $type,
+                    $title,
+                    $message,
+                    $data,
+                )
+            );
     }
 }
