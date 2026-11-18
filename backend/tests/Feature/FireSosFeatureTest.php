@@ -104,6 +104,78 @@ class FireSosFeatureTest extends TestCase
         $this->assertDatabaseCount('fire_sos_alerts', 2);
     }
 
+    public function test_only_provincial_verifiers_can_queue_one_standard_report_from_sos(): void
+    {
+        $citizen = $this->citizen();
+        Sanctum::actingAs($citizen);
+        $this->saveDefault();
+
+        $this->postJson('/api/citizen/fire-sos', [
+            'request_id' => (string) Str::uuid(),
+            'use_default' => true,
+        ])->assertCreated();
+
+        $alert = FireSosAlert::query()->firstOrFail();
+        $endpoint = '/api/admin/emergency-alerts/'.$alert->id.'/queue-for-verification';
+
+        $municipal = User::factory()->create([
+            'role' => Roles::MUNICIPAL_BFP_ADMINISTRATOR,
+            'is_active' => true,
+        ]);
+        Sanctum::actingAs($municipal);
+        $this->postJson($endpoint)->assertForbidden();
+        $this->assertDatabaseCount('reports', 0);
+
+        $provincial = User::factory()->create([
+            'role' => Roles::PROVINCIAL_OPERATIONS_ADMIN,
+            'is_active' => true,
+        ]);
+        Sanctum::actingAs($provincial);
+        $this->postJson($endpoint)
+            ->assertOk()
+            ->assertJsonPath('report.verification_status', 'pending');
+
+        $reportId = $alert->fresh()->report_id;
+        $this->assertNotNull($reportId);
+        $this->assertDatabaseHas('reports', [
+            'id' => $reportId,
+            'reporter_user_id' => $citizen->id,
+            'incident_type' => 'fire',
+            'verification_status' => 'pending',
+            'severity_reported' => 'critical',
+        ]);
+        $this->assertDatabaseCount('reports', 1);
+        $this->assertDatabaseCount('incidents', 0);
+
+        // A second handoff must reuse the linked report, not notify twice.
+        $this->postJson($endpoint)->assertOk();
+        $this->assertDatabaseCount('reports', 1);
+    }
+
+    public function test_rejected_sos_cannot_be_sent_to_report_review(): void
+    {
+        $citizen = $this->citizen();
+        Sanctum::actingAs($citizen);
+        $this->saveDefault();
+        $this->postJson('/api/citizen/fire-sos', [
+            'request_id' => (string) Str::uuid(),
+            'use_default' => true,
+        ])->assertCreated();
+        $alert = FireSosAlert::query()->firstOrFail();
+
+        $provincial = User::factory()->create([
+            'role' => Roles::PROVINCIAL_OPERATIONS_ADMIN,
+            'is_active' => true,
+        ]);
+        Sanctum::actingAs($provincial);
+        $this->patchJson('/api/admin/emergency-alerts/'.$alert->id.'/status', [
+            'status' => 'rejected',
+        ])->assertOk();
+        $this->postJson('/api/admin/emergency-alerts/'.$alert->id.'/queue-for-verification')
+            ->assertStatus(409);
+        $this->assertDatabaseCount('reports', 0);
+    }
+
     public function test_roles_are_restricted(): void
     {
         $this->getJson('/api/citizen/fire-sos/setup')->assertUnauthorized();
