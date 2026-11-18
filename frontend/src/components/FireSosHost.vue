@@ -17,7 +17,7 @@
       <div class="sos-stack">
         <div class="sos-heading"><span class="sos-heading-icon"><ShieldAlert :size="23" /></span><div><span class="sos-eyebrow">PUBLIC EMERGENCY REPORTING</span><h3>Report a fire without signing in</h3><p>Public reports are reviewed by BFP. They are not automatically dispatched.</p></div></div>
         <p class="sos-warning"><PhoneCall :size="18" /> For immediate help, call <a href="tel:911">911</a>. Never rely only on the website for emergency assistance.</p>
-        <p>You can submit a guest incident report without creating an account. To use the shorter Fire SOS submission with a saved profile and default location, sign in to your Citizen account first.</p>
+        <p>You can submit a guest incident report without an account. If you previously enabled this browser for signed-out Fire SOS, the shorter SOS form opens automatically. Otherwise, sign in once and enable SOS on this device.</p>
         <router-link class="sos-primary" to="/report" @click="guestOpen = false"><Flame :size="18" /> Continue to guest fire report</router-link>
         <router-link class="sos-alt" to="/login" @click="guestOpen = false"><UserRound :size="18" /> Sign in for Fire SOS</router-link>
       </div>
@@ -40,12 +40,12 @@
         <template v-else>
           <div v-if="setupError" role="alert" class="sos-error">{{ setupError }}</div>
           <div class="sos-section-label"><UserRound :size="15" /> REPORTER DETAILS</div>
-          <div class="sos-person"><span class="sos-person-icon"><UserRound :size="20" /></span><div><strong>{{ user?.name }}</strong><small>{{ user?.phone || "No phone number" }}</small><small>{{ user?.email }}</small></div><CheckCircle2 v-if="profileComplete" :size="18" class="sos-checked" /></div>
+          <div class="sos-person"><span class="sos-person-icon"><UserRound :size="20" /></span><div><strong>{{ activeIdentity.name || "Citizen" }}</strong><small>{{ activeIdentity.phone || "No phone number" }}</small><small v-if="isCitizen">{{ user?.email }}</small><small v-else>Signed-out SOS access · this device only</small></div><CheckCircle2 v-if="profileComplete" :size="18" class="sos-checked" /></div>
 
           <div v-if="!profileComplete" class="sos-error">
             Complete your profile before using in-app Fire SOS. Missing:
             {{ missingFields.join(", ") }}.
-            <router-link to="/citizen/profile" @click="closePanel">Open profile</router-link>
+            <router-link v-if="isCitizen" to="/citizen/profile" @click="closePanel">Open profile</router-link><router-link v-else to="/login" @click="closePanel">Sign in</router-link>
           </div>
           <template v-else>
             <div v-if="!defaultLocation" class="sos-notice">Save your default SOS location first. This will be available every time you open Fire SOS.</div>
@@ -53,7 +53,7 @@
             <div v-if="defaultLocation" class="sos-choice">
               <label class="sos-option" :class="{ selected: choice === 'default' && !editingDefault }"><input v-model="choice" type="radio" value="default" /><Home :size="20" /><span><strong>Saved default</strong><small>Use my saved location</small></span></label>
               <label class="sos-option" :class="{ selected: choice === 'new' && !editingDefault }"><input v-model="choice" type="radio" value="new" /><MapPin :size="20" /><span><strong>Other location</strong><small>Choose a different fire location</small></span></label>
-              <button v-if="!editingDefault" type="button" class="sos-edit-link" @click="startEditDefault"><Pencil :size="14" /> Edit saved location</button>
+              <button v-if="isCitizen && !editingDefault" type="button" class="sos-edit-link" @click="startEditDefault"><Pencil :size="14" /> Edit saved location</button>
             </div>
             <div v-if="defaultLocation && choice === 'default' && !editingDefault" class="sos-location-box">
               <MapPin :size="17" /><div><strong>Default fire location</strong><p>{{ defaultLocation.address }}</p></div>
@@ -66,7 +66,7 @@
               </label>
               <IncidentLocationPicker v-if="panelOpen" v-model="mapLocation" :locale="locale" @location-error="setError" />
               <p class="sos-help"><Info :size="16" /> Select the fire's actual location; your GPS location might be somewhere else.</p>
-              <button v-if="!defaultLocation || editingDefault" class="sos-primary" type="button" :disabled="savingDefault || !validLocation" @click="saveDefault">
+              <button v-if="isCitizen && (!defaultLocation || editingDefault)" class="sos-primary" type="button" :disabled="savingDefault || !validLocation" @click="saveDefault">
                 {{ savingDefault ? "Saving..." : (editingDefault ? "Update default location" : "Save default location") }}
               </button>
               <button v-if="editingDefault" class="sos-alt" type="button" @click="cancelEditDefault">Cancel editing</button>
@@ -102,6 +102,12 @@
               </button>
             </template>
             <button type="button" class="sos-edit-link sos-reset" @click="resetFab"><GripVertical :size="14" /> Reset floating SOS position</button>
+            <div v-if="isCitizen && profileComplete && defaultLocation" class="sos-device-access">
+              <div><ShieldCheck :size="18" /><span><strong>Signed-out Fire SOS access</strong><small>Allow this browser to submit SOS after logout for 30 days. Anyone using this device could send an alert under your account.</small></span></div>
+              <button v-if="!deviceEnabled" type="button" class="sos-alt" :disabled="deviceBusy" @click="enableDevice">{{ deviceBusy ? "Enabling..." : "Enable on this trusted device" }}</button>
+              <button v-else type="button" class="sos-alt" :disabled="deviceBusy" @click="disableDevice">{{ deviceBusy ? "Disabling..." : "Disable this device" }}</button>
+            </div>
+            <p v-if="deviceMessage" role="status" class="sos-help">{{ deviceMessage }}</p>
             <div v-if="error" class="sos-error" role="alert">{{ error }}</div>
           </template>
         </template>
@@ -135,6 +141,7 @@ import { CheckCircle2, Flame, GripVertical, Home, Info, MapPin, MapPinned, Penci
 import { useAuth } from "../composables/useAuth";
 import { useTheme } from "../composables/useTheme";
 import { fetchFireSosSetup, saveFireSosSetup, submitFireSos } from "../services/fireSos";
+import { getSosDevicePass, enableSosOnDevice, disableSosOnDevice, getDeviceSosSetup, sendDeviceSos, SOS_DEVICE_CHANGED, clearSosDevicePass } from "../services/fireSosDevice";
 import IncidentLocationPicker from "./IncidentLocationPicker.vue";
 import Modal from "./Modal.vue";
 
@@ -148,6 +155,30 @@ const showFloatingSos = computed(() => isCitizen.value || (
   isGuest.value && !route.path.startsWith("/admin") && !route.path.startsWith("/oauth")
 ));
 const guestOpen = ref(false);
+const deviceEnabled = ref(Boolean(getSosDevicePass()));
+const deviceBusy = ref(false);
+const deviceMessage = ref("");
+const deviceIdentity = ref({ name: "", phone: "" });
+const activeIdentity = computed(() => isCitizen.value ? (user.value || {}) : deviceIdentity.value);
+function syncDeviceEnabled() { deviceEnabled.value = Boolean(getSosDevicePass()); }
+async function enableDevice() {
+  deviceBusy.value = true;
+  deviceMessage.value = "";
+  try {
+    await enableSosOnDevice();
+    syncDeviceEnabled();
+    deviceMessage.value = "Enabled for 30 days. You can now use Fire SOS after signing out on this browser.";
+  } catch (e) {
+    deviceMessage.value = e?.response?.data?.message || e?.message || "Unable to enable this browser.";
+  } finally { deviceBusy.value = false; }
+}
+async function disableDevice() {
+  deviceBusy.value = true;
+  deviceMessage.value = "";
+  try { await disableSosOnDevice(); deviceMessage.value = "This browser's SOS-only access was disabled."; }
+  catch (e) { deviceMessage.value = e?.response?.data?.message || "Could not confirm server revocation. Access was cleared from this browser."; }
+  finally { syncDeviceEnabled(); deviceBusy.value = false; }
+}
 const fab = ref(null);
 const draggingFab = ref(false);
 const fabPosition = ref(null);
@@ -202,7 +233,7 @@ function fabUp(e) {
 function fabCancel() { activeDrag = null; draggingFab.value = false; }
 function fabClick() {
   if (ignoreFabClick) { ignoreFabClick = false; return; }
-  if (!isCitizen.value) { guestOpen.value = true; return; }
+  if (!isCitizen.value && !getSosDevicePass()) { guestOpen.value = true; return; }
   void openPanel();
 }
 function fabKeydown(e) {
@@ -218,8 +249,12 @@ onMounted(async () => {
   await nextTick();
   if (showFloatingSos.value) loadFab();
   window.addEventListener("resize", resizeFab);
+  window.addEventListener(SOS_DEVICE_CHANGED, syncDeviceEnabled);
 });
-onBeforeUnmount(() => window.removeEventListener("resize", resizeFab));
+onBeforeUnmount(() => {
+  window.removeEventListener("resize", resizeFab);
+  window.removeEventListener(SOS_DEVICE_CHANGED, syncDeviceEnabled);
+});
 watch(() => [showFloatingSos.value, user.value?.id], async ([visible]) => {
   if (visible) { await nextTick(); loadFab(); }
   else { guestOpen.value = false; }
@@ -258,11 +293,12 @@ const validLocation = computed(() =>
 function setError(message) { error.value = message; }
 
 async function loadSetup() {
-  if (!isCitizen.value) return;
+  if (!isCitizen.value && !getSosDevicePass()) return;
   loading.value = true;
   setupError.value = "";
   try {
-    const info = await fetchFireSosSetup();
+    const info = isCitizen.value ? await fetchFireSosSetup() : await getDeviceSosSetup();
+    if (!isCitizen.value) deviceIdentity.value = info.citizen || { name: "", phone: "" };
     profileComplete.value = info.profile_complete;
     missingFields.value = info.missing_profile_fields || [];
     defaultLocation.value = info.default_location;
@@ -275,6 +311,11 @@ async function loadSetup() {
     }
   } catch (e) {
     setupError.value = e?.response?.data?.message || "Unable to retrieve SOS setup. Try again.";
+    if (!isCitizen.value && [401, 403].includes(e?.response?.status)) {
+      clearSosDevicePass();
+      panelOpen.value = false;
+      guestOpen.value = true;
+    }
   } finally {
     loading.value = false;
   }
@@ -305,6 +346,7 @@ async function dismissIntro() {
 }
 
 async function openPanel() {
+  guestOpen.value = false;
   panelOpen.value = true;
   error.value = "";
   note.value = "";
@@ -375,7 +417,7 @@ function stopHold() { cancelHold(); }
 
 function startHold(event) {
   if (event.button !== undefined && event.button !== 0) return;
-  if (sending.value || holdTimer || !profileComplete.value) return;
+  if (sending.value || holdTimer || !profileComplete.value || setupError.value) return;
   if (choice.value === "new" && !validLocation.value) return;
   holdStarted = Date.now();
   holdProgress.value = 0;
@@ -396,7 +438,7 @@ async function confirmAndSend() {
   await send();
 }
 async function send() {
-  if (sending.value || !defaultLocation.value || !profileComplete.value) return;
+  if (sending.value || !defaultLocation.value || !profileComplete.value || setupError.value) return;
   sending.value = true;
   error.value = "";
   if (!requestId) requestId = globalThis.crypto?.randomUUID?.();
@@ -406,7 +448,7 @@ async function send() {
     return;
   }
   try {
-    const response = await submitFireSos({
+    const payload = {
       request_id: requestId,
       use_default: choice.value === "default",
       ...(choice.value === "new" ? {
@@ -415,7 +457,8 @@ async function send() {
         lng: Number(mapLocation.value.lng),
       } : {}),
       note: note.value || null,
-    });
+    };
+    const response = isCitizen.value ? await submitFireSos(payload) : await sendDeviceSos(payload);
     lastReference.value = response.alert?.reference_number || "Received";
     closePanel();
     successOpen.value = true;
@@ -493,6 +536,13 @@ onBeforeUnmount(cancelHold);
 .sos-confirm{display:grid;gap:.3rem;border-color:rgba(220,38,38,.25);background:rgba(220,38,38,.05)}
 .sos-confirm strong{font-size:.83rem;overflow-wrap:anywhere}
 .sos-reset{margin-top:.15rem}
+.sos-device-access{display:grid;gap:.65rem;border:1px solid rgba(220,38,38,.22);border-radius:.85rem;background:var(--bg-secondary);padding:.9rem}
+.sos-device-access>div{display:flex;align-items:flex-start;gap:.65rem}
+.sos-device-access svg{color:#dc2626;flex:none}
+.sos-device-access span{display:grid;gap:.3rem}
+.sos-device-access strong{font-size:.81rem}
+.sos-device-access small{color:var(--text-secondary);line-height:1.5;font-size:.74rem}
+.sos-device-access button{font-size:.78rem}
 @media(max-width:580px){.sos-choice{grid-template-columns:1fr}.sos-option{min-height:55px}.sos-fab{min-height:56px}}
 @media(prefers-reduced-motion:reduce){.sos-fab{transition:none}}
 </style>
