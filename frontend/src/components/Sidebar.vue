@@ -93,6 +93,7 @@ import { DISPATCH_ROLES, ROLES, VERIFICATION_ROLES } from "../constants/roles";
 import { fetchAdminIncidents } from "../services/incidents";
 import { fetchDispatchQueue } from "../services/operations";
 import { fetchAdminReports } from "../services/reports";
+import { fetchEmergencyAlerts } from "../services/fireSos";
 import { subscribeOperations, subscribeUser } from "../realtime/echo";
 import {
   fetchUserNotifications,
@@ -161,6 +162,8 @@ const messages = {
       "{count} incidents need provincial dispatch attention",
     "sidebar.badgeActiveOne": "{count} active operational incident",
     "sidebar.badgeActive": "{count} active operational incidents",
+    "sidebar.badgeSosOne": "{count} unclaimed Fire SOS alert",
+    "sidebar.badgeSos": "{count} unclaimed Fire SOS alerts",
     "sidebar.badgeNotificationOne": "{count} unread notification",
     "sidebar.badgeNotification": "{count} unread notifications",
 
@@ -220,6 +223,8 @@ const messages = {
       "{count} incidents ang nangangailangan ng provincial dispatch action",
     "sidebar.badgeActiveOne": "{count} aktibong operational incident",
     "sidebar.badgeActive": "{count} aktibong operational incidents",
+    "sidebar.badgeSosOne": "{count} Fire SOS alert ang hindi pa na-claim",
+    "sidebar.badgeSos": "{count} Fire SOS alerts ang hindi pa na-claim",
     "sidebar.badgeNotificationOne": "{count} hindi pa nababasang notification",
     "sidebar.badgeNotification": "{count} hindi pa nababasang notifications",
 
@@ -262,11 +267,12 @@ const brandLogo = computed(() =>
 const logoutConfirmOpen = ref(false);
 const isLoggingOut = ref(false);
 const pendingVerificationCount = ref(0);
+const unclaimedSosCount = ref(0);
 const dispatchAttentionCount = ref(0);
 const activeIncidentCount = ref(0);
 const unreadNotificationCount = ref(0);
 
-const BADGE_CACHE_VERSION = 1;
+const BADGE_CACHE_VERSION = 2;
 const BADGE_CACHE_TTL_MS = 60_000;
 const BADGE_FALLBACK_SYNC_MS = 120_000;
 const BADGE_EVENT_DEBOUNCE_MS = 350;
@@ -310,6 +316,7 @@ const localizedRoleLabel = computed(() => {
 function badgeLabel(kind, count) {
   const singular = Number(count) === 1;
   const key = {
+    sos: singular ? "sidebar.badgeSosOne" : "sidebar.badgeSos",
     verification: singular
       ? "sidebar.badgeVerificationOne"
       : "sidebar.badgeVerification",
@@ -360,6 +367,9 @@ const navigation = computed(() => {
             to: "/admin/emergency-alerts",
             label: t("sidebar.emergencyAlerts"),
             icon: Siren,
+            badge: unclaimedSosCount.value,
+            badgeKind: "sos",
+            badgeLabel: badgeLabel("sos", unclaimedSosCount.value),
           },
           {
             to: "/admin/reports",
@@ -572,6 +582,7 @@ function hydrateBadgeCache() {
 
   const cache = readBadgeCache();
   pendingVerificationCount.value = Number(cache.verification?.value || 0);
+  unclaimedSosCount.value = Number(cache.sos?.value || 0);
   activeIncidentCount.value = Number(cache.active?.value || 0);
   dispatchAttentionCount.value = Number(cache.dispatch?.value || 0);
   unreadNotificationCount.value = Number(cache.notifications?.value || 0);
@@ -610,6 +621,23 @@ function runBadgeRequest(kind, task) {
 
   badgeRequests.set(kind, request);
   return request;
+}
+
+async function loadSosBadge() {
+  if (isBfpPersonnel.value || isSystemAdmin.value) {
+    unclaimedSosCount.value = 0;
+    return;
+  }
+  return runBadgeRequest("sos", async () => {
+    try {
+      const data = await fetchEmergencyAlerts();
+      unclaimedSosCount.value = rememberBadge("sos", data?.unclaimed_count ?? (data?.alerts || []).filter(
+        (alert) => ["new", "acknowledged"].includes(alert.status) && !alert.claimed_by
+      ).length);
+    } catch (error) {
+      console.warn("Unable to refresh Fire SOS badge:", error);
+    }
+  });
 }
 
 async function loadVerificationBadge() {
@@ -736,6 +764,7 @@ async function loadNotificationBadge() {
 
 function badgeLoader(kind) {
   return {
+    sos: loadSosBadge,
     verification: loadVerificationBadge,
     active: loadActiveIncidentBadge,
     dispatch: loadDispatchBadge,
@@ -747,6 +776,7 @@ async function refreshBadgeKinds(kinds, { staleOnly = false } = {}) {
   if (isSystemAdmin.value) return;
 
   const uniqueKinds = [...new Set(kinds)].filter((kind) => {
+    if (kind === "sos" && isBfpPersonnel.value) return false;
     if (kind === "verification" && !canVerifyReports.value) return false;
     if (kind === "dispatch" && !canCoordinateDispatch.value) return false;
     return !staleOnly || !cachedBadgeIsFresh(kind);
@@ -759,7 +789,7 @@ async function refreshBadgeKinds(kinds, { staleOnly = false } = {}) {
 
 function loadBadgeCounts(options = {}) {
   return refreshBadgeKinds(
-    ["verification", "active", "dispatch", "notifications"],
+    ["sos", "verification", "active", "dispatch", "notifications"],
     options,
   );
 }
@@ -792,7 +822,7 @@ function handleIncidentRealtimeUpdate() {
 }
 
 function handleNotificationsChanged() {
-  scheduleBadgeRefresh("notifications");
+  scheduleBadgeRefresh(["notifications", "sos"]);
 }
 
 function handleWindowFocus() {
@@ -850,7 +880,7 @@ onMounted(() => {
   });
 
   unsubscribeUserNotifications = subscribeUser(user.value?.id, {
-    onNotification: () => scheduleBadgeRefresh("notifications"),
+    onNotification: () => scheduleBadgeRefresh(["notifications", "sos"]),
   });
 
   window.addEventListener(
@@ -1048,6 +1078,9 @@ onBeforeUnmount(() => {
 
 .notification-badge.verification {
   background: #ff4444;
+}
+.notification-badge.sos {
+  background: #b91c1c;
 }
 
 .notification-badge.dispatch {
