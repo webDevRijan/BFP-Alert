@@ -155,12 +155,18 @@ const showFloatingSos = computed(() => isCitizen.value || (
   isGuest.value && !route.path.startsWith("/admin") && !route.path.startsWith("/oauth")
 ));
 const guestOpen = ref(false);
-const deviceEnabled = ref(Boolean(getSosDevicePass()));
+const deviceEnabled = ref(
+  Boolean(getSosDevicePass()) &&
+  String(getSosDevicePass()?.user_id) === String(user.value?.id)
+);
 const deviceBusy = ref(false);
 const deviceMessage = ref("");
 const deviceIdentity = ref({ name: "", phone: "" });
 const activeIdentity = computed(() => isCitizen.value ? (user.value || {}) : deviceIdentity.value);
-function syncDeviceEnabled() { deviceEnabled.value = Boolean(getSosDevicePass()); }
+function syncDeviceEnabled() {
+  const pass = getSosDevicePass();
+  deviceEnabled.value = Boolean(pass) && String(pass.user_id) === String(user.value?.id);
+}
 async function enableDevice() {
   deviceBusy.value = true;
   deviceMessage.value = "";
@@ -256,6 +262,7 @@ onBeforeUnmount(() => {
   window.removeEventListener(SOS_DEVICE_CHANGED, syncDeviceEnabled);
 });
 watch(() => [showFloatingSos.value, user.value?.id], async ([visible]) => {
+  syncDeviceEnabled();
   if (visible) { await nextTick(); loadFab(); }
   else { guestOpen.value = false; }
 });
