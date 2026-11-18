@@ -50,6 +50,10 @@ function saveSosDevicePass(data) {
 }
 
 export async function enableSosOnDevice() {
+  // This browser may retain a pass from a different citizen. Revoke it
+  // before replacing with the current citizen's explicit enrollment.
+  if (getSosDevicePass()) await disableSosOnDevice();
+
   // Only a normal logged-in citizen can enroll this browser.
   const { data } = await api.post("/citizen/fire-sos/device");
   saveSosDevicePass(data);
