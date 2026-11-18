@@ -195,6 +195,9 @@ class FireSosFeatureTest extends TestCase
         $this->assertDatabaseCount('fire_sos_device_accesses', 1);
         $this->assertDatabaseMissing('fire_sos_device_accesses', ['token_hash' => $token]);
 
+        $this->postJson('/api/auth/logout')->assertOk();
+        app('auth')->forgetGuards();
+
         // This endpoint does not read Laravel's login token. Device pass only.
         $this->getJson('/api/public/fire-sos/device/setup')->assertUnauthorized();
         $this->getJson('/api/public/fire-sos/device/setup', [
