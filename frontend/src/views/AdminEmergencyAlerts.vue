@@ -39,9 +39,11 @@
               <div class="alert-detail"><span><UserRound :size="16" /> Citizen reporter</span><strong>{{ alert.citizen?.name || "Registered citizen" }}</strong><small>{{ alert.citizen?.phone || "No phone provided" }}</small></div>
             </div>
             <div v-if="alert.note" class="alert-note"><MessageSquareText :size="16" /><span>{{ alert.note }}</span></div>
+            <div v-if="alert.report_id" class="linked-report"><ClipboardCheck :size="16" /><span>Linked report:</span><router-link :to="'/admin/reports/' + alert.report_id">{{ alert.report?.reference_number || 'Open standard report' }}</router-link><small>· {{ alert.report?.verification_status || 'pending' }}</small></div>
             <div class="record-footer">
               <button type="button" class="map-action" @click="openMap(alert)"><MapPinned :size="15" /> View on system map</button>
               <div class="actions">
+                <button v-if="!alert.report_id && ['new', 'acknowledged'].includes(alert.status) && canQueueForVerification" type="button" class="handoff-action" :disabled="busyId === alert.id" @click="queueForVerification(alert)"><ClipboardCheck :size="16" /> Send to report review</button>
                 <button v-if="alert.status === 'new'" class="primary-action" type="button" :disabled="busyId === alert.id" @click="change(alert, 'acknowledged')"><CheckCircle2 :size="16" /> Acknowledge</button>
                 <button v-if="['new', 'acknowledged'].includes(alert.status)" type="button" :disabled="busyId === alert.id" @click="change(alert, 'closed')"><Check :size="16" /> Close</button>
                 <button v-if="['new', 'acknowledged'].includes(alert.status)" type="button" :disabled="busyId === alert.id" @click="change(alert, 'rejected')"><XCircle :size="16" /> Invalid</button>
@@ -77,12 +79,13 @@ import PageHeaderBar from "../components/PageHeaderBar.vue";
 import IncidentMap from "../components/IncidentMap.vue";
 import Modal from "../components/Modal.vue";
 import { useTheme } from "../composables/useTheme";
-import { fetchEmergencyAlerts, updateEmergencyAlert } from "../services/fireSos";
+import { fetchEmergencyAlerts, updateEmergencyAlert, queueFireSosForVerification } from "../services/fireSos";
 import { subscribeUser } from "../realtime/echo";
 import { useAuth } from "../composables/useAuth";
 
 const { theme, toggleTheme } = useTheme();
 const { user } = useAuth();
+const canQueueForVerification = computed(() => ['provincial_operations_admin', 'provincial_bfp_administrator'].includes(user.value?.role));
 const alerts = ref([]);
 const loading = ref(true);
 const error = ref("");
@@ -116,6 +119,17 @@ async function loadAlerts() {
   try { alerts.value = (await fetchEmergencyAlerts()).alerts || []; }
   catch (e) { error.value = e?.response?.data?.message || "Unable to load emergency alerts."; }
   finally { loading.value = false; }
+}
+async function queueForVerification(alert) {
+  if (!window.confirm('Create a pending report from ' + alert.reference_number + '? Provincial verification will still be required; this does not dispatch responders.')) return;
+  busyId.value = alert.id;
+  error.value = '';
+  try {
+    await queueFireSosForVerification(alert.id);
+    await loadAlerts();
+  } catch (e) {
+    error.value = e?.response?.data?.message || 'Unable to queue this SOS for report verification.';
+  } finally { busyId.value = null; }
 }
 async function change(alert, status) {
   if (!window.confirm(`Mark ${alert.reference_number} as ${status}?`)) return;
@@ -176,6 +190,12 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer); unsubscribe?.(); });
 .record-footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.8rem}
 .map-action{color:#dc2626;border:1px solid var(--border-light);background:var(--bg-primary);cursor:pointer}
 .map-action:hover{border-color:rgba(220,38,38,.36)}
+.linked-report{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;padding:.65rem .8rem;margin-bottom:.75rem;border-radius:.7rem;background:rgba(22,163,74,.06);border:1px solid rgba(22,163,74,.22);font-size:.77rem;color:var(--text-primary)}
+.linked-report svg{color:#16a34a}
+.linked-report a{color:var(--text-primary);text-decoration:underline;font-weight:800}
+.linked-report small{font-size:.73rem;color:var(--text-secondary)}
+.actions .handoff-action{border-color:rgba(220,38,38,.3);background:rgba(220,38,38,.07);color:var(--text-primary)}
+.actions .handoff-action:hover{background:rgba(220,38,38,.12)}
 .map-dialog{display:grid;gap:.85rem;min-width:0}
 .map-dialog-note{display:flex;align-items:flex-start;gap:.55rem;padding:.7rem;border:1px solid rgba(217,119,6,.25);border-radius:.75rem;background:rgba(245,158,11,.06);font-size:.78rem;line-height:1.5}
 .map-dialog-note svg{color:#d97706;flex:none}
