@@ -102,6 +102,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::prefix('admin')->middleware('role:municipal_bfp_administrator,provincial_operations_admin,provincial_bfp_administrator')->group(function () {
         Route::get('/emergency-alerts', [FireSosController::class, 'index']);
+        Route::post('/emergency-alerts/{fireSosAlert}/claim', [FireSosController::class, 'claim'])->middleware('throttle:15,1');
+        Route::post('/emergency-alerts/{fireSosAlert}/release-claim', [FireSosController::class, 'releaseClaim'])->middleware('throttle:15,1');
         Route::patch('/emergency-alerts/{fireSosAlert}/status', [FireSosController::class, 'changeStatus']);
     });
 
