@@ -23,6 +23,7 @@ export function getSosDevicePass() {
     typeof pass?.token !== "string" ||
     !/^[a-f0-9]{64}$/.test(pass.token) ||
     !pass.expires_at ||
+    !Number.isFinite(Date.parse(pass.expires_at)) ||
     Date.parse(pass.expires_at) <= Date.now()
   ) {
     if (localStorage.getItem(DEVICE_KEY)) clearSosDevicePass();
