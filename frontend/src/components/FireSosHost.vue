@@ -1,11 +1,21 @@
 <template>
   <div v-if="isCitizen" class="sos-host">
-    <button class="sos-fab" type="button" @click="openPanel" aria-label="Open Fire SOS">
-      <Siren :size="22" /> <span>Fire SOS</span>
-    </button>
+    <div class="sos-fab-container" :style="fabStyle" :class="{ dragging: draggingFab }">
+      <button ref="fab" class="sos-fab" type="button"
+        aria-label="Open Fire SOS. Drag to move, arrow keys to reposition."
+        title="Fire SOS · Drag to move"
+        @pointerdown="fabDown" @pointermove="fabMove" @pointerup="fabUp"
+        @pointercancel="fabCancel" @lostpointercapture="fabCancel"
+        @keydown="fabKeydown" @click="fabClick">
+        <span class="sos-fab-icon"><Siren :size="21" /></span>
+        <span class="sos-fab-text"><strong>Fire SOS</strong><small>Tap to report</small></span>
+        <GripVertical :size="17" class="sos-fab-grip" aria-hidden="true"/>
+      </button>
+    </div>
 
     <Modal :is-open="introOpen" title="Fire SOS — important information" @close="introOpen = false">
       <div class="sos-stack">
+        <div class="sos-heading"><span class="sos-heading-icon"><ShieldAlert :size="23" /></span><div><span class="sos-eyebrow">IMPORTANT INFORMATION</span><h3>How Fire SOS works</h3></div></div>
         <p>Fire SOS sends a high-priority, <strong>unverified</strong> fire alert to BFP-Alert administrators. It is not a replacement for calling emergency services.</p>
         <p>You'll confirm the fire location and hold the button to submit. Please use this only for a real fire concern.</p>
         <label class="sos-inline"><input v-model="dontShowAgain" type="checkbox" /> Don't show this introduction again</label>
@@ -15,11 +25,13 @@
 
     <Modal :is-open="panelOpen" title="Report a Fire — SOS" @close="closePanel">
       <div class="sos-stack">
-        <p class="sos-warning"><ShieldAlert :size="18" /> For immediate response, call <a href="tel:911">911</a>. App submission does not confirm dispatch.</p>
+        <div class="sos-heading"><span class="sos-heading-icon"><Flame :size="22" /></span><div><span class="sos-eyebrow">CITIZEN EMERGENCY ALERT</span><h3>Confirm the fire location</h3><p>Review the details below before sending an alert for BFP review.</p></div></div>
+        <p class="sos-warning"><PhoneCall :size="18" /> For immediate assistance <a href="tel:911">call 911</a>. An in-app alert does not confirm dispatch.</p>
         <p v-if="loading">Loading your SOS settings...</p>
         <template v-else>
           <div v-if="setupError" role="alert" class="sos-error">{{ setupError }}</div>
-          <div class="sos-person"><strong>{{ user?.name }}</strong><small>{{ user?.phone || "No phone number" }} · {{ user?.email }}</small></div>
+          <div class="sos-section-label"><UserRound :size="15" /> REPORTER DETAILS</div>
+          <div class="sos-person"><span class="sos-person-icon"><UserRound :size="20" /></span><div><strong>{{ user?.name }}</strong><small>{{ user?.phone || "No phone number" }}</small><small>{{ user?.email }}</small></div><CheckCircle2 v-if="profileComplete" :size="18" class="sos-checked" /></div>
 
           <div v-if="!profileComplete" class="sos-error">
             Complete your profile before using in-app Fire SOS. Missing:
@@ -28,12 +40,13 @@
           </div>
           <template v-else>
             <div v-if="!defaultLocation" class="sos-notice">Save your default SOS location first. This will be available every time you open Fire SOS.</div>
+            <div class="sos-section-label"><MapPinned :size="15" /> FIRE LOCATION</div>
             <div v-if="defaultLocation" class="sos-choice">
-              <button v-if="!editingDefault" type="button" class="sos-alt" @click="startEditDefault">Update saved default location</button>
-              <label><input v-model="choice" type="radio" value="default" /> Use my default location</label>
-              <label><input v-model="choice" type="radio" value="new" /> Choose a new fire location</label>
+              <label class="sos-option" :class="{ selected: choice === 'default' && !editingDefault }"><input v-model="choice" type="radio" value="default" /><Home :size="20" /><span><strong>Saved default</strong><small>Use my saved location</small></span></label>
+              <label class="sos-option" :class="{ selected: choice === 'new' && !editingDefault }"><input v-model="choice" type="radio" value="new" /><MapPin :size="20" /><span><strong>Other location</strong><small>Choose a different fire location</small></span></label>
+              <button v-if="!editingDefault" type="button" class="sos-edit-link" @click="startEditDefault"><Pencil :size="14" /> Edit saved location</button>
             </div>
-            <div v-if="defaultLocation && choice === 'default'" class="sos-location-box">
+            <div v-if="defaultLocation && choice === 'default' && !editingDefault" class="sos-location-box">
               <MapPin :size="17" /><div><strong>Default fire location</strong><p>{{ defaultLocation.address }}</p></div>
             </div>
 
@@ -43,7 +56,7 @@
                 <input v-model.trim="locationAddress" type="text" maxlength="500" placeholder="Street / barangay / municipality" />
               </label>
               <IncidentLocationPicker v-if="panelOpen" v-model="mapLocation" :locale="locale" @location-error="setError" />
-              <p class="sos-help">Choose the actual fire location on the map. GPS detects your position, which might differ from the fire's location.</p>
+              <p class="sos-help"><Info :size="16" /> Select the fire's actual location; your GPS location might be somewhere else.</p>
               <button v-if="!defaultLocation || editingDefault" class="sos-primary" type="button" :disabled="savingDefault || !validLocation" @click="saveDefault">
                 {{ savingDefault ? "Saving..." : (editingDefault ? "Update default location" : "Save default location") }}
               </button>
@@ -76,9 +89,10 @@
                 <Siren :size="18" /> {{ sending ? "Sending..." : "Hold 2 seconds to send Fire SOS" }}
               </button>
               <button class="sos-alt" type="button" :disabled="sending || (choice === 'new' && !validLocation)" @click="confirmOpen = true">
-                Accessible alternative: confirm with a tap
+                Can’t hold? Tap to confirm instead
               </button>
             </template>
+            <button type="button" class="sos-edit-link sos-reset" @click="resetFab"><GripVertical :size="14" /> Reset floating SOS position</button>
             <div v-if="error" class="sos-error" role="alert">{{ error }}</div>
           </template>
         </template>
@@ -95,6 +109,7 @@
 
     <Modal :is-open="successOpen" title="Fire SOS received" @close="successOpen = false">
       <div class="sos-stack">
+        <div class="sos-heading"><span class="sos-heading-icon sos-success-icon"><CheckCircle2 :size="23" /></span><div><span class="sos-eyebrow">ALERT RECORDED</span><h3>Fire SOS received</h3></div></div>
         <p><strong>Alert received by BFP-Alert.</strong> BFP has not yet acknowledged or verified it.</p>
         <p>Reference: <strong>{{ lastReference }}</strong></p>
         <p>For immediate help, call <a href="tel:911">911</a>.</p>
@@ -105,8 +120,8 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { MapPin, ShieldAlert, Siren } from "lucide-vue-next";
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from "vue";
+import { CheckCircle2, Flame, GripVertical, Home, Info, MapPin, MapPinned, Pencil, PhoneCall, ShieldAlert, Siren, UserRound } from "lucide-vue-next";
 import { useAuth } from "../composables/useAuth";
 import { useTheme } from "../composables/useTheme";
 import { fetchFireSosSetup, saveFireSosSetup, submitFireSos } from "../services/fireSos";
@@ -117,6 +132,78 @@ const { isAuthenticated, user, userRole } = useAuth();
 const { language } = useTheme();
 const locale = computed(() => language.value === "fil" ? "fil-PH" : "en-PH");
 const isCitizen = computed(() => isAuthenticated.value && userRole.value === "citizen");
+const fab = ref(null);
+const draggingFab = ref(false);
+const fabPosition = ref(null);
+const fabStyle = computed(() => fabPosition.value
+  ? { left: fabPosition.value.x + "px", top: fabPosition.value.y + "px" }
+  : { left: "50%", top: "105px", transform: "translateX(-50%)" });
+let activeDrag = null;
+let ignoreFabClick = false;
+const fabStorageKey = computed(() => "bfp-alert:sos-position:" + String(user.value?.id ?? "guest"));
+function clampFab(x, y) {
+  const w = fab.value?.offsetWidth || 160;
+  const h = fab.value?.offsetHeight || 62;
+  return {
+    x: Math.max(10, Math.min(x, Math.max(10, window.innerWidth - w - 10))),
+    y: Math.max(10, Math.min(y, Math.max(10, window.innerHeight - h - 10))),
+  };
+}
+function defaultFab() { return clampFab((window.innerWidth - (fab.value?.offsetWidth || 160)) / 2, 105); }
+function storeFab() {
+  if (!fabPosition.value) return;
+  try { localStorage.setItem(fabStorageKey.value, JSON.stringify(fabPosition.value)); } catch (_) {}
+}
+function loadFab() {
+  let next;
+  try { next = JSON.parse(localStorage.getItem(fabStorageKey.value) || "null"); } catch (_) {}
+  fabPosition.value = next && Number.isFinite(next.x) && Number.isFinite(next.y)
+    ? clampFab(next.x, next.y) : defaultFab();
+}
+function resetFab() { fabPosition.value = defaultFab(); storeFab(); }
+function fabDown(e) {
+  if (e.button !== 0) return;
+  const p = fabPosition.value || defaultFab();
+  activeDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: p.x, oy: p.y, moved: false };
+  e.currentTarget.setPointerCapture(e.pointerId);
+}
+function fabMove(e) {
+  if (!activeDrag || activeDrag.id !== e.pointerId) return;
+  const dx = e.clientX - activeDrag.x, dy = e.clientY - activeDrag.y;
+  if (!activeDrag.moved && Math.hypot(dx, dy) < 7) return;
+  activeDrag.moved = true;
+  draggingFab.value = true;
+  fabPosition.value = clampFab(activeDrag.ox + dx, activeDrag.oy + dy);
+}
+function fabUp(e) {
+  if (!activeDrag || activeDrag.id !== e.pointerId) return;
+  const moved = activeDrag.moved;
+  activeDrag = null;
+  draggingFab.value = false;
+  if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  if (moved) { ignoreFabClick = true; storeFab(); }
+}
+function fabCancel() { activeDrag = null; draggingFab.value = false; }
+function fabClick() {
+  if (ignoreFabClick) { ignoreFabClick = false; return; }
+  void openPanel();
+}
+function fabKeydown(e) {
+  const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!direction) return;
+  e.preventDefault();
+  const p = fabPosition.value || defaultFab(), step = e.shiftKey ? 32 : 12;
+  fabPosition.value = clampFab(p.x + direction[0] * step, p.y + direction[1] * step);
+  storeFab();
+}
+function resizeFab() { if (fabPosition.value) { fabPosition.value = clampFab(fabPosition.value.x, fabPosition.value.y); storeFab(); } }
+onMounted(async () => {
+  await nextTick();
+  if (isCitizen.value) loadFab();
+  window.addEventListener("resize", resizeFab);
+});
+onBeforeUnmount(() => window.removeEventListener("resize", resizeFab));
+watch(() => user.value?.id, async () => { if (isCitizen.value) { await nextTick(); loadFab(); } });
 const introOpen = ref(false);
 const panelOpen = ref(false);
 const confirmOpen = ref(false);
@@ -321,29 +408,70 @@ onBeforeUnmount(cancelHold);
 </script>
 
 <style scoped>
-.sos-fab { position: fixed; right: 22px; bottom: 22px; z-index: 950; border: 2px solid #fff; background: #b91c1c; color: #fff; display: flex; gap: 9px; align-items: center; padding: 14px 18px; border-radius: 100px; font: inherit; font-weight: 800; cursor: pointer; box-shadow: 0 8px 28px #0004; }
-.sos-fab:hover { background: #991b1b; }
-.sos-stack { display: flex; flex-direction: column; gap: 13px; color: var(--text-primary); }
-.sos-stack p { margin: 0; line-height: 1.5; }
-.sos-stack a { color: #dc2626; text-decoration: underline; }
-.sos-warning { display: flex; align-items: flex-start; gap: 8px; background: var(--bg-secondary); padding: 12px; border: 1px solid var(--border-light); border-radius: 10px; }
-.sos-person, .sos-confirm, .sos-location-box { padding: 12px; border: 1px solid var(--border-light); background: var(--bg-secondary); border-radius: 10px; }
-.sos-person, .sos-confirm { display: flex; flex-direction: column; gap: 3px; }
-.sos-person small, .sos-confirm small { color: var(--text-secondary); overflow-wrap: anywhere; }
-.sos-location-box { display: flex; gap: 10px; }
-.sos-location-box p { color: var(--text-secondary); font-size: .85rem; }
-.sos-choice { display: grid; gap: 10px; }
-.sos-choice label { display: flex; align-items: center; gap: 9px; }
-.sos-inline { display: flex; align-items: center; gap: 8px; }
-.sos-field { display: grid; gap: 7px; font-weight: 650; }
-.sos-field input, .sos-field textarea { box-sizing: border-box; width: 100%; color: var(--text-primary); background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: 9px; padding: 11px; font: inherit; }
-.sos-notice, .sos-error { border-radius: 9px; padding: 10px; background: var(--bg-secondary); border: 1px solid var(--border-light); }
-.sos-error { color: #dc2626; }
-.sos-primary, .sos-hold { border: 0; border-radius: 10px; padding: 13px; background: #b91c1c; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
-.sos-primary:disabled, .sos-hold:disabled { opacity: .55; cursor: not-allowed; }
-.sos-hold { width: 100%; display: flex; align-items: center; justify-content: center; gap: 9px; user-select: none; touch-action: none; background: linear-gradient(to right, #7f1d1d var(--sos-progress, 0%), #b91c1c var(--sos-progress, 0%)); }
-.sos-alt { border: 1px solid var(--border-light); background: var(--bg-secondary); color: var(--text-primary); border-radius: 9px; padding: 10px; cursor: pointer; }
-.sos-help { color: var(--text-secondary); font-size: .78rem; }
-@media (max-width: 700px) { .sos-fab { bottom: 16px; right: 12px; padding: 12px 14px; } }
-@media (prefers-reduced-motion: reduce) { .sos-fab { transition: none; } }
+.sos-fab-container{position:fixed;z-index:980;touch-action:none;max-width:calc(100vw - 20px)}
+.sos-fab{display:flex;align-items:center;gap:.6rem;min-height:62px;max-width:100%;padding:.5rem .7rem .5rem .53rem;border:1px solid rgba(255,255,255,.35);border-radius:1rem;background:linear-gradient(135deg,#df3434,#a91818);color:#fff;box-shadow:0 7px 22px rgba(127,29,29,.29),0 2px 6px #0002;font:inherit;cursor:grab;touch-action:none;user-select:none;text-align:left}
+.sos-fab:hover{background:linear-gradient(135deg,#eb4646,#991b1b)}
+.sos-fab:focus-visible{outline:3px solid #fbbf24;outline-offset:3px}
+.dragging .sos-fab{cursor:grabbing;box-shadow:0 15px 30px rgba(127,29,29,.32)}
+.sos-fab-icon{display:grid;place-items:center;width:2.55rem;height:2.55rem;flex:none;border-radius:.7rem;background:rgba(255,255,255,.15)}
+.sos-fab-text{display:grid;line-height:1.25;gap:0}
+.sos-fab-text strong{font-size:.9rem;font-weight:900}
+.sos-fab-text small{font-size:.67rem;font-weight:650;color:rgba(255,255,255,.82)}
+.sos-fab-grip{opacity:.75}
+.sos-stack{display:flex;flex-direction:column;gap:.85rem;color:var(--text-primary);font-size:var(--bfp-font-body,.9rem)}
+.sos-stack p{margin:0;line-height:1.55}
+.sos-stack a{color:#dc2626;font-weight:800;text-decoration:underline}
+.sos-heading{display:flex;align-items:flex-start;gap:.75rem;padding:.1rem 0}
+.sos-heading>div{min-width:0}
+.sos-heading-icon{display:grid;place-items:center;flex:none;width:2.9rem;height:2.9rem;border-radius:.85rem;border:1px solid rgba(220,38,38,.19);color:#dc2626;background:rgba(220,38,38,.08)}
+.sos-heading-icon.sos-success-icon{color:#16a34a;background:rgba(22,163,74,.08);border-color:rgba(22,163,74,.25)}
+.sos-heading h3{margin:.2rem 0;font-size:1.03rem;font-weight:850}
+.sos-heading p{color:var(--text-secondary);font-size:.77rem}
+.sos-eyebrow,.sos-section-label{font-size:.68rem;font-weight:850;letter-spacing:.08em;color:#dc2626}
+.sos-section-label{display:flex;align-items:center;gap:.4rem;margin-top:.2rem;color:var(--text-primary)}
+.sos-section-label svg{color:#dc2626}
+.sos-warning{display:flex;align-items:flex-start;gap:.55rem;padding:.75rem .8rem;border:1px solid rgba(217,119,6,.26);border-radius:.8rem;background:rgba(245,158,11,.065);font-size:.78rem}
+.sos-warning svg{flex:none;color:#d97706;margin-top:.1rem}
+.sos-person,.sos-confirm,.sos-location-box{padding:.85rem;border:1px solid var(--border-light);background:var(--bg-secondary);border-radius:.85rem}
+.sos-person{display:flex;align-items:center;gap:.65rem}
+.sos-person>div{display:grid;gap:.13rem;min-width:0;flex:1}
+.sos-person strong{font-size:.85rem}
+.sos-person small,.sos-confirm small{display:block;color:var(--text-secondary);font-size:.74rem;overflow-wrap:anywhere}
+.sos-person-icon{display:grid;place-items:center;flex:none;width:2.5rem;height:2.5rem;border-radius:.7rem;background:rgba(220,38,38,.09);color:#dc2626}
+.sos-checked{flex:none;color:#16a34a}
+.sos-choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+.sos-option{display:flex;align-items:center;gap:.5rem;padding:.8rem .65rem;border:1px solid var(--border-light);border-radius:.85rem;background:var(--bg-secondary);cursor:pointer;min-width:0}
+.sos-option.selected{border-color:rgba(220,38,38,.56);background:rgba(220,38,38,.07)}
+.sos-option input{width:1rem;height:1rem;accent-color:#dc2626;flex:none}
+.sos-option>svg{color:#dc2626;flex:none}
+.sos-option span{display:grid;gap:.12rem;min-width:0}
+.sos-option strong{font-size:.73rem;color:var(--text-primary)}
+.sos-option small{font-size:.67rem;color:var(--text-secondary);line-height:1.4}
+.sos-edit-link{border:0;background:transparent;color:#dc2626;font:inherit;font-size:.74rem;font-weight:800;display:flex;align-items:center;justify-content:center;gap:.35rem;cursor:pointer;padding:.32rem}
+.sos-choice .sos-edit-link{grid-column:1/-1}
+.sos-location-box{display:flex;gap:.5rem;align-items:flex-start}
+.sos-location-box>svg{flex:none;color:#dc2626}
+.sos-location-box strong{font-size:.8rem}
+.sos-location-box p{color:var(--text-secondary);font-size:.78rem;overflow-wrap:anywhere}
+.sos-inline{display:flex;align-items:center;gap:.5rem;font-size:.78rem}
+.sos-inline input{accent-color:#dc2626}
+.sos-field{display:grid;gap:.35rem;font-size:.78rem;font-weight:800}
+.sos-field input,.sos-field textarea{box-sizing:border-box;width:100%;min-height:2.65rem;padding:.75rem;border:1px solid var(--border-light);border-radius:.72rem;color:var(--text-primary);background:var(--bg-secondary);font:inherit}
+.sos-field input:focus-visible,.sos-field textarea:focus-visible{outline:2px solid #dc2626;outline-offset:1px}
+.sos-help{display:flex;align-items:flex-start;gap:.4rem;color:var(--text-secondary);font-size:.74rem}
+.sos-help svg{flex:none;color:#dc2626;margin-top:.18rem}
+.sos-notice,.sos-error{padding:.8rem;border:1px solid var(--border-light);border-radius:.75rem;background:var(--bg-secondary);font-size:.79rem}
+.sos-error{color:#dc2626}
+.sos-primary,.sos-hold,.sos-alt{display:flex;align-items:center;justify-content:center;gap:.45rem;width:100%;min-height:2.85rem;padding:.73rem .85rem;border-radius:.72rem;font:inherit;font-size:.81rem;font-weight:850;cursor:pointer}
+.sos-primary,.sos-hold{border:0;background:#c62828;color:#fff;box-shadow:0 3px 9px rgba(185,28,28,.15)}
+.sos-primary:hover,.sos-hold:hover{background:#a91c1c}
+.sos-primary:disabled,.sos-hold:disabled,.sos-alt:disabled{opacity:.55;cursor:not-allowed}
+.sos-hold{user-select:none;touch-action:none;background:linear-gradient(to right,#7f1d1d var(--sos-progress,0%),#c62828 var(--sos-progress,0%))}
+.sos-alt{border:1px solid var(--border-light);background:var(--bg-secondary);color:var(--text-primary)}
+.sos-alt:hover{border-color:rgba(220,38,38,.35)}
+.sos-confirm{display:grid;gap:.3rem;border-color:rgba(220,38,38,.25);background:rgba(220,38,38,.05)}
+.sos-confirm strong{font-size:.83rem;overflow-wrap:anywhere}
+.sos-reset{margin-top:.15rem}
+@media(max-width:580px){.sos-choice{grid-template-columns:1fr}.sos-option{min-height:55px}.sos-fab{min-height:56px}}
+@media(prefers-reduced-motion:reduce){.sos-fab{transition:none}}
 </style>
