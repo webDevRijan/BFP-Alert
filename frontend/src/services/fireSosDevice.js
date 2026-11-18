@@ -42,6 +42,7 @@ function saveSosDevicePass(data) {
   }
   localStorage.setItem(DEVICE_KEY, JSON.stringify({
     token: data.token,
+    user_id: data.user_id,
     expires_at: data.expires_at,
   }));
   announceChange();
