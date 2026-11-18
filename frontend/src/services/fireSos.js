@@ -29,3 +29,8 @@ export async function updateEmergencyAlert(id, status) {
   const { data } = await api.patch(`/admin/emergency-alerts/${id}/status`, { status });
   return data;
 }
+
+export async function queueFireSosForVerification(id) {
+  const { data } = await api.post(`/admin/emergency-alerts/${id}/queue-for-verification`);
+  return data;
+}
