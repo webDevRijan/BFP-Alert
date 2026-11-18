@@ -129,6 +129,7 @@ async function claim(alert) {
   error.value = "";
   try {
     await claimEmergencyAlert(alert.id);
+    window.dispatchEvent(new Event("bfp-alert:sos-alerts-changed"));
     await loadAlerts();
   } catch (e) {
     error.value = e?.response?.data?.message || "Unable to claim SOS. Another administrator may have claimed it.";
@@ -141,6 +142,7 @@ async function release(alert) {
   error.value = "";
   try {
     await releaseEmergencyAlert(alert.id);
+    window.dispatchEvent(new Event("bfp-alert:sos-alerts-changed"));
     await loadAlerts();
   } catch (e) {
     error.value = e?.response?.data?.message || "Unable to release SOS claim.";
@@ -152,6 +154,7 @@ async function queueForVerification(alert) {
   error.value = '';
   try {
     await queueFireSosForVerification(alert.id);
+    window.dispatchEvent(new Event("bfp-alert:sos-alerts-changed"));
     await loadAlerts();
   } catch (e) {
     error.value = e?.response?.data?.message || 'Unable to queue this SOS for report verification.';
@@ -160,7 +163,11 @@ async function queueForVerification(alert) {
 async function change(alert, status) {
   if (!window.confirm(`Mark ${alert.reference_number} as ${status}?`)) return;
   busyId.value = alert.id;
-  try { await updateEmergencyAlert(alert.id, status); await loadAlerts(); }
+  try {
+    await updateEmergencyAlert(alert.id, status);
+    window.dispatchEvent(new Event("bfp-alert:sos-alerts-changed"));
+    await loadAlerts();
+  }
   catch (e) { error.value = e?.response?.data?.message || "Unable to update alert."; }
   finally { busyId.value = null; }
 }
