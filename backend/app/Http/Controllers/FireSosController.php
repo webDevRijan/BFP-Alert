@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\CitizenSosSetting;
 use App\Models\FireSosAlert;
+use App\Models\Report;
+use App\Services\ReportWorkflowService;
 use App\Models\User;
 use App\Services\SecurityLogService;
 use App\Services\UserNotificationService;
@@ -27,6 +29,7 @@ class FireSosController extends Controller
     public function __construct(
         private readonly UserNotificationService $notifications,
         private readonly SecurityLogService $audit,
+        private readonly ReportWorkflowService $reports,
     ) {}
 
     public function setup(Request $request): JsonResponse
@@ -199,10 +202,76 @@ class FireSosController extends Controller
 
         return response()->json([
             'alerts' => FireSosAlert::query()
-                ->with('citizen:id,name,email,phone')
+                ->with(['citizen:id,name,email,phone', 'report:id,reference_number,verification_status,incident_id'])
                 ->latest('id')
                 ->limit(100)
                 ->get(),
+        ]);
+    }
+
+    /**
+     * Provincial verification staff explicitly transfer an unverified SOS to the
+     * normal reports queue. This is NOT official verification or dispatch.
+     */
+    public function queueForVerification(Request $request, FireSosAlert $fireSosAlert): JsonResponse
+    {
+        $actor = $this->administrator($request);
+        abort_unless($actor->canVerifyReports(), 403);
+
+        $report = DB::transaction(function () use ($request, $fireSosAlert) {
+            $alert = FireSosAlert::query()->lockForUpdate()->findOrFail($fireSosAlert->id);
+            if ($alert->report_id) {
+                return Report::query()->findOrFail($alert->report_id);
+            }
+            abort_if(
+                in_array($alert->status, [FireSosAlert::REJECTED, FireSosAlert::CLOSED], true),
+                409,
+                'Only active, non-rejected SOS alerts may be queued for verification.'
+            );
+
+            // Reuse the established report workflow: pending status, notifications,
+            // history, geocoding and evidence safeguards are kept consistent.
+            $report = $this->reports->create(
+                $request,
+                [
+                    'source' => 'citizen',
+                    'title' => 'Fire SOS — '.$alert->reference_number,
+                    'incident_type' => 'fire',
+                    'description' => 'Unverified Fire SOS '.$alert->reference_number.'. '.$alert->address.
+                        (filled($alert->note) ? ' Reporter note: '.$alert->note : ''),
+                    'severity_reported' => 'critical',
+                    'latitude' => $alert->latitude,
+                    'longitude' => $alert->longitude,
+                    'address' => $alert->address,
+                    'client_submission_id' => $alert->request_id,
+                ],
+                $alert->citizen,
+                false,
+                null
+            );
+
+            $alert->report_id = $report->id;
+            $alert->save();
+            return $report;
+        });
+
+        $this->audit->audit(
+            $request,
+            scope: 'reporting',
+            action: 'fire_sos_queued_for_verification',
+            description: 'Fire SOS '.$fireSosAlert->reference_number.' linked to report '.$report->reference_number.'.',
+            actor: $actor,
+            auditable: $fireSosAlert,
+            metadata: ['report_id' => $report->id, 'report_reference' => $report->reference_number],
+        );
+
+        return response()->json([
+            'message' => 'SOS linked to a pending report. Provincial verification is still required.',
+            'report' => [
+                'id' => $report->id,
+                'reference_number' => $report->reference_number,
+                'verification_status' => $report->verification_status,
+            ],
         ]);
     }
 
