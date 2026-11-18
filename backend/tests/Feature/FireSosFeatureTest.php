@@ -198,8 +198,16 @@ class FireSosFeatureTest extends TestCase
         $this->postJson('/api/auth/logout')->assertOk();
         app('auth')->forgetGuards();
 
+        // Device-only access never authenticates normal account APIs.
+        $this->getJson('/api/auth/user', [
+            'X-Fire-SOS-Device' => $token,
+        ])->assertUnauthorized();
+
         // This endpoint does not read Laravel's login token. Device pass only.
         $this->getJson('/api/public/fire-sos/device/setup')->assertUnauthorized();
+        $this->getJson('/api/public/fire-sos/device/setup', [
+            'X-Fire-SOS-Device' => str_repeat('0', 64),
+        ])->assertUnauthorized();
         $this->getJson('/api/public/fire-sos/device/setup', [
             'X-Fire-SOS-Device' => $token,
         ])->assertOk()
