@@ -333,25 +333,6 @@
           </section>
 
           <aside class="profile-aside">
-            <section class="card sos-device-card" aria-label="Signed-out Fire SOS access">
-              <div class="section-heading">
-                <div class="section-icon tone-red"><ShieldAlert :size="19" /></div>
-                <div><span class="section-eyebrow">EMERGENCY ACCESS</span><h2>Fire SOS on this device</h2><p>Enable the shorter Fire SOS flow even after signing out of this browser.</p></div>
-              </div>
-              <div class="sos-device-information">
-                <p>This is optional and intended only for a trusted personal device. Anyone with access to this browser could send an emergency alert under your account for 30 days.</p>
-                <p>Your personal details and saved SOS location remain on the server. The browser stores an SOS-only access pass, not your password.</p>
-                <p v-if="profileCompletion !== 100" class="sos-device-warning">Save your complete profile, including phone number and address, before enabling SOS access.</p>
-                <p v-else class="sos-device-warning">Also save your default location in the Fire SOS button before enabling.</p>
-              </div>
-              <button v-if="!hasCurrentSosPass" type="button" class="sos-device-button" :disabled="profileCompletion !== 100 || profileDirty || profileLoading || sosDeviceBusy" @click="enableSosDevice">
-                <ShieldCheck :size="17" /> {{ sosDeviceBusy ? "Enabling..." : "Enable Fire SOS after logout" }}
-              </button>
-              <button v-else type="button" class="sos-device-button is-secondary" :disabled="sosDeviceBusy" @click="disableSosDevice">
-                <ShieldAlert :size="17" /> {{ sosDeviceBusy ? "Disabling..." : "Disable on this browser" }}
-              </button>
-              <p v-if="sosDeviceNotice" class="sos-device-message" role="status">{{ sosDeviceNotice }}</p>
-            </section>
             <section class="card security-card">
               <div class="section-heading">
                 <div class="section-icon tone-purple">
@@ -745,7 +726,6 @@ import { useTheme } from "../composables/useTheme";
 import { useI18n } from "../composables/useI18n";
 import { useAuth } from "../composables/useAuth";
 import { AuthService } from "../services/auth";
-import { getSosDevicePass, enableSosOnDevice, disableSosOnDevice } from "../services/fireSosDevice";
 import "../styles/bfpTypography.css";
 
 const messages = {
@@ -1016,39 +996,10 @@ const {
 } = useTheme();
 
 const { t } = useI18n(messages);
-const { setUser, user: authenticatedUser } = useAuth();
+const { setUser } = useAuth();
 
 const profileLoading = ref(true);
 const savingProfile = ref(false);
-const sosDeviceBusy = ref(false);
-const sosDeviceNotice = ref("");
-const currentSosPass = ref(getSosDevicePass());
-const hasCurrentSosPass = computed(() => {
-  const pass = currentSosPass.value;
-  return pass && String(pass.user_id) === String(authenticatedUser.value?.id);
-});
-async function enableSosDevice() {
-  if (profileCompletion.value !== 100 || profileDirty.value) return;
-  sosDeviceBusy.value = true;
-  sosDeviceNotice.value = "";
-  try {
-    await enableSosOnDevice();
-    currentSosPass.value = getSosDevicePass();
-    sosDeviceNotice.value = "This trusted browser is now enabled for signed-out Fire SOS for 30 days.";
-  } catch (e) {
-    sosDeviceNotice.value = e?.response?.data?.message || e?.message || "Unable to enable SOS access.";
-  } finally { sosDeviceBusy.value = false; }
-}
-async function disableSosDevice() {
-  sosDeviceBusy.value = true;
-  sosDeviceNotice.value = "";
-  try {
-    await disableSosOnDevice();
-    sosDeviceNotice.value = "SOS access disabled on this browser.";
-  } catch (e) {
-    sosDeviceNotice.value = e?.response?.data?.message || "Server revocation was not confirmed. Retry disabling when connected.";
-  } finally { currentSosPass.value = getSosDevicePass(); sosDeviceBusy.value = false; }
-}
 const changingPassword = ref(false);
 const loadError = ref(false);
 const usingLocalFallback = ref(false);
@@ -1484,16 +1435,6 @@ onMounted(() => loadProfile(true));
 </script>
 
 <style scoped>
-.sos-device-card{display:grid;gap:.8rem;padding:1.05rem;border:1px solid var(--border-light);border-radius:1rem;background:var(--bg-secondary);box-shadow:var(--shadow-sm)}
-.sos-device-card .section-heading{margin-bottom:0}
-.sos-device-information{display:grid;gap:.5rem}
-.sos-device-information p{margin:0;color:var(--text-secondary);font-size:var(--bfp-font-secondary,.78rem);line-height:1.55}
-.sos-device-information .sos-device-warning{color:var(--text-primary);border:1px solid rgba(217,119,6,.26);border-radius:.7rem;background:rgba(245,158,11,.06);padding:.65rem}
-.sos-device-button{display:flex;align-items:center;justify-content:center;gap:.5rem;min-height:2.65rem;width:100%;border:0;border-radius:.7rem;padding:.65rem .85rem;font:inherit;font-size:var(--bfp-font-label,.81rem);font-weight:800;background:#c62828;color:#fff;cursor:pointer}
-.sos-device-button.is-secondary{border:1px solid var(--border-light);background:var(--bg-primary);color:var(--text-primary)}
-.sos-device-button:disabled{opacity:.55;cursor:not-allowed}
-.sos-device-message{margin:0;color:var(--text-secondary);font-size:.78rem;line-height:1.5;overflow-wrap:anywhere}
-
 .profile-page {
   display: flex;
   flex-direction: column;
