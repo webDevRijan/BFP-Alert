@@ -304,11 +304,82 @@ class FireSosController extends Controller
 
         return response()->json([
             'alerts' => FireSosAlert::query()
-                ->with(['citizen:id,name,email,phone', 'report:id,reference_number,verification_status,incident_id'])
+                ->with(['citizen:id,name,email,phone', 'claimant:id,name,role', 'report:id,reference_number,verification_status,incident_id'])
                 ->latest('id')
                 ->limit(100)
                 ->get(),
+            'unclaimed_count' => FireSosAlert::query()
+                ->whereIn('status', [FireSosAlert::NEW, FireSosAlert::ACKNOWLEDGED])
+                ->whereNull('claimed_by')
+                ->count(),
         ]);
+    }
+
+    /**
+     * Claiming is atomic. A second administrator cannot take ownership of an
+     * active alert unless its current owner explicitly releases it.
+     */
+    public function claim(Request $request, FireSosAlert $fireSosAlert): JsonResponse
+    {
+        $admin = $this->administrator($request);
+        $alert = DB::transaction(function () use ($fireSosAlert, $admin) {
+            $locked = FireSosAlert::query()->lockForUpdate()->findOrFail($fireSosAlert->id);
+            abort_if(
+                in_array($locked->status, [FireSosAlert::CLOSED, FireSosAlert::REJECTED], true),
+                409,
+                'A closed or rejected Fire SOS cannot be claimed.'
+            );
+            abort_if(
+                $locked->claimed_by !== null && (string) $locked->claimed_by !== (string) $admin->id,
+                409,
+                'This Fire SOS has already been claimed by another BFP administrator.'
+            );
+            if ($locked->claimed_by === null) {
+                $locked->claimed_by = $admin->id;
+                $locked->claimed_at = now();
+                $locked->save();
+            }
+
+            return $locked;
+        });
+
+        return response()->json(['alert' => $alert->load('claimant:id,name,role')]);
+    }
+
+    public function releaseClaim(Request $request, FireSosAlert $fireSosAlert): JsonResponse
+    {
+        $admin = $this->administrator($request);
+        $alert = DB::transaction(function () use ($fireSosAlert, $admin) {
+            $locked = FireSosAlert::query()->lockForUpdate()->findOrFail($fireSosAlert->id);
+            abort_if(
+                in_array($locked->status, [FireSosAlert::CLOSED, FireSosAlert::REJECTED], true)
+                    || $locked->report_id !== null,
+                409,
+                'A completed or already forwarded SOS cannot be released.'
+            );
+            $this->requireClaimOwner($locked, $admin);
+            $locked->claimed_by = null;
+            $locked->claimed_at = null;
+            $locked->save();
+
+            return $locked;
+        });
+
+        return response()->json(['alert' => $alert->load('claimant:id,name,role')]);
+    }
+
+    private function requireClaimOwner(FireSosAlert $alert, User $admin): void
+    {
+        abort_if(
+            $alert->claimed_by === null,
+            409,
+            'Claim this Fire SOS first before taking action.'
+        );
+        abort_if(
+            (string) $alert->claimed_by !== (string) $admin->id,
+            409,
+            'This Fire SOS is claimed by another BFP administrator.'
+        );
     }
 
     /**
@@ -322,6 +393,7 @@ class FireSosController extends Controller
 
         $result = DB::transaction(function () use ($request, $fireSosAlert, $actor) {
             $alert = FireSosAlert::query()->lockForUpdate()->findOrFail($fireSosAlert->id);
+            $this->requireClaimOwner($alert, $actor);
             if ($alert->report_id) {
                 return [Report::query()->findOrFail($alert->report_id), false];
             }
@@ -392,6 +464,7 @@ class FireSosController extends Controller
 
         $changed = DB::transaction(function () use ($fireSosAlert, $admin, $data) {
             $alert = FireSosAlert::query()->lockForUpdate()->findOrFail($fireSosAlert->id);
+            $this->requireClaimOwner($alert, $admin);
 
             if (in_array($alert->status, [FireSosAlert::CLOSED, FireSosAlert::REJECTED], true)) {
                 abort(409, 'This Fire SOS has already been closed.');
