@@ -582,6 +582,32 @@
                 </div>
               </div>
 
+              <section class="sos-access-card" aria-label="Fire SOS after logout">
+                <div class="sos-access-heading">
+                  <span class="section-icon tone-red"><ShieldAlert :size="21" /></span>
+                  <div><span class="eyebrow">{{ t("settings.sosEyebrow") }}</span><h3>{{ t("settings.sosTitle") }}</h3><p>{{ t("settings.sosHelp") }}</p></div>
+                  <span class="sos-access-state" :class="{ enabled: hasCurrentSosPass }">{{ hasCurrentSosPass ? t("settings.sosEnabled") : t("settings.sosDisabled") }}</span>
+                </div>
+                <div class="sos-access-details">
+                  <p><ShieldCheck :size="17" /> {{ t("settings.sosSecurity") }}</p>
+                  <p><LockKeyhole :size="17" /> {{ t("settings.sosTrusted") }}</p>
+                </div>
+                <div class="sos-access-prerequisites">
+                  <div><CheckCircle2 v-if="sosSetup?.profile_complete" :size="16" class="prerequisite-ok" /><CircleAlert v-else :size="16" /> <span>{{ t("settings.sosProfileRequirement") }}</span></div>
+                  <div><CheckCircle2 v-if="sosSetup?.default_location" :size="16" class="prerequisite-ok" /><CircleAlert v-else :size="16" /> <span>{{ t("settings.sosLocationRequirement") }}</span></div>
+                  <p v-if="sosSetupError" role="alert" class="sos-access-error">{{ sosSetupError }}</p>
+                </div>
+                <div class="sos-access-actions">
+                  <button v-if="!hasCurrentSosPass" type="button" class="primary-btn" :disabled="sosDeviceBusy || sosSetupLoading || !sosSetup?.profile_complete || !sosSetup?.default_location" @click="enableSosDevice">
+                    <ShieldCheck :size="17" /> {{ sosDeviceBusy ? t("settings.sosEnabling") : t("settings.sosEnable") }}
+                  </button>
+                  <button v-else type="button" class="secondary-btn" :disabled="sosDeviceBusy" @click="disableSosDevice">
+                    <ShieldAlert :size="17" /> {{ sosDeviceBusy ? t("settings.sosDisabling") : t("settings.sosDisable") }}
+                  </button>
+                  <button type="button" class="secondary-btn" :disabled="sosSetupLoading" @click="loadSosSetup"><RefreshCw :size="16" /> {{ t("settings.sosRecheck") }}</button>
+                </div>
+                <p v-if="sosDeviceNotice" role="status" class="sos-access-feedback">{{ sosDeviceNotice }}</p>
+              </section>
               <div class="security-grid">
                 <RouterLink
                   to="/citizen/login-history"
@@ -843,6 +869,7 @@ import {
   BellRing,
   ChevronRight,
   CircleAlert,
+  CheckCircle2,
   CircleDot,
   CloudCog,
   Clock3,
@@ -889,10 +916,32 @@ import {
   updateMySettings,
 } from "../services/settings";
 import "../styles/bfpTypography.css";
+import { useAuth } from "../composables/useAuth";
+import { fetchFireSosSetup } from "../services/fireSos";
+import { getSosDevicePass, enableSosOnDevice, disableSosOnDevice, SOS_DEVICE_CHANGED } from "../services/fireSosDevice";
 
 const messages = {
   en: {
     "settings.pageTitle": "Settings",
+    "settings.sosEyebrow": "TRUSTED DEVICE",
+    "settings.sosTitle": "Fire SOS after logout",
+    "settings.sosHelp": "Keep Fire SOS available on this personal browser even when you sign out.",
+    "settings.sosEnabled": "Enabled on this browser",
+    "settings.sosDisabled": "Not enabled",
+    "settings.sosSecurity": "Your profile and default SOS location remain on the server. No password is stored for this feature.",
+    "settings.sosTrusted": "Anyone using this browser can submit an SOS under your account for up to 30 days. Enable only on a trusted device.",
+    "settings.sosProfileRequirement": "Citizen profile must be complete (name, email, phone and address).",
+    "settings.sosLocationRequirement": "A default Fire SOS location must already be saved.",
+    "settings.sosEnable": "Enable Fire SOS after logout",
+    "settings.sosDisable": "Disable on this browser",
+    "settings.sosEnabling": "Enabling...",
+    "settings.sosDisabling": "Disabling...",
+    "settings.sosRecheck": "Recheck requirements",
+    "settings.sosEnableSuccess": "This browser can now use Fire SOS after logout for up to 30 days.",
+    "settings.sosDisableSuccess": "Fire SOS device access revoked.",
+    "settings.sosLoadError": "Could not check Fire SOS requirements.",
+    "settings.sosActionError": "Could not enable Fire SOS on this browser.",
+    "settings.sosRevokeError": "Server revocation could not be confirmed. Retry disabling when connected.",
     "settings.unsaved": "Unsaved",
     "settings.saving": "Saving...",
     "settings.save": "Save",
@@ -1085,6 +1134,25 @@ const messages = {
   },
 
   fil: {
+    "settings.sosEyebrow": "PINAGKAKATIWALAANG DEVICE",
+    "settings.sosTitle": "Fire SOS kahit naka-log out",
+    "settings.sosHelp": "Gamitin pa rin ang Fire SOS sa personal na browser kahit naka-log out.",
+    "settings.sosEnabled": "Naka-enable sa browser",
+    "settings.sosDisabled": "Hindi naka-enable",
+    "settings.sosSecurity": "Nananatili sa server ang profile at default SOS location. Walang password na naka-save para rito.",
+    "settings.sosTrusted": "Maaaring makapagpadala ng SOS ang sinumang gumagamit ng browser na ito sa ilalim ng iyong account hanggang 30 araw. Gamitin lamang sa personal na device.",
+    "settings.sosProfileRequirement": "Kumpleto dapat ang profile (pangalan, email, telepono at address).",
+    "settings.sosLocationRequirement": "Dapat naka-save na ang default Fire SOS location.",
+    "settings.sosEnable": "I-enable ang Fire SOS kahit naka-log out",
+    "settings.sosDisable": "I-disable sa browser na ito",
+    "settings.sosEnabling": "Ine-enable...",
+    "settings.sosDisabling": "Dini-disable...",
+    "settings.sosRecheck": "Suriin muli",
+    "settings.sosEnableSuccess": "Maaari nang gamitin ang Fire SOS sa browser na ito kahit naka-log out hanggang 30 araw.",
+    "settings.sosDisableSuccess": "Binawi na ang Fire SOS device access.",
+    "settings.sosLoadError": "Hindi masuri ang Fire SOS requirements.",
+    "settings.sosActionError": "Hindi ma-enable ang Fire SOS sa browser na ito.",
+    "settings.sosRevokeError": "Hindi makumpirma ang pag-disable sa server. Subukan muli kapag may koneksyon.",
     "settings.pageTitle": "Mga Setting",
     "settings.unsaved": "Hindi pa naka-save",
     "settings.saving": "Sine-save...",
@@ -1285,6 +1353,48 @@ const { theme, toggleTheme, compactLayout, reducedMotion, applyPreferences } =
   useTheme();
 
 const { t, locale } = useI18n(messages);
+const { user: authenticatedUser } = useAuth();
+const sosSetup = ref(null);
+const sosSetupLoading = ref(false);
+const sosSetupError = ref("");
+const sosDeviceBusy = ref(false);
+const sosDeviceNotice = ref("");
+const currentSosPass = ref(getSosDevicePass());
+const hasCurrentSosPass = computed(() => {
+  const pass = currentSosPass.value;
+  return Boolean(pass) && String(pass.user_id) === String(authenticatedUser.value?.id);
+});
+function syncSosDevicePass() { currentSosPass.value = getSosDevicePass(); }
+async function loadSosSetup() {
+  sosSetupLoading.value = true;
+  sosSetupError.value = "";
+  try { sosSetup.value = await fetchFireSosSetup(); }
+  catch (error) { sosSetup.value = null; sosSetupError.value = apiError(error, t("settings.sosLoadError")); }
+  finally { sosSetupLoading.value = false; }
+}
+async function enableSosDevice() {
+  if (!sosSetup.value?.profile_complete || !sosSetup.value?.default_location) return;
+  sosDeviceBusy.value = true;
+  sosDeviceNotice.value = "";
+  try {
+    await enableSosOnDevice();
+    syncSosDevicePass();
+    sosDeviceNotice.value = t("settings.sosEnableSuccess");
+  } catch (error) {
+    sosDeviceNotice.value = apiError(error, t("settings.sosActionError"));
+  } finally { sosDeviceBusy.value = false; }
+}
+async function disableSosDevice() {
+  sosDeviceBusy.value = true;
+  sosDeviceNotice.value = "";
+  try {
+    await disableSosOnDevice();
+    syncSosDevicePass();
+    sosDeviceNotice.value = t("settings.sosDisableSuccess");
+  } catch (error) {
+    sosDeviceNotice.value = apiError(error, t("settings.sosRevokeError"));
+  } finally { sosDeviceBusy.value = false; }
+}
 
 const settings = reactive({
   theme: "light",
@@ -1803,7 +1913,12 @@ function formatDate(value) {
   return `${datePart}, ${timePart}`;
 }
 
-onMounted(loadSettings);
+onMounted(() => {
+  void loadSettings();
+  void loadSosSetup();
+  window.addEventListener(SOS_DEVICE_CHANGED, syncSosDevicePass);
+});
+onBeforeUnmount(() => window.removeEventListener(SOS_DEVICE_CHANGED, syncSosDevicePass));
 
 onBeforeUnmount(() => {
   if (settingsLoaded.value && settingsDirty.value) {
@@ -1813,6 +1928,24 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.sos-access-card{display:grid;gap:.8rem;margin-top:1rem;padding:1rem;border:1px solid var(--border-light);border-radius:.9rem;background:var(--bg-primary)}
+.sos-access-heading{display:flex;align-items:flex-start;gap:.7rem;flex-wrap:wrap}
+.sos-access-heading>div{flex:1;min-width:180px}
+.sos-access-heading h3{font-size:var(--bfp-font-section,1rem);margin:.15rem 0}
+.sos-access-heading p,.sos-access-details p{margin:0;color:var(--text-secondary);font-size:var(--bfp-font-secondary,.79rem);line-height:1.55}
+.sos-access-state{display:inline-flex;align-items:center;border-radius:999px;padding:.3rem .6rem;border:1px solid var(--border-light);font-size:.72rem;font-weight:800;color:var(--text-secondary)}
+.sos-access-state.enabled{color:#15803d;background:rgba(22,163,74,.08);border-color:rgba(22,163,74,.25)}
+.sos-access-details{display:grid;gap:.5rem}
+.sos-access-details p,.sos-access-prerequisites>div{display:flex;align-items:flex-start;gap:.5rem}
+.sos-access-details svg,.sos-access-prerequisites svg{flex:none;margin-top:.1rem;color:#d97706}
+.sos-access-prerequisites{display:grid;gap:.45rem;padding:.75rem;border:1px solid var(--border-light);border-radius:.75rem;background:var(--bg-secondary);font-size:.78rem}
+.sos-access-prerequisites .prerequisite-ok{color:#16a34a}
+.sos-access-error{color:#dc2626;margin:0;overflow-wrap:anywhere}
+.sos-access-actions{display:flex;flex-wrap:wrap;gap:.6rem}
+.sos-access-actions button{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:2.55rem}
+.sos-access-feedback{margin:0;color:var(--text-secondary);font-size:.78rem;line-height:1.5;overflow-wrap:anywhere}
+@media(max-width:580px){.sos-access-actions{display:grid;grid-template-columns:1fr}.sos-access-heading{gap:.5rem}}
+
 .settings-page {
   display: flex;
   flex-direction: column;
