@@ -204,6 +204,7 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer); unsubscribe?.(); });
 .map-dialog-meta span{font-size:.68rem;color:var(--text-secondary)}
 .map-dialog-meta p{margin:.12rem 0;overflow-wrap:anywhere;font-size:.85rem;font-weight:700}
 .map-dialog :deep(.incident-map-shell){height:clamp(260px,42dvh,450px);border:1px solid var(--border-light);border-radius:.8rem;overflow:hidden}
+.map-dialog :deep(.incident-map-canvas),.map-dialog :deep(.incident-map-skeleton){height:100%}
 .map-coordinates{font-size:.73rem;color:var(--text-secondary);margin:0;text-align:right}
 .actions{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
 .actions .primary-action{color:#fff;background:#c62828;border-color:#c62828}
