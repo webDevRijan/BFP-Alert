@@ -98,6 +98,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/emergency-alerts/{fireSosAlert}/status', [FireSosController::class, 'changeStatus']);
     });
 
+    // Only provincial verification staff may bridge SOS into normal report review.
+    Route::post('/admin/emergency-alerts/{fireSosAlert}/queue-for-verification', [FireSosController::class, 'queueForVerification'])
+        ->middleware('role:provincial_operations_admin,provincial_bfp_administrator')
+        ->middleware('throttle:10,1');
+
     // Citizen report submission, drafts, tracking, and verified incident viewing.
     Route::middleware('role:citizen')->group(function () {
         Route::get('/citizen/dashboard', [CitizenReportController::class, 'dashboard']);
