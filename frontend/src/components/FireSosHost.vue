@@ -53,6 +53,12 @@
             <router-link v-if="isCitizen" to="/citizen/profile" @click="closePanel">Open profile</router-link><router-link v-else to="/login" @click="closePanel">Sign in</router-link>
           </div>
           <template v-else>
+            <div v-if="activeAlert" class="sos-notice" role="status">
+              Your Fire SOS alert <strong>{{ activeAlert.reference_number }}</strong> is already recorded
+              ({{ activeAlert.status === "acknowledged" ? "acknowledged" : "awaiting BFP review" }}).
+              You cannot send a duplicate until BFP closes or rejects it. For immediate help, call 911.
+              <button type="button" class="sos-alt" :disabled="loading" @click="loadSetup">Refresh alert status</button>
+            </div>
             <div v-if="!defaultLocation" class="sos-notice">Save your default SOS location first. This will be available every time you open Fire SOS.</div>
             <div class="sos-section-label"><MapPinned :size="15" /> FIRE LOCATION</div>
             <div v-if="defaultLocation" class="sos-choice">
@@ -88,7 +94,7 @@
               <button
                 class="sos-hold"
                 type="button"
-                :disabled="sending || (choice === 'new' && !validLocation)"
+                :disabled="sending || Boolean(activeAlert) || (choice === 'new' && !validLocation)"
                 :style="{ '--sos-progress': `${holdProgress}%` }"
                 @pointerdown="startHold"
                 @pointerup="stopHold"
@@ -100,9 +106,9 @@
                 @keydown.enter.prevent="startKeyboardHold"
                 @keyup.enter.prevent="stopHold"
               >
-                <Siren :size="18" /> {{ sending ? "Sending..." : "Hold 2 seconds to send Fire SOS" }}
+                <Siren :size="18" /> {{ sending ? "Sending..." : activeAlert ? "Fire SOS already active" : "Hold 2 seconds to send Fire SOS" }}
               </button>
-              <button class="sos-alt" type="button" :disabled="sending || (choice === 'new' && !validLocation)" @click="confirmOpen = true">
+              <button class="sos-alt" type="button" :disabled="sending || Boolean(activeAlert) || (choice === 'new' && !validLocation)" @click="confirmOpen = true">
                 Can’t hold? Tap to confirm instead
               </button>
             </template>
@@ -250,6 +256,7 @@ const error = ref("");
 const profileComplete = ref(false);
 const missingFields = ref([]);
 const defaultLocation = ref(null);
+const activeAlert = ref(null);
 const locationAddress = ref("");
 const mapLocation = ref({ lat: null, lng: null });
 const choice = ref("default");
@@ -279,6 +286,7 @@ async function loadSetup() {
     profileComplete.value = info.profile_complete;
     missingFields.value = info.missing_profile_fields || [];
     defaultLocation.value = info.default_location;
+    activeAlert.value = info.active_alert || null;
     introDismissed.value = info.intro_dismissed;
     if (info.default_location) {
       choice.value = "default";
@@ -307,6 +315,7 @@ watch(() => [isCitizen.value, user.value?.id], async ([active]) => {
     guestOpen.value = false;
     successOpen.value = false;
     defaultLocation.value = null;
+    activeAlert.value = null;
     deviceIdentity.value = { name: "", phone: "" };
     cancelHold();
     return;
@@ -397,7 +406,7 @@ function stopHold() { cancelHold(); }
 
 function startHold(event) {
   if (event.button !== undefined && event.button !== 0) return;
-  if (sending.value || holdTimer || !profileComplete.value || setupError.value) return;
+  if (sending.value || activeAlert.value || holdTimer || !profileComplete.value || setupError.value) return;
   if (choice.value === "new" && !validLocation.value) return;
   holdStarted = Date.now();
   holdProgress.value = 0;
@@ -418,7 +427,7 @@ async function confirmAndSend() {
   await send();
 }
 async function send() {
-  if (sending.value || !defaultLocation.value || !profileComplete.value || setupError.value) return;
+  if (sending.value || activeAlert.value || !defaultLocation.value || !profileComplete.value || setupError.value) return;
   sending.value = true;
   error.value = "";
   if (!requestId) requestId = globalThis.crypto?.randomUUID?.();
@@ -440,10 +449,22 @@ async function send() {
     };
     const response = isCitizen.value ? await submitFireSos(payload) : await sendDeviceSos(payload);
     lastReference.value = response.alert?.reference_number || "Received";
+    activeAlert.value = response.alert ? {
+      reference_number: response.alert.reference_number,
+      status: response.alert.status,
+      created_at: response.alert.created_at,
+    } : null;
     closePanel();
     successOpen.value = true;
   } catch (e) {
-    error.value = e?.response?.data?.message || "Could not confirm delivery. Check your recent alerts before retrying.";
+    if (e?.response?.status === 409) {
+      error.value = "A Fire SOS alert is already active for this citizen. Checking its status now.";
+      await loadSetup();
+    } else if (e?.response?.status === 429) {
+      error.value = "Too many SOS attempts. Please do not retry repeatedly. Check your active alert, or call 911 for immediate assistance.";
+    } else {
+      error.value = e?.response?.data?.message || "Could not confirm delivery. Check your recent alerts before retrying.";
+    }
   } finally {
     sending.value = false;
   }
