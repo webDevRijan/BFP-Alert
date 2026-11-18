@@ -218,10 +218,10 @@ class FireSosController extends Controller
         $actor = $this->administrator($request);
         abort_unless($actor->canVerifyReports(), 403);
 
-        $report = DB::transaction(function () use ($request, $fireSosAlert) {
+        $result = DB::transaction(function () use ($request, $fireSosAlert, $actor) {
             $alert = FireSosAlert::query()->lockForUpdate()->findOrFail($fireSosAlert->id);
             if ($alert->report_id) {
-                return Report::query()->findOrFail($alert->report_id);
+                return [Report::query()->findOrFail($alert->report_id), false];
             }
             abort_if(
                 in_array($alert->status, [FireSosAlert::REJECTED, FireSosAlert::CLOSED], true),
@@ -247,15 +247,17 @@ class FireSosController extends Controller
                 ],
                 $alert->citizen,
                 false,
-                null
+                $actor
             );
 
             $alert->report_id = $report->id;
             $alert->save();
-            return $report;
+            return [$report, true];
         });
 
-        $this->audit->audit(
+        [$report, $created] = $result;
+
+        if ($created) $this->audit->audit(
             $request,
             scope: 'reporting',
             action: 'fire_sos_queued_for_verification',
