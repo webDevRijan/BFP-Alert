@@ -179,6 +179,11 @@ class FireSosFeatureTest extends TestCase
 
     public function test_citizen_enables_device_access_and_submits_after_logout_without_full_auth(): void
     {
+        // This test covers authorization and the SOS workflow, not throttling.
+        // Shared rate-limiter state from other feature tests can cause false 429s.
+        // Route-level production throttling remains enabled and unchanged.
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+
         $citizen = $this->citizen();
         Sanctum::actingAs($citizen);
 
