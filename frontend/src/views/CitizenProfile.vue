@@ -1046,7 +1046,7 @@ async function disableSosDevice() {
     await disableSosOnDevice();
     sosDeviceNotice.value = "SOS access disabled on this browser.";
   } catch (e) {
-    sosDeviceNotice.value = e?.response?.data?.message || "Server revocation could not be confirmed; local access was cleared.";
+    sosDeviceNotice.value = e?.response?.data?.message || "Server revocation was not confirmed. Retry disabling when connected.";
   } finally { currentSosPass.value = getSosDevicePass(); sosDeviceBusy.value = false; }
 }
 const changingPassword = ref(false);
