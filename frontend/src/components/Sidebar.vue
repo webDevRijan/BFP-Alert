@@ -825,6 +825,10 @@ function handleNotificationsChanged() {
   scheduleBadgeRefresh(["notifications", "sos"]);
 }
 
+function handleSosChanged() {
+  scheduleBadgeRefresh("sos");
+}
+
 function handleWindowFocus() {
   // Reverb is the primary live-update path. Focus only repairs values that have
   // become stale while the tab was inactive; it does not force another request
@@ -888,6 +892,7 @@ onMounted(() => {
     handleNotificationsChanged,
   );
   window.addEventListener("focus", handleWindowFocus);
+  window.addEventListener("bfp-alert:sos-alerts-changed", handleSosChanged);
 
   // Reverb is primary. This slow sync is only a recovery path for a missed
   // websocket event, temporary disconnect, or background-tab suspension.
@@ -913,6 +918,7 @@ onBeforeUnmount(() => {
     handleNotificationsChanged,
   );
   window.removeEventListener("focus", handleWindowFocus);
+  window.removeEventListener("bfp-alert:sos-alerts-changed", handleSosChanged);
 
   unsubscribeOperations?.();
   unsubscribeUserNotifications?.();
