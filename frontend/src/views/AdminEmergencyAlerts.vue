@@ -40,7 +40,7 @@
             </div>
             <div v-if="alert.note" class="alert-note"><MessageSquareText :size="16" /><span>{{ alert.note }}</span></div>
             <div class="record-footer">
-              <a :href="mapLink(alert)" target="_blank" rel="noopener noreferrer" class="map-action"><ExternalLink :size="15" /> View map location</a>
+              <button type="button" class="map-action" @click="openMap(alert)"><MapPinned :size="15" /> View on system map</button>
               <div class="actions">
                 <button v-if="alert.status === 'new'" class="primary-action" type="button" :disabled="busyId === alert.id" @click="change(alert, 'acknowledged')"><CheckCircle2 :size="16" /> Acknowledge</button>
                 <button v-if="['new', 'acknowledged'].includes(alert.status)" type="button" :disabled="busyId === alert.id" @click="change(alert, 'closed')"><Check :size="16" /> Close</button>
@@ -50,15 +50,32 @@
           </article>
         </div>
       </main>
+      <Modal :is-open="Boolean(mapAlert)" :title="mapAlert ? 'Fire SOS · ' + mapAlert.reference_number : 'Fire SOS location'" :scroll-body="true" @close="mapAlert = null">
+        <div v-if="mapAlert" class="map-dialog">
+          <div class="map-dialog-note"><ShieldAlert :size="17" /><span>Reported location only. This alert is unverified and its pin may need confirmation.</span></div>
+          <div class="map-dialog-meta"><MapPin :size="17" /><div><span>Reported fire location</span><p>{{ mapAlert.address }}</p></div></div>
+          <IncidentMap
+            :key="mapAlert.id"
+            :incidents="[mapIncident]"
+            :center="{ lat: Number(mapAlert.latitude), lng: Number(mapAlert.longitude) }"
+            :zoom="16"
+            :show-legend="false"
+            :show-popup-action="false"
+          />
+          <p class="map-coordinates">{{ Number(mapAlert.latitude).toFixed(6) }}, {{ Number(mapAlert.longitude).toFixed(6) }}</p>
+        </div>
+      </Modal>
     </section>
   </AdminLayout>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { BellRing, Check, CheckCircle2, ClipboardCheck, ExternalLink, Flame, ListChecks, MapPin, MessageSquareText, RefreshCw, ShieldAlert, Siren, UserRound, XCircle } from "lucide-vue-next";
+import { BellRing, Check, CheckCircle2, ClipboardCheck, Flame, ListChecks, MapPin, MapPinned, MessageSquareText, RefreshCw, ShieldAlert, Siren, UserRound, XCircle } from "lucide-vue-next";
 import AdminLayout from "../layouts/AdminLayout.vue";
 import PageHeaderBar from "../components/PageHeaderBar.vue";
+import IncidentMap from "../components/IncidentMap.vue";
+import Modal from "../components/Modal.vue";
 import { useTheme } from "../composables/useTheme";
 import { fetchEmergencyAlerts, updateEmergencyAlert } from "../services/fireSos";
 import { subscribeUser } from "../realtime/echo";
@@ -70,6 +87,22 @@ const alerts = ref([]);
 const loading = ref(true);
 const error = ref("");
 const busyId = ref(null);
+const mapAlert = ref(null);
+const mapIncident = computed(() => {
+  const alert = mapAlert.value;
+  return alert ? {
+    id: 'sos-' + alert.id,
+    title: 'Unverified Fire SOS',
+    reference_number: alert.reference_number,
+    address: alert.address,
+    latitude: Number(alert.latitude),
+    longitude: Number(alert.longitude),
+    status: 'pending',
+    priority: 'critical',
+    created_at: alert.created_at,
+  } : null;
+});
+function openMap(alert) { mapAlert.value = alert; }
 const newCount = computed(() => alerts.value.filter((a) => a.status === "new").length);
 const acknowledgedCount = computed(() => alerts.value.filter((a) => a.status === "acknowledged").length);
 let timer = null;
@@ -77,9 +110,6 @@ let unsubscribe = null;
 
 function formatDate(value) { return value ? new Date(value).toLocaleString() : ""; }
 function statusLabel(status) { return ({ new: "Needs review", acknowledged: "Acknowledged", closed: "Closed", rejected: "Invalid" })[status] || status; }
-function mapLink(alert) {
-  return `https://www.openstreetmap.org/?mlat=${encodeURIComponent(alert.latitude)}&mlon=${encodeURIComponent(alert.longitude)}#map=17/${encodeURIComponent(alert.latitude)}/${encodeURIComponent(alert.longitude)}`;
-}
 async function loadAlerts() {
   loading.value = true;
   error.value = "";
@@ -144,7 +174,17 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer); unsubscribe?.(); });
 .alert-note{display:flex;align-items:flex-start;gap:.5rem;padding:.75rem;border-radius:.7rem;background:rgba(220,38,38,.05);font-size:.78rem;line-height:1.5;overflow-wrap:anywhere}
 .alert-note svg{flex:none;color:#dc2626}
 .record-footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.8rem}
-.map-action{color:#dc2626}
+.map-action{color:#dc2626;border:1px solid var(--border-light);background:var(--bg-primary);cursor:pointer}
+.map-action:hover{border-color:rgba(220,38,38,.36)}
+.map-dialog{display:grid;gap:.85rem;min-width:0}
+.map-dialog-note{display:flex;align-items:flex-start;gap:.55rem;padding:.7rem;border:1px solid rgba(217,119,6,.25);border-radius:.75rem;background:rgba(245,158,11,.06);font-size:.78rem;line-height:1.5}
+.map-dialog-note svg{color:#d97706;flex:none}
+.map-dialog-meta{display:flex;gap:.5rem;align-items:flex-start}
+.map-dialog-meta>svg{flex:none;color:#dc2626}
+.map-dialog-meta span{font-size:.68rem;color:var(--text-secondary)}
+.map-dialog-meta p{margin:.12rem 0;overflow-wrap:anywhere;font-size:.85rem;font-weight:700}
+.map-dialog :deep(.incident-map-shell){height:clamp(260px,42dvh,450px);border:1px solid var(--border-light);border-radius:.8rem;overflow:hidden}
+.map-coordinates{font-size:.73rem;color:var(--text-secondary);margin:0;text-align:right}
 .actions{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
 .actions .primary-action{color:#fff;background:#c62828;border-color:#c62828}
 .actions .primary-action:hover{background:#ab1d1d}
