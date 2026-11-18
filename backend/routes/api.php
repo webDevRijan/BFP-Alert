@@ -12,6 +12,7 @@ use App\Http\Controllers\ChatbotController;
 use App\Http\Controllers\CitizenReportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DispatchController;
+use App\Http\Controllers\FireSosController;
 use App\Http\Controllers\IncidentController;
 use App\Http\Controllers\IncidentRecordsController;
 use App\Http\Controllers\LogController;
@@ -44,6 +45,12 @@ Route::get('/announcements', [AnnouncementController::class, 'index']);
 Route::post('/reports', [PublicReportController::class, 'store'])->middleware('throttle:5,10');
 Route::get('/public/incidents', [PublicReportController::class, 'incidents']);
 Route::get('/public/incidents/{incident}', [PublicReportController::class, 'showIncident']);
+
+// Explicitly enabled, limited-scope Fire SOS pass for a trusted browser.
+// Never accepts a normal login token as device authentication.
+Route::get('/public/fire-sos/device/setup', [FireSosController::class, 'deviceSetup'])->middleware('throttle:30,1');
+Route::post('/public/fire-sos/device/send', [FireSosController::class, 'deviceStore'])->middleware('throttle:3,10');
+Route::delete('/public/fire-sos/device', [FireSosController::class, 'revokeDevice'])->middleware('throttle:10,1');
 
 Route::middleware('auth:sanctum')->group(function () {
     // Account routes available to every registered role.
@@ -83,6 +90,27 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/settings/account-deletion-request', [UserSettingsController::class, 'requestDeletion']);
         Route::delete('/settings/account-deletion-request', [UserSettingsController::class, 'cancelDeletion']);
     });
+
+    // Fire SOS is separate from the detailed report verification workflow.
+    Route::middleware('role:citizen')->group(function () {
+        Route::get('/citizen/fire-sos/setup', [FireSosController::class, 'setup']);
+        Route::put('/citizen/fire-sos/setup', [FireSosController::class, 'saveSetup']);
+        Route::post('/citizen/fire-sos/device', [FireSosController::class, 'enrollDevice'])->middleware('throttle:5,10');
+        Route::get('/citizen/fire-sos', [FireSosController::class, 'mine']);
+        Route::post('/citizen/fire-sos', [FireSosController::class, 'store'])->middleware('throttle:10,10');
+    });
+
+    Route::prefix('admin')->middleware('role:municipal_bfp_administrator,provincial_operations_admin,provincial_bfp_administrator')->group(function () {
+        Route::get('/emergency-alerts', [FireSosController::class, 'index']);
+        Route::post('/emergency-alerts/{fireSosAlert}/claim', [FireSosController::class, 'claim'])->middleware('throttle:15,1');
+        Route::post('/emergency-alerts/{fireSosAlert}/release-claim', [FireSosController::class, 'releaseClaim'])->middleware('throttle:15,1');
+        Route::patch('/emergency-alerts/{fireSosAlert}/status', [FireSosController::class, 'changeStatus']);
+    });
+
+    // Only provincial verification staff may bridge SOS into normal report review.
+    Route::post('/admin/emergency-alerts/{fireSosAlert}/queue-for-verification', [FireSosController::class, 'queueForVerification'])
+        ->middleware('role:provincial_operations_admin,provincial_bfp_administrator')
+        ->middleware('throttle:10,1');
 
     // Citizen report submission, drafts, tracking, and verified incident viewing.
     Route::middleware('role:citizen')->group(function () {

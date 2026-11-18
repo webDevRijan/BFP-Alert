@@ -52,6 +52,8 @@ return [
 
                 // Operational BFP notifications
                 'report.new_for_review' => null,
+                // Fire SOS reaches BFP admins via in-app notifications and opted-in push.
+                'sos.fire_alert' => null,
 
                 // Other notification categories
                 'report_status' => 'report_status_notifications',

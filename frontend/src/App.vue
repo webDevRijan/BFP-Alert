@@ -3,6 +3,7 @@
     <RouterView />
     <ChatBot v-if="showChatBot" />
     <PushNotificationHost />
+    <FireSosHost />
     <ConnectivityIndicator />
   </div>
 </template>
@@ -12,6 +13,7 @@ import { computed, onMounted } from "vue";
 import { RouterView, useRoute } from "vue-router";
 import ChatBot from "./components/ChatBot.vue";
 import PushNotificationHost from "./components/PushNotificationHost.vue";
+import FireSosHost from "./components/FireSosHost.vue";
 import ConnectivityIndicator from "./components/ConnectivityIndicator.vue";
 import { useSessionTimeout } from "./composables/useSessionTimeout";
 import { useTheme } from "./composables/useTheme";

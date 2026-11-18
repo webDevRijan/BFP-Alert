@@ -198,6 +198,13 @@ class AuthController extends Controller
             )
             ->delete();
 
+        // A password reset must also revoke SOS-only device capabilities;
+        // ordinary sign-out intentionally does not revoke an opted-in pass.
+        \App\Models\FireSosDeviceAccess::query()
+            ->where('user_id', $user->id)
+            ->whereNull('revoked_at')
+            ->update(['revoked_at' => now()]);
+
         $this->securityLogService->audit(
             $request,
             scope: 'security',
