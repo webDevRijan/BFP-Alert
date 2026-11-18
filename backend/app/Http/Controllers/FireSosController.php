@@ -124,6 +124,7 @@ class FireSosController extends Controller
 
         return response()->json([
             'token' => $token,
+            'user_id' => $user->id,
             'expires_at' => $pass->expires_at->toISOString(),
         ])->header('Cache-Control', 'no-store');
     }
