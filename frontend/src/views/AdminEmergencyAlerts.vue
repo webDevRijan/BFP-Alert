@@ -8,35 +8,44 @@
         :toggle-theme="toggleTheme"
       />
       <main class="emergency-main">
-        <div class="emergency-intro">
-          <div>
-            <h1><Siren :size="26" /> Emergency Fire Alerts</h1>
-            <p>High-priority, unverified citizen SOS requests. A notification is not confirmation that fire personnel have been dispatched.</p>
+        <section class="emergency-intro">
+          <div class="emergency-intro-main">
+            <span class="intro-icon"><Siren :size="25" /></span>
+            <div>
+              <span class="eyebrow">EMERGENCY OPERATIONS</span>
+              <h1>Fire SOS monitoring</h1>
+              <p>Review urgent citizen alerts separately from the standard report queue. Alerts remain unverified until assessed by BFP.</p>
+            </div>
           </div>
-          <button type="button" class="refresh" :disabled="loading" @click="loadAlerts"><RefreshCw :size="17" /> Refresh</button>
-        </div>
-        <div class="emergency-stats">
-          <article><span>New</span><strong>{{ newCount }}</strong></article>
-          <article><span>Acknowledged</span><strong>{{ acknowledgedCount }}</strong></article>
-          <article><span>Total shown</span><strong>{{ alerts.length }}</strong></article>
-        </div>
+          <button type="button" class="refresh" :disabled="loading" @click="loadAlerts"><RefreshCw :size="17" :class="{ spinning: loading }" /> Refresh</button>
+        </section>
+        <section class="emergency-stats" aria-label="Emergency alert summary">
+          <article><div class="stat-caption"><span class="stat-icon red"><BellRing :size="19" /></span><span>Needs attention</span></div><strong>{{ newCount }}</strong><small>New, unverified alerts</small></article>
+          <article><div class="stat-caption"><span class="stat-icon amber"><ClipboardCheck :size="19" /></span><span>Acknowledged</span></div><strong>{{ acknowledgedCount }}</strong><small>Being reviewed by BFP</small></article>
+          <article><div class="stat-caption"><span class="stat-icon blue"><ListChecks :size="19" /></span><span>All records</span></div><strong>{{ alerts.length }}</strong><small>Latest 100 alerts</small></article>
+        </section>
+        <div class="safety-note"><ShieldAlert :size="18" /><span>Prototype workflow: acknowledgement is not verification or confirmation of emergency dispatch.</span></div>
         <p v-if="error" role="alert" class="error">{{ error }}</p>
-        <p v-if="loading">Loading emergency alerts...</p>
-        <p v-else-if="alerts.length === 0">No Fire SOS alerts have been received.</p>
+        <p v-if="loading" class="empty-state"><RefreshCw :size="18" class="spinning" /> Loading emergency alerts...</p>
+        <div v-else-if="alerts.length === 0" class="empty-state"><CheckCircle2 :size="27" /><strong>No Fire SOS alerts yet</strong><span>New citizen alerts will appear in this dedicated queue.</span></div>
         <div v-else class="alert-list">
           <article v-for="alert in alerts" :key="alert.id" class="alert-card">
             <header>
-              <div><strong>{{ alert.reference_number }}</strong><small>{{ formatDate(alert.created_at) }}</small></div>
-              <span class="status" :class="alert.status">{{ alert.status }}</span>
+              <div class="record-heading"><span class="record-icon"><Flame :size="20" /></span><div><span class="eyebrow">FIRE SOS · {{ alert.location_choice === 'default' ? 'SAVED LOCATION' : 'OTHER LOCATION' }}</span><strong>{{ alert.reference_number }}</strong><small>{{ formatDate(alert.created_at) }}</small></div></div>
+              <span class="status" :class="alert.status"><span class="status-dot"></span>{{ statusLabel(alert.status) }}</span>
             </header>
-            <p><MapPin :size="15" /> {{ alert.address }}</p>
-            <p><UserRound :size="15" /> {{ alert.citizen?.name || "Registered citizen" }} · {{ alert.citizen?.phone || "No phone" }}</p>
-            <p v-if="alert.note">{{ alert.note }}</p>
-            <a :href="mapLink(alert)" target="_blank" rel="noopener noreferrer">View reported location on map</a>
-            <div class="actions">
-              <button v-if="alert.status === 'new'" type="button" :disabled="busyId === alert.id" @click="change(alert, 'acknowledged')">Acknowledge</button>
-              <button v-if="['new', 'acknowledged'].includes(alert.status)" type="button" :disabled="busyId === alert.id" @click="change(alert, 'closed')">Close</button>
-              <button v-if="['new', 'acknowledged'].includes(alert.status)" type="button" :disabled="busyId === alert.id" @click="change(alert, 'rejected')">Mark not valid</button>
+            <div class="alert-info">
+              <div class="alert-detail"><span><MapPin :size="16" /> Reported fire location</span><strong>{{ alert.address }}</strong></div>
+              <div class="alert-detail"><span><UserRound :size="16" /> Citizen reporter</span><strong>{{ alert.citizen?.name || "Registered citizen" }}</strong><small>{{ alert.citizen?.phone || "No phone provided" }}</small></div>
+            </div>
+            <div v-if="alert.note" class="alert-note"><MessageSquareText :size="16" /><span>{{ alert.note }}</span></div>
+            <div class="record-footer">
+              <a :href="mapLink(alert)" target="_blank" rel="noopener noreferrer" class="map-action"><ExternalLink :size="15" /> View map location</a>
+              <div class="actions">
+                <button v-if="alert.status === 'new'" class="primary-action" type="button" :disabled="busyId === alert.id" @click="change(alert, 'acknowledged')"><CheckCircle2 :size="16" /> Acknowledge</button>
+                <button v-if="['new', 'acknowledged'].includes(alert.status)" type="button" :disabled="busyId === alert.id" @click="change(alert, 'closed')"><Check :size="16" /> Close</button>
+                <button v-if="['new', 'acknowledged'].includes(alert.status)" type="button" :disabled="busyId === alert.id" @click="change(alert, 'rejected')"><XCircle :size="16" /> Invalid</button>
+              </div>
             </div>
           </article>
         </div>
@@ -47,7 +56,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { MapPin, RefreshCw, Siren, UserRound } from "lucide-vue-next";
+import { BellRing, Check, CheckCircle2, ClipboardCheck, ExternalLink, Flame, ListChecks, MapPin, MessageSquareText, RefreshCw, ShieldAlert, Siren, UserRound, XCircle } from "lucide-vue-next";
 import AdminLayout from "../layouts/AdminLayout.vue";
 import PageHeaderBar from "../components/PageHeaderBar.vue";
 import { useTheme } from "../composables/useTheme";
@@ -67,6 +76,7 @@ let timer = null;
 let unsubscribe = null;
 
 function formatDate(value) { return value ? new Date(value).toLocaleString() : ""; }
+function statusLabel(status) { return ({ new: "Needs review", acknowledged: "Acknowledged", closed: "Closed", rejected: "Invalid" })[status] || status; }
 function mapLink(alert) {
   return `https://www.openstreetmap.org/?mlat=${encodeURIComponent(alert.latitude)}&mlon=${encodeURIComponent(alert.longitude)}#map=17/${encodeURIComponent(alert.latitude)}/${encodeURIComponent(alert.longitude)}`;
 }
@@ -94,23 +104,55 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer); unsubscribe?.(); });
 </script>
 
 <style scoped>
-.emergency-page { min-height: 100vh; background: var(--bg-primary); color: var(--text-primary); }
-.emergency-main { padding: 24px; max-width: 1200px; margin: auto; }
-.emergency-intro { display: flex; justify-content: space-between; align-items: start; gap: 18px; }
-.emergency-intro h1 { display: flex; align-items: center; gap: 9px; margin: 0 0 10px; font-size: 1.55rem; }
-.emergency-intro p { margin: 0; color: var(--text-secondary); max-width: 720px; }
-.refresh, .actions button { background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: 9px; padding: 10px 12px; color: var(--text-primary); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
-.emergency-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 22px 0; }
-.emergency-stats article, .alert-card { background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: 13px; padding: 16px; }
-.emergency-stats span, .alert-card small { color: var(--text-secondary); display: block; }
-.emergency-stats strong { font-size: 1.6rem; }
-.alert-list { display: grid; gap: 12px; }
-.alert-card header { display: flex; justify-content: space-between; gap: 12px; }
-.alert-card p { display: flex; gap: 8px; align-items: center; }
-.alert-card a { color: #dc2626; }
-.status { text-transform: capitalize; background: var(--bg-primary); border-radius: 999px; padding: 5px 10px; }
-.status.new { color: #dc2626; font-weight: 800; }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
-.error { color: #dc2626; }
-@media (max-width: 640px) { .emergency-main { padding: 12px; } .emergency-stats { gap: 6px; } .emergency-stats article { padding: 10px; } }
+.emergency-page{min-height:100vh;background:var(--bg-primary);color:var(--text-primary);font-size:var(--bfp-font-body,.94rem)}
+.emergency-main{box-sizing:border-box;max-width:1180px;margin:auto;padding:1.4rem clamp(1rem,2.4vw,1.65rem) 2.5rem}
+.emergency-intro{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1.2rem;border:1px solid var(--border-light);border-radius:1rem;background:var(--bg-secondary);box-shadow:var(--shadow-sm)}
+.emergency-intro-main{display:flex;align-items:center;gap:.9rem;min-width:0}
+.intro-icon,.record-icon{display:grid;place-items:center;flex:none;border-radius:.85rem;width:3.2rem;height:3.2rem;color:#dc2626;background:rgba(220,38,38,.09)}
+.emergency-intro h1{font-size:var(--bfp-font-hero,1.4rem);margin:.2rem 0;font-weight:850}
+.emergency-intro p{margin:0;color:var(--text-secondary);font-size:var(--bfp-font-secondary,.82rem);line-height:1.55;max-width:680px}
+.eyebrow{color:#dc2626;font-size:var(--bfp-font-small,.69rem);font-weight:850;letter-spacing:.07em}
+.refresh,.actions button,.map-action{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;font:inherit;text-decoration:none;min-height:2.45rem;padding:.5rem .8rem;border-radius:.7rem;font-size:var(--bfp-font-label,.82rem);font-weight:800;cursor:pointer}
+.refresh,.actions button{border:1px solid var(--border-light);background:var(--bg-primary);color:var(--text-primary)}
+.refresh:hover,.actions button:hover{border-color:rgba(220,38,38,.4)}
+.refresh:disabled,.actions button:disabled{cursor:wait;opacity:.6}
+.emergency-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin:1rem 0}
+.emergency-stats article{padding:1.1rem;border:1px solid var(--border-light);border-radius:.95rem;background:var(--bg-secondary);box-shadow:var(--shadow-sm)}
+.stat-caption{display:flex;align-items:center;gap:.6rem;font-weight:800;font-size:var(--bfp-font-label,.8rem)}
+.stat-icon{display:grid;place-items:center;width:2.2rem;height:2.2rem;border-radius:.7rem;background:rgba(220,38,38,.08);color:#dc2626}
+.stat-icon.amber{background:rgba(217,119,6,.09);color:#d97706}.stat-icon.blue{background:rgba(37,99,235,.08);color:#2563eb}
+.emergency-stats strong{display:block;font-size:1.7rem;font-weight:900;margin:.4rem 0 .05rem}
+.emergency-stats small{color:var(--text-secondary);font-size:var(--bfp-font-meta,.71rem)}
+.safety-note{display:flex;gap:.55rem;align-items:center;border:1px solid rgba(217,119,6,.23);border-radius:.8rem;background:rgba(245,158,11,.055);padding:.76rem .85rem;color:var(--text-secondary);font-size:var(--bfp-font-secondary,.79rem);margin-bottom:1rem}
+.safety-note svg{color:#d97706;flex:none}
+.alert-list{display:grid;gap:.85rem}
+.alert-card{padding:1.15rem;background:var(--bg-secondary);border:1px solid var(--border-light);border-radius:1rem;box-shadow:var(--shadow-sm)}
+.alert-card header{display:flex;justify-content:space-between;align-items:flex-start;gap:.8rem;padding-bottom:.85rem;border-bottom:1px solid var(--border-light)}
+.record-heading{display:flex;align-items:center;gap:.7rem;min-width:0}
+.record-icon{width:2.75rem;height:2.75rem}
+.record-heading>div{display:grid;gap:.13rem;min-width:0}
+.record-heading strong{font-size:.87rem;overflow-wrap:anywhere}
+.record-heading small,.alert-detail small{color:var(--text-secondary);font-size:.72rem}
+.status{display:inline-flex;align-items:center;gap:.4rem;white-space:nowrap;background:var(--bg-primary);border:1px solid var(--border-light);border-radius:999px;font-size:.7rem;font-weight:800;padding:.4rem .65rem}
+.status-dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+.status.new{color:#dc2626}.status.acknowledged{color:#d97706}.status.closed{color:#16a34a}.status.rejected{color:var(--text-secondary)}
+.alert-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;margin:.9rem 0}
+.alert-detail{display:grid;align-content:start;gap:.24rem;border:1px solid var(--border-light);border-radius:.78rem;background:var(--bg-primary);padding:.8rem;min-width:0}
+.alert-detail>span{display:flex;align-items:center;gap:.4rem;color:var(--text-secondary);font-size:.72rem}
+.alert-detail>span svg{color:#dc2626}
+.alert-detail strong{font-size:.82rem;font-weight:800;overflow-wrap:anywhere;line-height:1.45}
+.alert-note{display:flex;align-items:flex-start;gap:.5rem;padding:.75rem;border-radius:.7rem;background:rgba(220,38,38,.05);font-size:.78rem;line-height:1.5;overflow-wrap:anywhere}
+.alert-note svg{flex:none;color:#dc2626}
+.record-footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.8rem}
+.map-action{color:#dc2626}
+.actions{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.actions .primary-action{color:#fff;background:#c62828;border-color:#c62828}
+.actions .primary-action:hover{background:#ab1d1d}
+.error{border:1px solid rgba(220,38,38,.25);background:rgba(220,38,38,.06);border-radius:.75rem;padding:.8rem;color:#dc2626}
+.empty-state{display:grid;justify-items:center;gap:.5rem;border:1px dashed var(--border-light);border-radius:1rem;padding:2rem 1rem;background:var(--bg-secondary);color:var(--text-secondary);text-align:center}
+.empty-state strong{color:var(--text-primary)}
+.spinning{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:720px){.emergency-intro{align-items:flex-start;flex-direction:column}.emergency-stats{gap:.45rem}.emergency-stats article{padding:.8rem}.stat-caption{font-size:.72rem}.alert-info{grid-template-columns:1fr}}
+@media(max-width:480px){.emergency-stats{grid-template-columns:1fr}.alert-card{padding:.9rem}.alert-card header{flex-wrap:wrap}.record-footer{align-items:stretch}.actions{width:100%}.actions button{flex:1}.refresh{width:100%}}
+@media(prefers-reduced-motion:reduce){.spinning{animation:none}}
 </style>
