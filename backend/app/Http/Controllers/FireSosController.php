@@ -294,6 +294,11 @@ class FireSosController extends Controller
             if (in_array($alert->status, [FireSosAlert::CLOSED, FireSosAlert::REJECTED], true)) {
                 abort(409, 'This Fire SOS has already been closed.');
             }
+            // After handoff, any rejection must go through the standard report
+            // verification process so the linked records cannot disagree.
+            if ($alert->report_id && $data['status'] === FireSosAlert::REJECTED) {
+                abort(409, 'This SOS is already linked to a report. Decide its validity in the report verification queue.');
+            }
             if ($alert->status === FireSosAlert::ACKNOWLEDGED
                 && $data['status'] === FireSosAlert::ACKNOWLEDGED) {
                 return [$alert, false];
