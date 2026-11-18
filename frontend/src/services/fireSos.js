@@ -1,7 +1,7 @@
 import api from "./api";
 
 export async function fetchFireSosSetup() {
-  const { data } = await api.get("/citizen/fire-sos/setup");
+  const { data } = await api.get("/citizen/fire-sos/setup", { timeout: 15000 });
   return data;
 }
 
