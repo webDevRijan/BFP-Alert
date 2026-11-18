@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\FireSosAlert;
+use App\Models\FireSosDeviceAccess;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Support\Roles;
@@ -174,6 +175,85 @@ class FireSosFeatureTest extends TestCase
         $this->postJson('/api/admin/emergency-alerts/'.$alert->id.'/queue-for-verification')
             ->assertStatus(409);
         $this->assertDatabaseCount('reports', 0);
+    }
+
+    public function test_citizen_enables_device_access_and_submits_after_logout_without_full_auth(): void
+    {
+        $citizen = $this->citizen();
+        Sanctum::actingAs($citizen);
+
+        // An SOS-specific pass must never be granted until the default is saved.
+        $this->postJson('/api/citizen/fire-sos/device')
+            ->assertUnprocessable()->assertJsonValidationErrors('default_location');
+        $this->saveDefault();
+
+        $enrollment = $this->postJson('/api/citizen/fire-sos/device')
+            ->assertOk()->assertJsonPath('user_id', $citizen->id)
+            ->json();
+        $token = $enrollment['token'];
+        $this->assertSame(64, strlen($token));
+        $this->assertDatabaseCount('fire_sos_device_accesses', 1);
+        $this->assertDatabaseMissing('fire_sos_device_accesses', ['token_hash' => $token]);
+
+        // This endpoint does not read Laravel's login token. Device pass only.
+        $this->getJson('/api/public/fire-sos/device/setup')->assertUnauthorized();
+        $this->getJson('/api/public/fire-sos/device/setup', [
+            'X-Fire-SOS-Device' => $token,
+        ])->assertOk()
+            ->assertJsonPath('profile_complete', true)
+            ->assertJsonPath('citizen.name', 'Demo Citizen')
+            ->assertJsonMissingPath('citizen.email');
+
+        $this->postJson('/api/public/fire-sos/device/send', [
+            'request_id' => (string) Str::uuid(),
+            'use_default' => true,
+        ], ['X-Fire-SOS-Device' => $token])
+            ->assertCreated()
+            ->assertJsonPath('alert.location_choice', 'default');
+        $this->assertDatabaseCount('fire_sos_alerts', 1);
+
+        $this->deleteJson('/api/public/fire-sos/device', [], [
+            'X-Fire-SOS-Device' => $token,
+        ])->assertOk();
+        $this->getJson('/api/public/fire-sos/device/setup', [
+            'X-Fire-SOS-Device' => $token,
+        ])->assertUnauthorized();
+    }
+
+    public function test_device_pass_expires_and_profile_changes_are_checked_by_server(): void
+    {
+        $citizen = $this->citizen();
+        Sanctum::actingAs($citizen);
+        $this->saveDefault();
+        $token = $this->postJson('/api/citizen/fire-sos/device')->assertOk()->json('token');
+
+        $citizen->update(['phone' => null]);
+        $this->postJson('/api/public/fire-sos/device/send', [
+            'request_id' => (string) Str::uuid(),
+            'use_default' => true,
+        ], ['X-Fire-SOS-Device' => $token])
+            ->assertUnprocessable()->assertJsonValidationErrors('profile');
+        $this->assertDatabaseCount('fire_sos_alerts', 0);
+
+        $citizen->update(['phone' => '09171234567']);
+        $this->travel(31)->days();
+        $this->getJson('/api/public/fire-sos/device/setup', [
+            'X-Fire-SOS-Device' => $token,
+        ])->assertUnauthorized();
+        $this->travelBack();
+    }
+
+    public function test_disabled_citizen_cannot_use_existing_device_pass(): void
+    {
+        $citizen = $this->citizen();
+        Sanctum::actingAs($citizen);
+        $this->saveDefault();
+        $token = $this->postJson('/api/citizen/fire-sos/device')->assertOk()->json('token');
+
+        $citizen->update(['is_active' => false]);
+        $this->getJson('/api/public/fire-sos/device/setup', [
+            'X-Fire-SOS-Device' => $token,
+        ])->assertForbidden();
     }
 
     public function test_roles_are_restricted(): void
