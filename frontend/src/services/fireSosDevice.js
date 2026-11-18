@@ -84,9 +84,15 @@ export async function disableSosOnDevice() {
     await api.delete("/public/fire-sos/device", {
       headers: { "X-Fire-SOS-Device": pass.token },
     });
-  } finally {
-    // The local pass is never retained as usable if revocation failed.
-    // If the server was offline, it expires automatically on the server.
     clearSosDevicePass();
+  } catch (error) {
+    if ([401, 403].includes(error?.response?.status)) {
+      // Already revoked, expired or no longer valid.
+      clearSosDevicePass();
+      return;
+    }
+    // Preserve the pass so this browser can retry server-side revocation
+    // once connectivity is restored. Never claim an offline revoke worked.
+    throw error;
   }
 }
