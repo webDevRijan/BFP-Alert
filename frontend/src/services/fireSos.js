@@ -25,6 +25,16 @@ export async function fetchEmergencyAlerts() {
   return data;
 }
 
+export async function claimEmergencyAlert(id) {
+  const { data } = await api.post(`/admin/emergency-alerts/${id}/claim`);
+  return data;
+}
+
+export async function releaseEmergencyAlert(id) {
+  const { data } = await api.post(`/admin/emergency-alerts/${id}/release-claim`);
+  return data;
+}
+
 export async function updateEmergencyAlert(id, status) {
   const { data } = await api.patch(`/admin/emergency-alerts/${id}/status`, { status });
   return data;
