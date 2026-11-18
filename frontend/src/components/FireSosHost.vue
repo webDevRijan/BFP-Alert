@@ -102,12 +102,7 @@
               </button>
             </template>
             <button type="button" class="sos-edit-link sos-reset" @click="resetFab"><GripVertical :size="14" /> Reset floating SOS position</button>
-            <div v-if="isCitizen && profileComplete && defaultLocation" class="sos-device-access">
-              <div><ShieldCheck :size="18" /><span><strong>Signed-out Fire SOS access</strong><small>Allow this browser to submit SOS after logout for 30 days. Anyone using this device could send an alert under your account.</small></span></div>
-              <button v-if="!deviceEnabled" type="button" class="sos-alt" :disabled="deviceBusy" @click="enableDevice">{{ deviceBusy ? "Enabling..." : "Enable on this trusted device" }}</button>
-              <button v-else type="button" class="sos-alt" :disabled="deviceBusy" @click="disableDevice">{{ deviceBusy ? "Disabling..." : "Disable this device" }}</button>
-            </div>
-            <p v-if="deviceMessage" role="status" class="sos-help">{{ deviceMessage }}</p>
+            <router-link v-if="isCitizen" to="/citizen/settings" class="sos-edit-link" @click="closePanel"><ShieldCheck :size="15" /> Manage signed-out SOS in Settings</router-link>
             <div v-if="error" class="sos-error" role="alert">{{ error }}</div>
           </template>
         </template>
@@ -141,7 +136,7 @@ import { CheckCircle2, Flame, GripVertical, Home, Info, MapPin, MapPinned, Penci
 import { useAuth } from "../composables/useAuth";
 import { useTheme } from "../composables/useTheme";
 import { fetchFireSosSetup, saveFireSosSetup, submitFireSos } from "../services/fireSos";
-import { getSosDevicePass, enableSosOnDevice, disableSosOnDevice, getDeviceSosSetup, sendDeviceSos, SOS_DEVICE_CHANGED, clearSosDevicePass } from "../services/fireSosDevice";
+import { getSosDevicePass, getDeviceSosSetup, sendDeviceSos, clearSosDevicePass } from "../services/fireSosDevice";
 import IncidentLocationPicker from "./IncidentLocationPicker.vue";
 import Modal from "./Modal.vue";
 
@@ -155,36 +150,6 @@ const showFloatingSos = computed(() => isCitizen.value || (
   isGuest.value && !route.path.startsWith("/admin") && !route.path.startsWith("/oauth")
 ));
 const guestOpen = ref(false);
-const deviceEnabled = ref(
-  Boolean(getSosDevicePass()) &&
-  String(getSosDevicePass()?.user_id) === String(user.value?.id)
-);
-const deviceBusy = ref(false);
-const deviceMessage = ref("");
-const deviceIdentity = ref({ name: "", phone: "" });
-const activeIdentity = computed(() => isCitizen.value ? (user.value || {}) : deviceIdentity.value);
-function syncDeviceEnabled() {
-  const pass = getSosDevicePass();
-  deviceEnabled.value = Boolean(pass) && String(pass.user_id) === String(user.value?.id);
-}
-async function enableDevice() {
-  deviceBusy.value = true;
-  deviceMessage.value = "";
-  try {
-    await enableSosOnDevice();
-    syncDeviceEnabled();
-    deviceMessage.value = "Enabled for 30 days. You can now use Fire SOS after signing out on this browser.";
-  } catch (e) {
-    deviceMessage.value = e?.response?.data?.message || e?.message || "Unable to enable this browser.";
-  } finally { deviceBusy.value = false; }
-}
-async function disableDevice() {
-  deviceBusy.value = true;
-  deviceMessage.value = "";
-  try { await disableSosOnDevice(); deviceMessage.value = "This browser's SOS-only access was disabled."; }
-  catch (e) { deviceMessage.value = e?.response?.data?.message || "Could not reach the server to revoke access. Please retry when connected."; }
-  finally { syncDeviceEnabled(); deviceBusy.value = false; }
-}
 const fab = ref(null);
 const draggingFab = ref(false);
 const fabPosition = ref(null);
@@ -255,14 +220,11 @@ onMounted(async () => {
   await nextTick();
   if (showFloatingSos.value) loadFab();
   window.addEventListener("resize", resizeFab);
-  window.addEventListener(SOS_DEVICE_CHANGED, syncDeviceEnabled);
 });
 onBeforeUnmount(() => {
   window.removeEventListener("resize", resizeFab);
-  window.removeEventListener(SOS_DEVICE_CHANGED, syncDeviceEnabled);
 });
 watch(() => [showFloatingSos.value, user.value?.id], async ([visible]) => {
-  syncDeviceEnabled();
   if (visible) { await nextTick(); loadFab(); }
   else { guestOpen.value = false; }
 });
@@ -543,13 +505,6 @@ onBeforeUnmount(cancelHold);
 .sos-confirm{display:grid;gap:.3rem;border-color:rgba(220,38,38,.25);background:rgba(220,38,38,.05)}
 .sos-confirm strong{font-size:.83rem;overflow-wrap:anywhere}
 .sos-reset{margin-top:.15rem}
-.sos-device-access{display:grid;gap:.65rem;border:1px solid rgba(220,38,38,.22);border-radius:.85rem;background:var(--bg-secondary);padding:.9rem}
-.sos-device-access>div{display:flex;align-items:flex-start;gap:.65rem}
-.sos-device-access svg{color:#dc2626;flex:none}
-.sos-device-access span{display:grid;gap:.3rem}
-.sos-device-access strong{font-size:.81rem}
-.sos-device-access small{color:var(--text-secondary);line-height:1.5;font-size:.74rem}
-.sos-device-access button{font-size:.78rem}
 @media(max-width:580px){.sos-choice{grid-template-columns:1fr}.sos-option{min-height:55px}.sos-fab{min-height:56px}}
 @media(prefers-reduced-motion:reduce){.sos-fab{transition:none}}
 </style>
