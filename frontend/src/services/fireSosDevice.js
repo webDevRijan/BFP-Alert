@@ -69,6 +69,7 @@ function deviceHeaders() {
 export async function getDeviceSosSetup() {
   const { data } = await api.get("/public/fire-sos/device/setup", {
     headers: deviceHeaders(),
+    timeout: 15000,
     params: { _sos_request: globalThis.crypto?.randomUUID?.() || Date.now() },
   });
   return data;
