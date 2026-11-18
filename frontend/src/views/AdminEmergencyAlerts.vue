@@ -37,16 +37,19 @@
             <div class="alert-info">
               <div class="alert-detail"><span><MapPin :size="16" /> Reported fire location</span><strong>{{ alert.address }}</strong></div>
               <div class="alert-detail"><span><UserRound :size="16" /> Citizen reporter</span><strong>{{ alert.citizen?.name || "Registered citizen" }}</strong><small>{{ alert.citizen?.phone || "No phone provided" }}</small></div>
+              <div class="alert-detail"><span><ClipboardCheck :size="16" /> Handling administrator</span><strong>{{ alert.claimant?.name || "Unclaimed — needs attention" }}</strong><small v-if="alert.claimed_at">Claimed {{ formatDate(alert.claimed_at) }}</small></div>
             </div>
             <div v-if="alert.note" class="alert-note"><MessageSquareText :size="16" /><span>{{ alert.note }}</span></div>
             <div v-if="alert.report_id" class="linked-report"><ClipboardCheck :size="16" /><span>Linked report:</span><router-link :to="'/admin/reports/' + alert.report_id">{{ alert.report?.reference_number || 'Open standard report' }}</router-link><small>· {{ alert.report?.verification_status || 'pending' }}</small><router-link v-if="alert.report?.incident_id" :to="'/admin/incidents/' + alert.report.incident_id">View official incident</router-link></div>
             <div class="record-footer">
               <button type="button" class="map-action" @click="openMap(alert)"><MapPinned :size="15" /> View on system map</button>
               <div class="actions">
-                <button v-if="!alert.report_id && ['new', 'acknowledged'].includes(alert.status) && canQueueForVerification" type="button" class="handoff-action" :disabled="busyId === alert.id" @click="queueForVerification(alert)"><ClipboardCheck :size="16" /> Send to report review</button>
-                <button v-if="alert.status === 'new'" class="primary-action" type="button" :disabled="busyId === alert.id" @click="change(alert, 'acknowledged')"><CheckCircle2 :size="16" /> Acknowledge</button>
-                <button v-if="['new', 'acknowledged'].includes(alert.status)" type="button" :disabled="busyId === alert.id" @click="change(alert, 'closed')"><Check :size="16" /> Close</button>
-                <button v-if="!alert.report_id && ['new', 'acknowledged'].includes(alert.status)" type="button" :disabled="busyId === alert.id" @click="change(alert, 'rejected')"><XCircle :size="16" /> Invalid</button>
+                <button v-if="['new', 'acknowledged'].includes(alert.status) && !alert.claimed_by" type="button" class="primary-action" :disabled="busyId === alert.id" @click="claim(alert)">Claim SOS</button>
+                <button v-if="['new', 'acknowledged'].includes(alert.status) && isClaimOwner(alert) && !alert.report_id" type="button" :disabled="busyId === alert.id" @click="release(alert)">Release claim</button>
+                <button v-if="!alert.report_id && ['new', 'acknowledged'].includes(alert.status) && canQueueForVerification && isClaimOwner(alert)" type="button" class="handoff-action" :disabled="busyId === alert.id" @click="queueForVerification(alert)"><ClipboardCheck :size="16" /> Send to report review</button>
+                <button v-if="alert.status === 'new' && isClaimOwner(alert)" class="primary-action" type="button" :disabled="busyId === alert.id" @click="change(alert, 'acknowledged')"><CheckCircle2 :size="16" /> Acknowledge</button>
+                <button v-if="['new', 'acknowledged'].includes(alert.status) && isClaimOwner(alert)" type="button" :disabled="busyId === alert.id" @click="change(alert, 'closed')"><Check :size="16" /> Close</button>
+                <button v-if="!alert.report_id && ['new', 'acknowledged'].includes(alert.status) && isClaimOwner(alert)" type="button" :disabled="busyId === alert.id" @click="change(alert, 'rejected')"><XCircle :size="16" /> Invalid</button>
               </div>
             </div>
           </article>
@@ -79,12 +82,13 @@ import PageHeaderBar from "../components/PageHeaderBar.vue";
 import IncidentMap from "../components/IncidentMap.vue";
 import Modal from "../components/Modal.vue";
 import { useTheme } from "../composables/useTheme";
-import { fetchEmergencyAlerts, updateEmergencyAlert, queueFireSosForVerification } from "../services/fireSos";
+import { fetchEmergencyAlerts, updateEmergencyAlert, queueFireSosForVerification, claimEmergencyAlert, releaseEmergencyAlert } from "../services/fireSos";
 import { subscribeUser } from "../realtime/echo";
 import { useAuth } from "../composables/useAuth";
 
 const { theme, toggleTheme } = useTheme();
 const { user } = useAuth();
+const isClaimOwner = (alert) => alert.claimed_by != null && String(alert.claimed_by) === String(user.value?.id);
 const canQueueForVerification = computed(() => ['provincial_operations_admin', 'provincial_bfp_administrator'].includes(user.value?.role));
 const alerts = ref([]);
 const loading = ref(true);
@@ -119,6 +123,28 @@ async function loadAlerts() {
   try { alerts.value = (await fetchEmergencyAlerts()).alerts || []; }
   catch (e) { error.value = e?.response?.data?.message || "Unable to load emergency alerts."; }
   finally { loading.value = false; }
+}
+async function claim(alert) {
+  busyId.value = alert.id;
+  error.value = "";
+  try {
+    await claimEmergencyAlert(alert.id);
+    await loadAlerts();
+  } catch (e) {
+    error.value = e?.response?.data?.message || "Unable to claim SOS. Another administrator may have claimed it.";
+    await loadAlerts();
+  } finally { busyId.value = null; }
+}
+async function release(alert) {
+  if (!window.confirm("Release this SOS so another administrator may claim it?")) return;
+  busyId.value = alert.id;
+  error.value = "";
+  try {
+    await releaseEmergencyAlert(alert.id);
+    await loadAlerts();
+  } catch (e) {
+    error.value = e?.response?.data?.message || "Unable to release SOS claim.";
+  } finally { busyId.value = null; }
 }
 async function queueForVerification(alert) {
   if (!window.confirm('Create a pending report from ' + alert.reference_number + '? Provincial verification will still be required; this does not dispatch responders.')) return;
