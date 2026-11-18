@@ -46,7 +46,7 @@
                 <button v-if="!alert.report_id && ['new', 'acknowledged'].includes(alert.status) && canQueueForVerification" type="button" class="handoff-action" :disabled="busyId === alert.id" @click="queueForVerification(alert)"><ClipboardCheck :size="16" /> Send to report review</button>
                 <button v-if="alert.status === 'new'" class="primary-action" type="button" :disabled="busyId === alert.id" @click="change(alert, 'acknowledged')"><CheckCircle2 :size="16" /> Acknowledge</button>
                 <button v-if="['new', 'acknowledged'].includes(alert.status)" type="button" :disabled="busyId === alert.id" @click="change(alert, 'closed')"><Check :size="16" /> Close</button>
-                <button v-if="['new', 'acknowledged'].includes(alert.status)" type="button" :disabled="busyId === alert.id" @click="change(alert, 'rejected')"><XCircle :size="16" /> Invalid</button>
+                <button v-if="!alert.report_id && ['new', 'acknowledged'].includes(alert.status)" type="button" :disabled="busyId === alert.id" @click="change(alert, 'rejected')"><XCircle :size="16" /> Invalid</button>
               </div>
             </div>
           </article>
