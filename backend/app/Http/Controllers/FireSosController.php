@@ -37,8 +37,14 @@ class FireSosController extends Controller
     {
         $user = $this->citizen($request);
         $setting = CitizenSosSetting::query()->where('user_id', $user->id)->first();
+        $activeAlert = $this->activeAlertFor($user);
 
         return response()->json([
+            'active_alert' => $activeAlert ? [
+                'reference_number' => $activeAlert->reference_number,
+                'status' => $activeAlert->status,
+                'created_at' => $activeAlert->created_at,
+            ] : null,
             'profile_complete' => count($this->missingProfile($user)) === 0,
             'missing_profile_fields' => $this->missingProfile($user),
             'intro_dismissed' => (bool) ($setting?->intro_dismissed ?? false),
@@ -228,11 +234,7 @@ class FireSosController extends Controller
                 return [$existing, false];
             }
 
-            $active = FireSosAlert::query()
-                ->where('citizen_id', $user->id)
-                ->whereIn('status', [FireSosAlert::NEW, FireSosAlert::ACKNOWLEDGED])
-                ->latest('id')
-                ->first();
+            $active = $this->activeAlertFor($user);
 
             if ($active) {
                 abort(409, 'You already have an active Fire SOS alert ('.$active->reference_number.'). Call 911 for another immediate emergency.');
@@ -460,6 +462,20 @@ class FireSosController extends Controller
         abort_unless($user && $user->is_active && $user->hasAnyRole(self::ADMIN_ROLES), 403);
 
         return $user;
+    }
+
+    /**
+     * A citizen may have only one unclosed Fire SOS at a time.
+     * Both authenticated and device-only setup expose its reference to prevent
+     * repeated submissions that would be rejected as conflicts.
+     */
+    private function activeAlertFor(User $user): ?FireSosAlert
+    {
+        return FireSosAlert::query()
+            ->where('citizen_id', $user->id)
+            ->whereIn('status', [FireSosAlert::NEW, FireSosAlert::ACKNOWLEDGED])
+            ->latest('id')
+            ->first();
     }
 
     private function missingProfile(User $user): array
