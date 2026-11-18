@@ -182,7 +182,7 @@ async function disableDevice() {
   deviceBusy.value = true;
   deviceMessage.value = "";
   try { await disableSosOnDevice(); deviceMessage.value = "This browser's SOS-only access was disabled."; }
-  catch (e) { deviceMessage.value = e?.response?.data?.message || "Could not confirm server revocation. Access was cleared from this browser."; }
+  catch (e) { deviceMessage.value = e?.response?.data?.message || "Could not reach the server to revoke access. Please retry when connected."; }
   finally { syncDeviceEnabled(); deviceBusy.value = false; }
 }
 const fab = ref(null);
