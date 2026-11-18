@@ -79,6 +79,10 @@ class FireSosFeatureTest extends TestCase
             'request_id' => $requestId, 'use_default' => true,
         ])->assertOk();
         $this->assertDatabaseCount('fire_sos_alerts', 1);
+        $this->getJson('/api/citizen/fire-sos/setup')
+            ->assertOk()
+            ->assertJsonPath('active_alert.status', 'new')
+            ->assertJsonPath('active_alert.reference_number', FireSosAlert::query()->firstOrFail()->reference_number);
         $this->assertSame(1, UserNotification::query()
             ->where('user_id', $admin->id)->where('type', 'sos.fire_alert')->count());
 
@@ -217,6 +221,7 @@ class FireSosFeatureTest extends TestCase
             'X-Fire-SOS-Device' => $token,
         ])->assertOk()
             ->assertJsonPath('profile_complete', true)
+            ->assertJsonPath('active_alert', null)
             ->assertJsonPath('citizen.name', 'Demo Citizen')
             ->assertJsonMissingPath('citizen.email');
 
@@ -227,6 +232,11 @@ class FireSosFeatureTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('alert.location_choice', 'default');
         $this->assertDatabaseCount('fire_sos_alerts', 1);
+        $this->getJson('/api/public/fire-sos/device/setup', [
+            'X-Fire-SOS-Device' => $token,
+        ])->assertOk()
+            ->assertJsonPath('active_alert.status', 'new')
+            ->assertJsonPath('active_alert.reference_number', FireSosAlert::query()->firstOrFail()->reference_number);
 
         $this->deleteJson('/api/public/fire-sos/device', [], [
             'X-Fire-SOS-Device' => $token,
