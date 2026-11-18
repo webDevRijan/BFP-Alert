@@ -14,7 +14,7 @@ class FireSosAlert extends Model
 
     protected $fillable = [
         'reference_number', 'citizen_id', 'request_id', 'location_choice',
-        'report_id',
+        'report_id', 'claimed_by', 'claimed_at',
         'address', 'latitude', 'longitude', 'status', 'note',
         'acknowledged_by', 'acknowledged_at', 'closed_by', 'closed_at',
     ];
@@ -24,6 +24,7 @@ class FireSosAlert extends Model
         return [
             'latitude' => 'float',
             'longitude' => 'float',
+            'claimed_at' => 'datetime',
             'acknowledged_at' => 'datetime',
             'closed_at' => 'datetime',
         ];
@@ -37,6 +38,11 @@ class FireSosAlert extends Model
     public function citizen(): BelongsTo
     {
         return $this->belongsTo(User::class, 'citizen_id');
+    }
+
+    public function claimant(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'claimed_by');
     }
 
     public function acknowledger(): BelongsTo
