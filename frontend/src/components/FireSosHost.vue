@@ -1,5 +1,5 @@
 <template>
-  <div v-if="isCitizen" class="sos-host">
+  <div v-if="showFloatingSos" class="sos-host">
     <div class="sos-fab-container" :style="fabStyle" :class="{ dragging: draggingFab }">
       <button ref="fab" class="sos-fab" type="button"
         aria-label="Open Fire SOS. Drag to move, arrow keys to reposition."
@@ -13,7 +13,16 @@
       </button>
     </div>
 
-    <Modal :is-open="introOpen" title="Fire SOS — important information" @close="introOpen = false">
+    <Modal :is-open="guestOpen" title="Fire SOS — guest reporting" :scroll-body="true" @close="guestOpen = false">
+      <div class="sos-stack">
+        <div class="sos-heading"><span class="sos-heading-icon"><ShieldAlert :size="23" /></span><div><span class="sos-eyebrow">PUBLIC EMERGENCY REPORTING</span><h3>Report a fire without signing in</h3><p>Public reports are reviewed by BFP. They are not automatically dispatched.</p></div></div>
+        <p class="sos-warning"><PhoneCall :size="18" /> For immediate help, call <a href="tel:911">911</a>. Never rely only on the website for emergency assistance.</p>
+        <p>You can submit a guest incident report without creating an account. To use the shorter Fire SOS submission with a saved profile and default location, sign in to your Citizen account first.</p>
+        <router-link class="sos-primary" to="/report" @click="guestOpen = false"><Flame :size="18" /> Continue to guest fire report</router-link>
+        <router-link class="sos-alt" to="/login" @click="guestOpen = false"><UserRound :size="18" /> Sign in for Fire SOS</router-link>
+      </div>
+    </Modal>
+    <Modal :is-open="introOpen" title="Fire SOS — important information" :scroll-body="true" @close="introOpen = false">
       <div class="sos-stack">
         <div class="sos-heading"><span class="sos-heading-icon"><ShieldAlert :size="23" /></span><div><span class="sos-eyebrow">IMPORTANT INFORMATION</span><h3>How Fire SOS works</h3></div></div>
         <p>Fire SOS sends a high-priority, <strong>unverified</strong> fire alert to BFP-Alert administrators. It is not a replacement for calling emergency services.</p>
@@ -23,7 +32,7 @@
       </div>
     </Modal>
 
-    <Modal :is-open="panelOpen" title="Report a Fire — SOS" @close="closePanel">
+    <Modal :is-open="panelOpen" title="Report a Fire — SOS" :scroll-body="true" @close="closePanel">
       <div class="sos-stack">
         <div class="sos-heading"><span class="sos-heading-icon"><Flame :size="22" /></span><div><span class="sos-eyebrow">CITIZEN EMERGENCY ALERT</span><h3>Confirm the fire location</h3><p>Review the details below before sending an alert for BFP review.</p></div></div>
         <p class="sos-warning"><PhoneCall :size="18" /> For immediate assistance <a href="tel:911">call 911</a>. An in-app alert does not confirm dispatch.</p>
@@ -99,7 +108,7 @@
       </div>
     </Modal>
 
-    <Modal :is-open="confirmOpen" title="Confirm Fire SOS" @close="confirmOpen = false">
+    <Modal :is-open="confirmOpen" title="Confirm Fire SOS" :scroll-body="true" @close="confirmOpen = false">
       <div class="sos-stack">
         <p>Send this unverified fire alert to BFP-Alert administrators? Only submit for a genuine concern.</p>
         <button type="button" class="sos-hold" @click="confirmAndSend">Yes, send Fire SOS</button>
@@ -107,7 +116,7 @@
       </div>
     </Modal>
 
-    <Modal :is-open="successOpen" title="Fire SOS received" @close="successOpen = false">
+    <Modal :is-open="successOpen" title="Fire SOS received" :scroll-body="true" @close="successOpen = false">
       <div class="sos-stack">
         <div class="sos-heading"><span class="sos-heading-icon sos-success-icon"><CheckCircle2 :size="23" /></span><div><span class="sos-eyebrow">ALERT RECORDED</span><h3>Fire SOS received</h3></div></div>
         <p><strong>Alert received by BFP-Alert.</strong> BFP has not yet acknowledged or verified it.</p>
@@ -121,6 +130,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import { CheckCircle2, Flame, GripVertical, Home, Info, MapPin, MapPinned, Pencil, PhoneCall, ShieldAlert, Siren, UserRound } from "lucide-vue-next";
 import { useAuth } from "../composables/useAuth";
 import { useTheme } from "../composables/useTheme";
@@ -129,9 +139,15 @@ import IncidentLocationPicker from "./IncidentLocationPicker.vue";
 import Modal from "./Modal.vue";
 
 const { isAuthenticated, user, userRole } = useAuth();
+const route = useRoute();
 const { language } = useTheme();
 const locale = computed(() => language.value === "fil" ? "fil-PH" : "en-PH");
 const isCitizen = computed(() => isAuthenticated.value && userRole.value === "citizen");
+const isGuest = computed(() => !isAuthenticated.value);
+const showFloatingSos = computed(() => isCitizen.value || (
+  isGuest.value && !route.path.startsWith("/admin") && !route.path.startsWith("/oauth")
+));
+const guestOpen = ref(false);
 const fab = ref(null);
 const draggingFab = ref(false);
 const fabPosition = ref(null);
@@ -186,6 +202,7 @@ function fabUp(e) {
 function fabCancel() { activeDrag = null; draggingFab.value = false; }
 function fabClick() {
   if (ignoreFabClick) { ignoreFabClick = false; return; }
+  if (!isCitizen.value) { guestOpen.value = true; return; }
   void openPanel();
 }
 function fabKeydown(e) {
@@ -199,11 +216,14 @@ function fabKeydown(e) {
 function resizeFab() { if (fabPosition.value) { fabPosition.value = clampFab(fabPosition.value.x, fabPosition.value.y); storeFab(); } }
 onMounted(async () => {
   await nextTick();
-  if (isCitizen.value) loadFab();
+  if (showFloatingSos.value) loadFab();
   window.addEventListener("resize", resizeFab);
 });
 onBeforeUnmount(() => window.removeEventListener("resize", resizeFab));
-watch(() => user.value?.id, async () => { if (isCitizen.value) { await nextTick(); loadFab(); } });
+watch(() => [showFloatingSos.value, user.value?.id], async ([visible]) => {
+  if (visible) { await nextTick(); loadFab(); }
+  else { guestOpen.value = false; }
+});
 const introOpen = ref(false);
 const panelOpen = ref(false);
 const confirmOpen = ref(false);
@@ -264,6 +284,7 @@ watch(() => [isCitizen.value, user.value?.id], async ([active]) => {
   if (!active) {
     introOpen.value = false;
     panelOpen.value = false;
+    guestOpen.value = false;
     successOpen.value = false;
     defaultLocation.value = null;
     cancelHold();
@@ -462,7 +483,7 @@ onBeforeUnmount(cancelHold);
 .sos-help svg{flex:none;color:#dc2626;margin-top:.18rem}
 .sos-notice,.sos-error{padding:.8rem;border:1px solid var(--border-light);border-radius:.75rem;background:var(--bg-secondary);font-size:.79rem}
 .sos-error{color:#dc2626}
-.sos-primary,.sos-hold,.sos-alt{display:flex;align-items:center;justify-content:center;gap:.45rem;width:100%;min-height:2.85rem;padding:.73rem .85rem;border-radius:.72rem;font:inherit;font-size:.81rem;font-weight:850;cursor:pointer}
+.sos-primary,.sos-hold,.sos-alt{display:flex;align-items:center;justify-content:center;gap:.45rem;width:100%;min-height:2.85rem;padding:.73rem .85rem;border-radius:.72rem;font:inherit;font-size:.81rem;font-weight:850;cursor:pointer;text-decoration:none!important}
 .sos-primary,.sos-hold{border:0;background:#c62828;color:#fff;box-shadow:0 3px 9px rgba(185,28,28,.15)}
 .sos-primary:hover,.sos-hold:hover{background:#a91c1c}
 .sos-primary:disabled,.sos-hold:disabled,.sos-alt:disabled{opacity:.55;cursor:not-allowed}
