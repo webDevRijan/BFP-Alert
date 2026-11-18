@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CitizenSosSetting;
 use App\Models\FireSosAlert;
+use App\Models\FireSosDeviceAccess;
 use App\Models\Report;
 use App\Services\ReportWorkflowService;
 use App\Models\User;
@@ -81,6 +82,104 @@ class FireSosController extends Controller
         CitizenSosSetting::query()->updateOrCreate(['user_id' => $user->id], $attributes);
 
         return $this->setup($request);
+    }
+
+    /**
+     * A citizen explicitly opts in on a trusted browser. Only an opaque,
+     * revocable SOS capability is returned; never persist account credentials
+     * or personal profile details in localStorage.
+     */
+    public function enrollDevice(Request $request): JsonResponse
+    {
+        $user = $this->citizen($request);
+        if ($this->missingProfile($user) !== []) {
+            throw ValidationException::withMessages([
+                'profile' => ['Complete your name, email, phone and address before enabling device SOS.'],
+            ]);
+        }
+
+        $setting = CitizenSosSetting::query()->where('user_id', $user->id)->first();
+        if (! $setting || ! filled($setting->default_address)
+            || $setting->default_latitude === null || $setting->default_longitude === null) {
+            throw ValidationException::withMessages([
+                'default_location' => ['Save a default Fire SOS location before enabling device access.'],
+            ]);
+        }
+
+        $token = bin2hex(random_bytes(32));
+        $pass = FireSosDeviceAccess::query()->create([
+            'user_id' => $user->id,
+            'token_hash' => hash('sha256', $token),
+            'expires_at' => now()->addDays(30),
+        ]);
+
+        $this->audit->audit(
+            $request,
+            scope: 'account',
+            action: 'fire_sos_device_enabled',
+            description: 'SOS-only access enabled for one browser.',
+            actor: $user,
+            auditable: $pass,
+        );
+
+        return response()->json([
+            'token' => $token,
+            'expires_at' => $pass->expires_at->toISOString(),
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    /** Public endpoint: device-pass authentication, not a normal login. */
+    public function deviceSetup(Request $request): JsonResponse
+    {
+        $user = $this->deviceCitizen($request);
+        $request->setUserResolver(fn () => $user);
+        $response = $this->setup($request);
+        $payload = $response->getData(true);
+        unset($payload['missing_profile_fields']);
+        $payload['citizen'] = [
+            'name' => $user->name,
+            'phone' => $user->phone,
+        ];
+        return response()->json($payload)->header('Cache-Control', 'no-store');
+    }
+
+    public function deviceStore(Request $request): JsonResponse
+    {
+        $user = $this->deviceCitizen($request);
+        $request->setUserResolver(fn () => $user);
+        return $this->store($request)->header('Cache-Control', 'no-store');
+    }
+
+    /** An SOS pass can revoke itself even after normal logout. */
+    public function revokeDevice(Request $request): JsonResponse
+    {
+        $pass = $this->requireDeviceAccess($request);
+        $pass->update(['revoked_at' => now()]);
+        return response()->json(['message' => 'SOS device access disabled.'])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    private function requireDeviceAccess(Request $request): FireSosDeviceAccess
+    {
+        $token = (string) $request->header('X-Fire-SOS-Device', '');
+        abort_unless((bool) preg_match('/^[a-f0-9]{64}$/D', $token), 401, 'SOS access is missing or invalid.');
+
+        $pass = FireSosDeviceAccess::query()
+            ->where('token_hash', hash('sha256', $token))
+            ->whereNull('revoked_at')
+            ->where('expires_at', '>', now())
+            ->first();
+        abort_unless($pass, 401, 'SOS device access expired or was revoked. Sign in to enable it again.');
+        return $pass;
+    }
+
+    private function deviceCitizen(Request $request): User
+    {
+        $pass = $this->requireDeviceAccess($request);
+        $user = $pass->user;
+        abort_unless($user && $user->isCitizen() && $user->is_active, 403, 'SOS device access is no longer available.');
+        $pass->update(['last_used_at' => now()]);
+        return $user;
     }
 
     public function mine(Request $request): JsonResponse
