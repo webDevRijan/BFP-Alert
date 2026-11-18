@@ -46,6 +46,12 @@ Route::post('/reports', [PublicReportController::class, 'store'])->middleware('t
 Route::get('/public/incidents', [PublicReportController::class, 'incidents']);
 Route::get('/public/incidents/{incident}', [PublicReportController::class, 'showIncident']);
 
+// Explicitly enabled, limited-scope Fire SOS pass for a trusted browser.
+// Never accepts a normal login token as device authentication.
+Route::get('/public/fire-sos/device/setup', [FireSosController::class, 'deviceSetup'])->middleware('throttle:30,1');
+Route::post('/public/fire-sos/device/send', [FireSosController::class, 'deviceStore'])->middleware('throttle:3,10');
+Route::delete('/public/fire-sos/device', [FireSosController::class, 'revokeDevice'])->middleware('throttle:10,1');
+
 Route::middleware('auth:sanctum')->group(function () {
     // Account routes available to every registered role.
     Route::get('/auth/user', [AuthController::class, 'user']);
@@ -89,6 +95,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:citizen')->group(function () {
         Route::get('/citizen/fire-sos/setup', [FireSosController::class, 'setup']);
         Route::put('/citizen/fire-sos/setup', [FireSosController::class, 'saveSetup']);
+        Route::post('/citizen/fire-sos/device', [FireSosController::class, 'enrollDevice'])->middleware('throttle:5,10');
         Route::get('/citizen/fire-sos', [FireSosController::class, 'mine']);
         Route::post('/citizen/fire-sos', [FireSosController::class, 'store'])->middleware('throttle:10,10');
     });
