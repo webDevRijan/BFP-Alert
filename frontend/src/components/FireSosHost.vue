@@ -38,7 +38,12 @@
         <p class="sos-warning"><PhoneCall :size="18" /> For immediate assistance <a href="tel:911">call 911</a>. An in-app alert does not confirm dispatch.</p>
         <p v-if="loading">Loading your SOS settings...</p>
         <template v-else>
-          <div v-if="setupError" role="alert" class="sos-error">{{ setupError }}</div>
+          <div v-if="setupError" role="alert" class="sos-error">
+            <div>{{ setupError }}</div>
+            <button type="button" class="sos-alt" @click="loadSetup">Retry loading SOS settings</button>
+            <router-link v-if="!isCitizen" to="/report" @click="closePanel">Use guest fire report instead</router-link>
+          </div>
+          <template v-if="!setupError">
           <div class="sos-section-label"><UserRound :size="15" /> REPORTER DETAILS</div>
           <div class="sos-person"><span class="sos-person-icon"><UserRound :size="20" /></span><div><strong>{{ activeIdentity.name || "Citizen" }}</strong><small>{{ activeIdentity.phone || "No phone number" }}</small><small v-if="isCitizen">{{ user?.email }}</small><small v-else>Signed-out SOS access · this device only</small></div><CheckCircle2 v-if="profileComplete" :size="18" class="sos-checked" /></div>
 
@@ -105,6 +110,7 @@
             <router-link v-if="isCitizen" to="/citizen/settings" class="sos-edit-link" @click="closePanel"><ShieldCheck :size="15" /> Manage signed-out SOS in Settings</router-link>
             <div v-if="error" class="sos-error" role="alert">{{ error }}</div>
           </template>
+          </template>
         </template>
       </div>
     </Modal>
@@ -150,6 +156,8 @@ const showFloatingSos = computed(() => isCitizen.value || (
   isGuest.value && !route.path.startsWith("/admin") && !route.path.startsWith("/oauth")
 ));
 const guestOpen = ref(false);
+const deviceIdentity = ref({ name: "", phone: "" });
+const activeIdentity = computed(() => isCitizen.value ? (user.value || {}) : deviceIdentity.value);
 const fab = ref(null);
 const draggingFab = ref(false);
 const fabPosition = ref(null);
@@ -279,7 +287,9 @@ async function loadSetup() {
       choice.value = "new";
     }
   } catch (e) {
-    setupError.value = e?.response?.data?.message || "Unable to retrieve SOS setup. Try again.";
+    setupError.value = e?.code === "ECONNABORTED"
+      ? "The SOS server did not respond within 15 seconds. Check the backend connection and retry."
+      : e?.response?.data?.message || e?.message || "Unable to retrieve SOS setup. Try again.";
     if (!isCitizen.value && [401, 403].includes(e?.response?.status)) {
       clearSosDevicePass();
       panelOpen.value = false;
@@ -297,6 +307,7 @@ watch(() => [isCitizen.value, user.value?.id], async ([active]) => {
     guestOpen.value = false;
     successOpen.value = false;
     defaultLocation.value = null;
+    deviceIdentity.value = { name: "", phone: "" };
     cancelHold();
     return;
   }
