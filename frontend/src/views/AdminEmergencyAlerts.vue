@@ -39,7 +39,7 @@
               <div class="alert-detail"><span><UserRound :size="16" /> Citizen reporter</span><strong>{{ alert.citizen?.name || "Registered citizen" }}</strong><small>{{ alert.citizen?.phone || "No phone provided" }}</small></div>
             </div>
             <div v-if="alert.note" class="alert-note"><MessageSquareText :size="16" /><span>{{ alert.note }}</span></div>
-            <div v-if="alert.report_id" class="linked-report"><ClipboardCheck :size="16" /><span>Linked report:</span><router-link :to="'/admin/reports/' + alert.report_id">{{ alert.report?.reference_number || 'Open standard report' }}</router-link><small>· {{ alert.report?.verification_status || 'pending' }}</small></div>
+            <div v-if="alert.report_id" class="linked-report"><ClipboardCheck :size="16" /><span>Linked report:</span><router-link :to="'/admin/reports/' + alert.report_id">{{ alert.report?.reference_number || 'Open standard report' }}</router-link><small>· {{ alert.report?.verification_status || 'pending' }}</small><router-link v-if="alert.report?.incident_id" :to="'/admin/incidents/' + alert.report.incident_id">View official incident</router-link></div>
             <div class="record-footer">
               <button type="button" class="map-action" @click="openMap(alert)"><MapPinned :size="15" /> View on system map</button>
               <div class="actions">
