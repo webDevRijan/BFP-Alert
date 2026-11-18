@@ -93,6 +93,7 @@ class FireSosFeatureTest extends TestCase
 
         Sanctum::actingAs($admin);
         $alert = FireSosAlert::query()->firstOrFail();
+        $this->postJson('/api/admin/emergency-alerts/'.$alert->id.'/claim')->assertOk();
         $this->patchJson('/api/admin/emergency-alerts/'.$alert->id.'/status', [
             'status' => 'acknowledged',
         ])->assertOk()->assertJsonPath('alert.status', 'acknowledged');
@@ -136,6 +137,7 @@ class FireSosFeatureTest extends TestCase
             'is_active' => true,
         ]);
         Sanctum::actingAs($provincial);
+        $this->postJson('/api/admin/emergency-alerts/'.$alert->id.'/claim')->assertOk();
         $this->postJson($endpoint)
             ->assertOk()
             ->assertJsonPath('report.verification_status', 'pending');
@@ -173,12 +175,61 @@ class FireSosFeatureTest extends TestCase
             'is_active' => true,
         ]);
         Sanctum::actingAs($provincial);
+        $this->postJson('/api/admin/emergency-alerts/'.$alert->id.'/claim')->assertOk();
         $this->patchJson('/api/admin/emergency-alerts/'.$alert->id.'/status', [
             'status' => 'rejected',
         ])->assertOk();
         $this->postJson('/api/admin/emergency-alerts/'.$alert->id.'/queue-for-verification')
             ->assertStatus(409);
         $this->assertDatabaseCount('reports', 0);
+    }
+
+    public function test_only_one_administrator_can_claim_and_handle_an_active_sos(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $citizen = $this->citizen();
+        Sanctum::actingAs($citizen);
+        $this->saveDefault();
+        $this->postJson('/api/citizen/fire-sos', [
+            'request_id' => (string) Str::uuid(),
+            'use_default' => true,
+        ])->assertCreated();
+
+        $alert = FireSosAlert::query()->firstOrFail();
+        $municipal = User::factory()->create([
+            'role' => Roles::MUNICIPAL_BFP_ADMINISTRATOR,
+            'is_active' => true,
+        ]);
+        $provincial = User::factory()->create([
+            'role' => Roles::PROVINCIAL_OPERATIONS_ADMIN,
+            'is_active' => true,
+        ]);
+        $endpoint = '/api/admin/emergency-alerts/'.$alert->id;
+
+        Sanctum::actingAs($municipal);
+        $this->getJson('/api/admin/emergency-alerts')->assertOk()->assertJsonPath('unclaimed_count', 1);
+        $this->patchJson($endpoint.'/status', ['status' => 'acknowledged'])->assertStatus(409);
+        $this->postJson($endpoint.'/claim')->assertOk()->assertJsonPath('alert.claimed_by', $municipal->id);
+        $this->postJson($endpoint.'/claim')->assertOk();
+        $this->getJson('/api/admin/emergency-alerts')->assertJsonPath('unclaimed_count', 0);
+
+        Sanctum::actingAs($provincial);
+        $this->postJson($endpoint.'/claim')->assertStatus(409);
+        $this->postJson($endpoint.'/release-claim')->assertStatus(409);
+        $this->patchJson($endpoint.'/status', ['status' => 'acknowledged'])->assertStatus(409);
+        $this->postJson($endpoint.'/queue-for-verification')->assertStatus(409);
+
+        Sanctum::actingAs($municipal);
+        $this->patchJson($endpoint.'/status', ['status' => 'acknowledged'])->assertOk();
+        $this->postJson($endpoint.'/release-claim')->assertOk()->assertJsonPath('alert.claimed_by', null);
+        $this->getJson('/api/admin/emergency-alerts')->assertJsonPath('unclaimed_count', 1);
+
+        Sanctum::actingAs($provincial);
+        $this->postJson($endpoint.'/claim')->assertOk()->assertJsonPath('alert.claimed_by', $provincial->id);
+        $this->postJson($endpoint.'/queue-for-verification')->assertOk();
+        $this->postJson($endpoint.'/release-claim')->assertStatus(409);
+        $this->patchJson($endpoint.'/status', ['status' => 'closed'])->assertOk();
+        $this->getJson('/api/admin/emergency-alerts')->assertJsonPath('unclaimed_count', 0);
     }
 
     public function test_citizen_enables_device_access_and_submits_after_logout_without_full_auth(): void
