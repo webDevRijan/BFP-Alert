@@ -580,7 +580,7 @@ onBeforeUnmount(cancelHold);
 .sos-button-illustration{width:100%;height:100%;display:block}
 .sos-cover-hit,.sos-press-hit{position:absolute;z-index:2;background:transparent;border:0;touch-action:none;cursor:pointer;user-select:none}
 .sos-cover-hit{inset:4% 12% 17%;border-radius:47% 47% 36% 36%}
-.sos-press-hit{left:20%;top:42%;width:60%;height:46%;border-radius:50%}
+.sos-press-hit{left:20%;top:39%;width:60%;height:42%;border-radius:50%}
 .sos-cover-hit:focus-visible,.sos-press-hit:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
 .sos-cover-hit:disabled,.sos-press-hit:disabled{cursor:not-allowed}
 .sos-screen-reader{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
