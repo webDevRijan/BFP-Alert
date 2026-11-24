@@ -7,13 +7,8 @@
         @pointerdown="fabDown" @pointermove="fabMove" @pointerup="fabUp"
         @pointercancel="fabCancel" @lostpointercapture="fabCancel"
         @keydown="fabKeydown" @click="fabClick">
-        <span class="sos-fab-disc" aria-hidden="true">
-          <span class="sos-fab-metal"></span>
-          <span class="sos-fab-cap"><Siren :size="21" /></span>
-          <span class="sos-fab-lens"></span>
-        </span>
-        <span class="sos-fab-text"><strong>FIRE SOS</strong><small>Tap to review location</small></span>
-        <GripVertical :size="17" class="sos-fab-grip" aria-hidden="true"/>
+        <SosVectorArt compact class="sos-fab-vector" />
+        <span class="sos-fab-label" aria-hidden="true">FIRE SOS</span>
       </button>
     </div>
 
@@ -95,64 +90,33 @@
                 <strong>{{ choice === "default" ? defaultLocation.address : locationAddress || "Choose fire location" }}</strong>
                 <small>Unverified Fire SOS · BFP-Alert administrators will be notified.</small>
               </div>
-              <div
-                class="sos-safety-area"
-                :class="{ 'cover-open': safetyCoverOpen, pressing: holding || sending, locked: sending || Boolean(activeAlert) || (choice === 'new' && !validLocation) }"
-                :style="{ '--sos-progress': holdProgress + '%', '--sos-press-depth': (sending ? 9 : Math.round(holdProgress * 0.09)) + 'px' }"
-              >
-                <div class="sos-safety-heading">
-                  <span><ShieldCheck :size="15" /> PROTECTED FIRE SOS</span>
-                  <span>{{ safetyCoverOpen ? 'STEP 2 OF 2' : 'STEP 1 OF 2' }}</span>
+              <div class="sos-button-control" :class="{ 'is-open': safetyCoverOpen, 'is-holding': holding }">
+                <p class="sos-control-stage"><ShieldCheck :size="17" /> {{ safetyCoverOpen ? "2 / 2 · HOLD TO SEND" : "1 / 2 · LIFT THE SAFETY COVER" }}</p>
+                <div class="sos-vector-stage">
+                  <SosVectorArt :cover-open="safetyCoverOpen" :pressed="sending" :progress="holdProgress" class="sos-button-illustration" />
+                  <button v-if="!safetyCoverOpen" type="button" class="sos-cover-hit"
+                    :disabled="sending || Boolean(activeAlert) || !profileComplete || (choice === 'new' && !validLocation)"
+                    aria-label="Lift the transparent safety cover to reveal Fire SOS"
+                    @click="liftSafetyCover">
+                    <span class="sos-screen-reader">Open transparent SOS safety cover</span>
+                  </button>
+                  <button v-else ref="pressButton" class="sos-press-hit" type="button"
+                    :disabled="sending || Boolean(activeAlert) || (choice === 'new' && !validLocation)"
+                    aria-label="Press and hold Fire SOS for two seconds to send"
+                    aria-describedby="fire-sos-hold-instruction"
+                    @pointerdown="startHold" @pointerup="stopHold" @pointerleave="stopHold"
+                    @pointercancel="stopHold" @lostpointercapture="stopHold" @blur="stopHold"
+                    @contextmenu.prevent
+                    @keydown.space.prevent="startKeyboardHold" @keyup.space.prevent="stopHold"
+                    @keydown.enter.prevent="startKeyboardHold" @keyup.enter.prevent="stopHold">
+                    <span class="sos-screen-reader">Hold for 2 seconds</span>
+                  </button>
                 </div>
-                <div class="sos-emergency-console">
-                  <div class="sos-guard-machine">
-                    <span class="sos-machine-plinth" aria-hidden="true"></span>
-                    <span class="sos-machine-ring" aria-hidden="true"></span>
-                    <button
-                      ref="pressButton"
-                      class="sos-machine-push"
-                      type="button"
-                      :disabled="!safetyCoverOpen || sending || Boolean(activeAlert) || (choice === 'new' && !validLocation)"
-                      aria-label="Hold Fire SOS for two seconds to send an unverified alert"
-                      aria-describedby="fire-sos-hold-instruction"
-                      @pointerdown="startHold"
-                      @pointerup="stopHold"
-                      @pointerleave="stopHold"
-                      @pointercancel="stopHold"
-                      @blur="stopHold"
-                      @contextmenu.prevent
-                      @keydown.space.prevent="startKeyboardHold"
-                      @keyup.space.prevent="stopHold"
-                      @keydown.enter.prevent="startKeyboardHold"
-                      @keyup.enter.prevent="stopHold"
-                    >
-                      <span class="sos-machine-face">
-                        <Siren :size="23" aria-hidden="true" />
-                        <strong>SOS</strong>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      class="sos-safety-cover"
-                      :disabled="safetyCoverOpen || sending || Boolean(activeAlert) || (choice === 'new' && !validLocation)"
-                      :tabindex="safetyCoverOpen ? -1 : 0"
-                      :aria-hidden="safetyCoverOpen"
-                      aria-label="Lift transparent safety cover to arm Fire SOS"
-                      @click="liftSafetyCover"
-                    >
-                      <span class="sos-cover-hinge" aria-hidden="true"></span>
-                      <span class="sos-cover-glass" aria-hidden="true">
-                        <span class="sos-cover-caption"><ShieldCheck :size="17" /> LIFT COVER</span>
-                      </span>
-                      <span class="sos-cover-latch" aria-hidden="true"></span>
-                    </button>
-                  </div>
-                </div>
-                <div id="fire-sos-hold-instruction" class="sos-action-helper" role="status">
-                  <strong>{{ sending ? "Sending Fire SOS…" : holding ? "Keep holding — do not release" : safetyCoverOpen ? "Press and hold the red button for 2 seconds" : "Tap the transparent cover to open it" }}</strong>
-                  <span>{{ safetyCoverOpen ? "Release early to cancel. Sending begins only after the full hold." : "The cover must be open before you can press SOS." }}</span>
-                </div>
-                <div v-if="safetyCoverOpen" class="sos-press-meter" role="progressbar" aria-label="Two-second hold progress" :aria-valuenow="holdProgress" aria-valuemin="0" aria-valuemax="100">
+                <p id="fire-sos-hold-instruction" class="sos-button-instruction" role="status">
+                  {{ sending ? "Sending Fire SOS…" : holding ? "Keep pressing — release early to cancel" : safetyCoverOpen ? "Press and hold the red SOS button for 2 seconds" : "Tap the transparent cover to open it" }}
+                </p>
+                <div v-if="safetyCoverOpen" class="sos-vector-progress" role="progressbar" aria-label="Two-second hold progress"
+                  :aria-valuenow="holdProgress" aria-valuemin="0" aria-valuemax="100">
                   <span :style="{ width: holdProgress + '%' }"></span>
                 </div>
               </div>
@@ -198,6 +162,7 @@ import { useTheme } from "../composables/useTheme";
 import { fetchFireSosSetup, saveFireSosSetup, submitFireSos } from "../services/fireSos";
 import { getSosDevicePass, getDeviceSosSetup, sendDeviceSos, clearSosDevicePass } from "../services/fireSosDevice";
 import IncidentLocationPicker from "./IncidentLocationPicker.vue";
+import SosVectorArt from "./SosVectorArt.vue";
 import Modal from "./Modal.vue";
 
 const { isAuthenticated, user, userRole } = useAuth();
@@ -222,14 +187,14 @@ let activeDrag = null;
 let ignoreFabClick = false;
 const fabStorageKey = computed(() => "bfp-alert:sos-position:" + String(user.value?.id ?? "guest"));
 function clampFab(x, y) {
-  const w = fab.value?.offsetWidth || 160;
-  const h = fab.value?.offsetHeight || 62;
+  const w = fab.value?.offsetWidth || 88;
+  const h = fab.value?.offsetHeight || 103;
   return {
     x: Math.max(10, Math.min(x, Math.max(10, window.innerWidth - w - 10))),
     y: Math.max(10, Math.min(y, Math.max(10, window.innerHeight - h - 10))),
   };
 }
-function defaultFab() { return clampFab((window.innerWidth - (fab.value?.offsetWidth || 160)) / 2, 105); }
+function defaultFab() { return clampFab((window.innerWidth - (fab.value?.offsetWidth || 88)) / 2, 105); }
 function storeFab() {
   if (!fabPosition.value) return;
   try { localStorage.setItem(fabStorageKey.value, JSON.stringify(fabPosition.value)); } catch (_) {}
@@ -545,15 +510,12 @@ onBeforeUnmount(cancelHold);
 
 <style scoped>
 .sos-fab-container{position:fixed;z-index:980;touch-action:none;max-width:calc(100vw - 20px)}
-.sos-fab{display:flex;align-items:center;gap:.6rem;min-height:62px;max-width:100%;padding:.5rem .7rem .5rem .53rem;border:1px solid rgba(255,255,255,.35);border-radius:1rem;background:linear-gradient(135deg,#df3434,#a91818);color:#fff;box-shadow:0 7px 22px rgba(127,29,29,.29),0 2px 6px #0002;font:inherit;cursor:grab;touch-action:none;user-select:none;text-align:left}
-.sos-fab:hover{background:linear-gradient(135deg,#eb4646,#991b1b)}
-.sos-fab:focus-visible{outline:3px solid #fbbf24;outline-offset:3px}
-.dragging .sos-fab{cursor:grabbing;box-shadow:0 15px 30px rgba(127,29,29,.32)}
-.sos-fab-icon{display:grid;place-items:center;width:2.55rem;height:2.55rem;flex:none;border-radius:.7rem;background:rgba(255,255,255,.15)}
-.sos-fab-text{display:grid;line-height:1.25;gap:0}
-.sos-fab-text strong{font-size:.9rem;font-weight:900}
-.sos-fab-text small{font-size:.67rem;font-weight:650;color:rgba(255,255,255,.82)}
-.sos-fab-grip{opacity:.75}
+.sos-fab{display:flex;flex-direction:column;align-items:center;justify-content:center;width:88px;min-height:103px;gap:0;border:0;background:transparent;color:var(--text-primary);padding:0;cursor:grab;touch-action:none;user-select:none;font:inherit}
+.sos-fab-vector{width:88px;height:89px;object-fit:contain;transition:transform .15s ease}
+.sos-fab-label{font-size:.68rem;font-weight:900;letter-spacing:.055em;line-height:1;color:#c81e2a}
+.sos-fab:focus-visible{outline:3px solid #f59e0b;outline-offset:4px;border-radius:50%}
+.dragging .sos-fab{cursor:grabbing}
+.sos-fab:hover .sos-fab-vector{transform:translateY(-2px)}
 .sos-stack{display:flex;flex-direction:column;gap:.85rem;color:var(--text-primary);font-size:var(--bfp-font-body,.9rem)}
 .sos-stack p{margin:0;line-height:1.55}
 .sos-stack a{color:#dc2626;font-weight:800;text-decoration:underline}
@@ -602,7 +564,7 @@ onBeforeUnmount(cancelHold);
 .sos-primary,.sos-hold{border:0;background:#c62828;color:#fff;box-shadow:0 3px 9px rgba(185,28,28,.15)}
 .sos-primary:hover,.sos-hold:hover{background:#a91c1c}
 .sos-primary:disabled,.sos-hold:disabled,.sos-alt:disabled{opacity:.55;cursor:not-allowed}
-.sos-hold{user-select:none;touch-action:none;background:linear-gradient(to right,#7f1d1d var(--sos-progress,0%),#c62828 var(--sos-progress,0%))}
+.sos-hold{user-select:none;touch-action:none;background:#c62828}
 .sos-alt{border:1px solid var(--border-light);background:var(--bg-secondary);color:var(--text-primary)}
 .sos-alt:hover{border-color:rgba(220,38,38,.35)}
 .sos-confirm{display:grid;gap:.3rem;border-color:rgba(220,38,38,.25);background:rgba(220,38,38,.05)}
@@ -611,43 +573,20 @@ onBeforeUnmount(cancelHold);
 @media(max-width:580px){.sos-choice{grid-template-columns:1fr}.sos-option{min-height:55px}.sos-fab{min-height:56px}}
 @media(prefers-reduced-motion:reduce){.sos-fab{transition:none}}
 
-/* Dimensional floating launcher: sculpted red actuator over a steel pedestal. */
-.sos-fab{min-height:78px;gap:.75rem;padding:.45rem .95rem .55rem .52rem;border:1px solid rgba(255,255,255,.4);border-radius:1.3rem;background:linear-gradient(145deg,#bb2029 0%,#870e18 85%);box-shadow:inset 0 1px 1px #ffffff55,inset 0 -3px 0 #490911,0 13px 24px #49091148,0 3px 6px #0003;transition:box-shadow .2s ease,transform .2s ease}
-.sos-fab:hover{background:linear-gradient(145deg,#d52b34,#8b0e19);box-shadow:inset 0 1px 1px #ffffff55,inset 0 -3px 0 #490911,0 16px 28px #49091155,0 3px 6px #0003}
-.sos-fab-disc{position:relative;width:70px;height:63px;flex:none;display:block;filter:drop-shadow(0 4px 3px #28040988)}
-.sos-fab-metal{position:absolute;left:5px;right:5px;bottom:2px;height:31px;border:2px solid #444752;border-radius:50%;background:linear-gradient(180deg,#949ca7 0%,#5d6670 45%,#333b48 88%);box-shadow:inset 0 2px 2px #ffffff88,0 3px 0 #202630}
-.sos-fab-cap{position:absolute;left:10px;right:10px;top:6px;height:43px;border:2px solid #8d0711;border-radius:50%;display:grid;place-items:center;color:white;background:radial-gradient(ellipse at 35% 20%,#ff777a,#f20b1e 43%,#b70014 80%);box-shadow:0 8px 0 #990315,0 10px 2px #22020870,inset 0 3px 4px #ffffff99}
-.sos-fab-lens{position:absolute;left:18px;right:18px;top:10px;height:10px;border-radius:50%;background:#ffffff35;filter:blur(2px);pointer-events:none}
-.sos-fab-text{gap:.15rem}.sos-fab-text strong{font-size:.92rem;letter-spacing:.05em}.sos-fab-text small{font-size:.7rem}.sos-fab-grip{flex:none}
-.sos-fab:focus-visible{outline:3px solid #fbbf24;outline-offset:3px}
-/* Protective glass cover and physical actuator inside the confirmation dialog. */
-.sos-safety-area{display:grid;gap:.75rem;padding:1rem .75rem 1.1rem;border:1px solid rgba(220,38,38,.24);border-radius:1.1rem;background:linear-gradient(160deg,var(--bg-secondary),var(--bg-primary));box-shadow:inset 0 1px 0 #ffffff12}
-.sos-safety-heading{display:flex;justify-content:space-between;align-items:center;gap:.6rem;font-size:.67rem;letter-spacing:.065em;font-weight:900;color:var(--text-secondary)}
-.sos-safety-heading>span:first-child{display:flex;align-items:center;gap:.35rem;color:#c62828}
-.sos-emergency-console{display:grid;place-items:center;min-height:196px;overflow:visible;perspective:650px}
-.sos-guard-machine{position:relative;width:230px;height:182px;display:grid;place-items:center;isolation:isolate}
-.sos-machine-plinth{position:absolute;left:24px;right:24px;bottom:7px;height:73px;border-radius:50%;border:3px solid #49505c;background:linear-gradient(180deg,#a7afb9 0%,#777e89 29%,#444b55 61%,#282e38 84%);box-shadow:inset 0 3px 3px #fff8,inset 0 -4px 2px #2228,0 12px 15px #0005}
-.sos-machine-ring{position:absolute;left:37px;right:37px;bottom:39px;height:58px;border-radius:50%;border:3px solid #343a44;background:radial-gradient(ellipse at 50% 30%,#aeb4be,#585e68 68%,#343944);box-shadow:inset 0 3px 3px #fff8,0 4px 3px #0005}
-.sos-machine-push{position:absolute;left:54px;top:30px;width:122px;height:118px;display:grid;place-items:center;border:0;background:none;cursor:pointer;touch-action:none;user-select:none;z-index:2;outline-offset:6px;transform:translateY(var(--sos-press-depth,0px));transition:transform .09s linear}
-.sos-machine-push::before{content:"";position:absolute;inset:10px 0 2px;border:3px solid #8b0e16;border-radius:50%;background:linear-gradient(#f40b23 0%,#e4081e 60%,#9f0618 61%,#770616 100%);box-shadow:0 14px 0 #8e0717,0 18px 4px #2801098c,inset 0 5px 8px #ffffff90,inset 0 -3px 5px #64000988}
-.sos-machine-face{position:relative;display:grid;justify-items:center;gap:0;transform:translateY(-4px);color:#fff;text-shadow:0 2px 2px #63000d;pointer-events:none}
-.sos-machine-face strong{font-weight:1000;font-size:1.13rem;letter-spacing:.14em}
-.sos-machine-push:focus-visible{outline:3px solid #fbbf24;border-radius:50%}
-.sos-machine-push:disabled{cursor:not-allowed}
-.sos-safety-cover{position:absolute;inset:0;z-index:4;background:transparent;border:0;padding:0;cursor:pointer;transform-origin:50% 25%;transform:rotateX(0deg);transition:transform .62s cubic-bezier(.15,.8,.2,1),opacity .42s ease;transform-style:preserve-3d}
-.sos-safety-cover:focus-visible{outline:3px solid #fbbf24;border-radius:1rem}
-.sos-cover-hinge{position:absolute;left:50px;right:50px;top:0;height:14px;border-radius:12px;background:linear-gradient(#b6c5d5,#4d5969 62%,#2e3541);box-shadow:0 3px 4px #0004}
-.sos-cover-glass{position:absolute;left:38px;right:38px;top:10px;bottom:5px;border:3px solid #c4ebff99;border-radius:45% 45% 30% 30% / 37% 37% 18% 18%;background:linear-gradient(120deg,#ffffff52 0%,#b4e7ff22 31%,#ffffff0a 51%,#f1fbff48 95%);box-shadow:inset 5px 5px 11px #ffffff70,inset -5px -8px 10px #5187a036,0 9px 20px #283b4a42;backdrop-filter:blur(1.5px);display:grid;place-items:start center;padding-top:2rem;box-sizing:border-box}
-.sos-cover-caption{display:flex;align-items:center;gap:.3rem;padding:.28rem .55rem;border-radius:999px;border:1px solid #ffffffa8;background:#091d3480;color:white;font-size:.65rem;font-weight:900;letter-spacing:.07em;white-space:nowrap}
-.sos-cover-latch{position:absolute;bottom:9px;left:91px;right:91px;height:14px;background:linear-gradient(#c7d2dd,#5e6d7c);border-radius:4px 4px 8px 8px;box-shadow:0 2px 4px #0004}
-.cover-open .sos-safety-cover{transform:rotateX(-105deg) translateY(-12px);opacity:0;pointer-events:none}
-.cover-open .sos-machine-push:not(:disabled):hover{filter:brightness(1.08)}
-.sos-safety-area.pressing .sos-machine-face{filter:brightness(.96)}
-.sos-action-helper{display:grid;text-align:center;gap:.27rem;color:var(--text-primary);line-height:1.35}
-.sos-action-helper strong{font-size:.84rem}.sos-action-helper span{font-size:.74rem;color:var(--text-secondary)}
-.sos-press-meter{overflow:hidden;height:8px;border-radius:100px;background:var(--border-light);box-shadow:inset 0 1px 2px #0002}
-.sos-press-meter>span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ef4444,#9f1239);transition:width .04s linear}
-.sos-safety-area.locked .sos-machine-push{opacity:.76}
-@media(max-width:580px){.sos-fab{min-height:70px;padding:.35rem .6rem}.sos-fab-disc{width:62px;transform:scale(.9);transform-origin:left center}.sos-fab-text strong{font-size:.81rem}.sos-fab-text small{font-size:.62rem}.sos-emergency-console{min-height:190px}}
-@media(prefers-reduced-motion:reduce){.sos-safety-cover,.sos-machine-push,.sos-fab{transition:none}.sos-press-meter>span{transition:none}}
+/* Standalone SOS vector, with no rectangular card or gradients. */
+.sos-button-control{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.45rem;padding:.3rem 0 .45rem;background:transparent;border:0}
+.sos-control-stage{display:flex;align-items:center;gap:.4rem;color:#c62828;font-size:.7rem;font-weight:850;letter-spacing:.065em;text-align:center}
+.sos-vector-stage{width:min(100%,300px);aspect-ratio:240/244;position:relative;overflow:visible;isolation:isolate}
+.sos-button-illustration{width:100%;height:100%;display:block}
+.sos-cover-hit,.sos-press-hit{position:absolute;z-index:2;background:transparent;border:0;touch-action:none;cursor:pointer;user-select:none}
+.sos-cover-hit{inset:4% 12% 17%;border-radius:47% 47% 36% 36%}
+.sos-press-hit{left:24%;top:37%;width:52%;height:30%;border-radius:50%}
+.sos-cover-hit:focus-visible,.sos-press-hit:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+.sos-cover-hit:disabled,.sos-press-hit:disabled{cursor:not-allowed}
+.sos-screen-reader{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.sos-button-instruction{margin:0;text-align:center;color:var(--text-primary);font-weight:800;font-size:.85rem;line-height:1.5}
+.sos-vector-progress{width:min(82%,270px);height:7px;background:#d1d5db;border-radius:999px;overflow:hidden}
+.sos-vector-progress span{display:block;height:100%;background:#dc2626;transition:width .04s linear}
+@media(max-width:580px){.sos-vector-stage{width:min(100%,255px)}.sos-fab{width:82px;min-height:98px}.sos-fab-vector{width:82px;height:83px}}
+@media(prefers-reduced-motion:reduce){.sos-fab-vector,.sos-vector-progress span{transition:none}}
 </style>
