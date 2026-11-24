@@ -7,8 +7,12 @@
         @pointerdown="fabDown" @pointermove="fabMove" @pointerup="fabUp"
         @pointercancel="fabCancel" @lostpointercapture="fabCancel"
         @keydown="fabKeydown" @click="fabClick">
-        <span class="sos-fab-icon"><Siren :size="21" /></span>
-        <span class="sos-fab-text"><strong>Fire SOS</strong><small>Tap to report</small></span>
+        <span class="sos-fab-disc" aria-hidden="true">
+          <span class="sos-fab-metal"></span>
+          <span class="sos-fab-cap"><Siren :size="21" /></span>
+          <span class="sos-fab-lens"></span>
+        </span>
+        <span class="sos-fab-text"><strong>FIRE SOS</strong><small>Tap to review location</small></span>
         <GripVertical :size="17" class="sos-fab-grip" aria-hidden="true"/>
       </button>
     </div>
@@ -91,25 +95,69 @@
                 <strong>{{ choice === "default" ? defaultLocation.address : locationAddress || "Choose fire location" }}</strong>
                 <small>Unverified Fire SOS · BFP-Alert administrators will be notified.</small>
               </div>
-              <button
-                class="sos-hold"
-                type="button"
-                :disabled="sending || Boolean(activeAlert) || (choice === 'new' && !validLocation)"
-                :style="{ '--sos-progress': `${holdProgress}%` }"
-                @pointerdown="startHold"
-                @pointerup="stopHold"
-                @pointerleave="stopHold"
-                @pointercancel="stopHold"
-                @contextmenu.prevent
-                @keydown.space.prevent="startKeyboardHold"
-                @keyup.space.prevent="stopHold"
-                @keydown.enter.prevent="startKeyboardHold"
-                @keyup.enter.prevent="stopHold"
+              <div
+                class="sos-safety-area"
+                :class="{ 'cover-open': safetyCoverOpen, pressing: holding || sending, locked: sending || Boolean(activeAlert) || (choice === 'new' && !validLocation) }"
+                :style="{ '--sos-progress': holdProgress + '%', '--sos-press-depth': (sending ? 9 : Math.round(holdProgress * 0.09)) + 'px' }"
               >
-                <Siren :size="18" /> {{ sending ? "Sending..." : activeAlert ? "Fire SOS already active" : "Hold 2 seconds to send Fire SOS" }}
-              </button>
-              <button class="sos-alt" type="button" :disabled="sending || Boolean(activeAlert) || (choice === 'new' && !validLocation)" @click="confirmOpen = true">
-                Can’t hold? Tap to confirm instead
+                <div class="sos-safety-heading">
+                  <span><ShieldCheck :size="15" /> PROTECTED FIRE SOS</span>
+                  <span>{{ safetyCoverOpen ? 'STEP 2 OF 2' : 'STEP 1 OF 2' }}</span>
+                </div>
+                <div class="sos-emergency-console">
+                  <div class="sos-guard-machine">
+                    <span class="sos-machine-plinth" aria-hidden="true"></span>
+                    <span class="sos-machine-ring" aria-hidden="true"></span>
+                    <button
+                      ref="pressButton"
+                      class="sos-machine-push"
+                      type="button"
+                      :disabled="!safetyCoverOpen || sending || Boolean(activeAlert) || (choice === 'new' && !validLocation)"
+                      aria-label="Hold Fire SOS for two seconds to send an unverified alert"
+                      aria-describedby="fire-sos-hold-instruction"
+                      @pointerdown="startHold"
+                      @pointerup="stopHold"
+                      @pointerleave="stopHold"
+                      @pointercancel="stopHold"
+                      @blur="stopHold"
+                      @contextmenu.prevent
+                      @keydown.space.prevent="startKeyboardHold"
+                      @keyup.space.prevent="stopHold"
+                      @keydown.enter.prevent="startKeyboardHold"
+                      @keyup.enter.prevent="stopHold"
+                    >
+                      <span class="sos-machine-face">
+                        <Siren :size="23" aria-hidden="true" />
+                        <strong>SOS</strong>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      class="sos-safety-cover"
+                      :disabled="safetyCoverOpen || sending || Boolean(activeAlert) || (choice === 'new' && !validLocation)"
+                      :tabindex="safetyCoverOpen ? -1 : 0"
+                      :aria-hidden="safetyCoverOpen"
+                      aria-label="Lift transparent safety cover to arm Fire SOS"
+                      @click="liftSafetyCover"
+                    >
+                      <span class="sos-cover-hinge" aria-hidden="true"></span>
+                      <span class="sos-cover-glass" aria-hidden="true">
+                        <span class="sos-cover-caption"><ShieldCheck :size="17" /> LIFT COVER</span>
+                      </span>
+                      <span class="sos-cover-latch" aria-hidden="true"></span>
+                    </button>
+                  </div>
+                </div>
+                <div id="fire-sos-hold-instruction" class="sos-action-helper" role="status">
+                  <strong>{{ sending ? "Sending Fire SOS…" : holding ? "Keep holding — do not release" : safetyCoverOpen ? "Press and hold the red button for 2 seconds" : "Tap the transparent cover to open it" }}</strong>
+                  <span>{{ safetyCoverOpen ? "Release early to cancel. Sending begins only after the full hold." : "The cover must be open before you can press SOS." }}</span>
+                </div>
+                <div v-if="safetyCoverOpen" class="sos-press-meter" role="progressbar" aria-label="Two-second hold progress" :aria-valuenow="holdProgress" aria-valuemin="0" aria-valuemax="100">
+                  <span :style="{ width: holdProgress + '%' }"></span>
+                </div>
+              </div>
+              <button class="sos-alt" type="button" :disabled="!safetyCoverOpen || sending || Boolean(activeAlert) || (choice === 'new' && !validLocation)" @click="confirmOpen = true">
+                Can't hold? Use accessible confirmation instead
               </button>
             </template>
             <button type="button" class="sos-edit-link sos-reset" @click="resetFab"><GripVertical :size="14" /> Reset floating SOS position</button>
@@ -262,6 +310,9 @@ const mapLocation = ref({ lat: null, lng: null });
 const choice = ref("default");
 const note = ref("");
 const holdProgress = ref(0);
+const holding = ref(false);
+const safetyCoverOpen = ref(false);
+const pressButton = ref(null);
 const lastReference = ref("");
 const introDismissed = ref(false);
 let holdTimer = null;
@@ -318,6 +369,7 @@ watch(() => [isCitizen.value, user.value?.id], async ([active]) => {
     activeAlert.value = null;
     deviceIdentity.value = { name: "", phone: "" };
     cancelHold();
+    safetyCoverOpen.value = false;
     return;
   }
   await loadSetup();
@@ -335,6 +387,8 @@ async function dismissIntro() {
 }
 
 async function openPanel() {
+  cancelHold();
+  safetyCoverOpen.value = false;
   guestOpen.value = false;
   panelOpen.value = true;
   error.value = "";
@@ -369,6 +423,7 @@ watch(choice, (value) => {
 
 function closePanel() {
   cancelHold();
+  safetyCoverOpen.value = false;
   panelOpen.value = false;
   confirmOpen.value = false;
 }
@@ -400,21 +455,36 @@ function cancelHold() {
   if (progressTimer) clearInterval(progressTimer);
   holdTimer = null;
   progressTimer = null;
+  holding.value = false;
   holdProgress.value = 0;
 }
-function stopHold() { cancelHold(); }
+function stopHold() {
+  if (!sending.value) cancelHold();
+}
+async function liftSafetyCover() {
+  if (safetyCoverOpen.value || sending.value || activeAlert.value || setupError.value) return;
+  if (choice.value === "new" && !validLocation.value) return;
+  safetyCoverOpen.value = true;
+  await nextTick();
+  pressButton.value?.focus({ preventScroll: true });
+}
 
 function startHold(event) {
   if (event.button !== undefined && event.button !== 0) return;
-  if (sending.value || activeAlert.value || holdTimer || !profileComplete.value || setupError.value) return;
+  if (!safetyCoverOpen.value || sending.value || activeAlert.value || holdTimer || !profileComplete.value || setupError.value) return;
   if (choice.value === "new" && !validLocation.value) return;
   holdStarted = Date.now();
   holdProgress.value = 0;
+  holding.value = true;
   progressTimer = setInterval(() => {
     holdProgress.value = Math.min(100, Math.round((Date.now() - holdStarted) / 20));
   }, 40);
   holdTimer = setTimeout(() => {
-    cancelHold();
+    if (progressTimer) clearInterval(progressTimer);
+    holdTimer = null;
+    progressTimer = null;
+    holding.value = false;
+    holdProgress.value = 100;
     void send();
   }, 2000);
 }
@@ -427,7 +497,7 @@ async function confirmAndSend() {
   await send();
 }
 async function send() {
-  if (sending.value || activeAlert.value || !defaultLocation.value || !profileComplete.value || setupError.value) return;
+  if (!safetyCoverOpen.value || sending.value || activeAlert.value || !defaultLocation.value || !profileComplete.value || setupError.value) return;
   sending.value = true;
   error.value = "";
   if (!requestId) requestId = globalThis.crypto?.randomUUID?.();
@@ -467,6 +537,7 @@ async function send() {
     }
   } finally {
     sending.value = false;
+    holdProgress.value = 0;
   }
 }
 onBeforeUnmount(cancelHold);
