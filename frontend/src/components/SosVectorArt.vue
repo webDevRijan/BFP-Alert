@@ -30,7 +30,7 @@
     </g>
 
     <!-- Translucent, hinged flat-vector guard. Click it first to open. -->
-    <g class="sos-cover-closed" v-if="!compact">
+    <g class="sos-cover-closed">
       <path d="M51 106 C51 60 81 42 120 42 C159 42 189 60 189 106 L189 162
         C189 184 159 194 120 194 C81 194 51 184 51 162 Z"
         fill="#bde5f9" fill-opacity=".4" stroke="#536a7a" stroke-width="4" />
@@ -42,7 +42,7 @@
     </g>
 
     <!-- In the open state the safety cover folds upward, clear of the button. -->
-    <g class="sos-cover-open" v-if="!compact">
+    <g class="sos-cover-open">
       <path d="M50 78 C50 33 81 15 120 15 C159 15 190 33 190 78
         C190 100 158 109 120 109 C82 109 50 100 50 78 Z"
         fill="#bde5f9" fill-opacity=".32" stroke="#536a7a" stroke-width="4" />
@@ -82,7 +82,7 @@ defineProps({
 .sos-cover-open { opacity: 0; transform: translateY(25px) scaleY(.45); }
 .sos-vector-art.is-open .sos-cover-open { opacity: 1; transform: none; }
 .sos-vector-art.is-open .sos-cover-closed { opacity: 0; transform: translateY(-45px) scaleY(.5); }
-.sos-vector-art.is-compact .sos-pulse { display: none; }
+.sos-vector-art.is-compact .sos-pulse, .sos-vector-art.is-compact .sos-cover-closed, .sos-vector-art.is-compact .sos-cover-open { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .sos-actuator, .sos-red-face, .sos-cover-closed, .sos-cover-open { transition: none; }
   .sos-vector-art.is-pressed .sos-pulse { animation: none; }
