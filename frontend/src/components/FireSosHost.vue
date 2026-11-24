@@ -7,9 +7,7 @@
         @pointerdown="fabDown" @pointermove="fabMove" @pointerup="fabUp"
         @pointercancel="fabCancel" @lostpointercapture="fabCancel"
         @keydown="fabKeydown" @click="fabClick">
-        <span class="sos-fab-icon"><Siren :size="21" /></span>
-        <span class="sos-fab-text"><strong>Fire SOS</strong><small>Tap to report</small></span>
-        <GripVertical :size="17" class="sos-fab-grip" aria-hidden="true"/>
+        <SosVectorArt compact class="sos-fab-vector" />
       </button>
     </div>
 
@@ -91,25 +89,38 @@
                 <strong>{{ choice === "default" ? defaultLocation.address : locationAddress || "Choose fire location" }}</strong>
                 <small>Unverified Fire SOS · BFP-Alert administrators will be notified.</small>
               </div>
-              <button
-                class="sos-hold"
-                type="button"
-                :disabled="sending || Boolean(activeAlert) || (choice === 'new' && !validLocation)"
-                :style="{ '--sos-progress': `${holdProgress}%` }"
-                @pointerdown="startHold"
-                @pointerup="stopHold"
-                @pointerleave="stopHold"
-                @pointercancel="stopHold"
-                @contextmenu.prevent
-                @keydown.space.prevent="startKeyboardHold"
-                @keyup.space.prevent="stopHold"
-                @keydown.enter.prevent="startKeyboardHold"
-                @keyup.enter.prevent="stopHold"
-              >
-                <Siren :size="18" /> {{ sending ? "Sending..." : activeAlert ? "Fire SOS already active" : "Hold 2 seconds to send Fire SOS" }}
-              </button>
-              <button class="sos-alt" type="button" :disabled="sending || Boolean(activeAlert) || (choice === 'new' && !validLocation)" @click="confirmOpen = true">
-                Can’t hold? Tap to confirm instead
+              <div class="sos-button-control" :class="{ 'is-open': safetyCoverOpen, 'is-holding': holding }">
+                <p class="sos-control-stage"><ShieldCheck :size="17" /> {{ safetyCoverOpen ? "2 / 2 · HOLD TO SEND" : "1 / 2 · LIFT THE SAFETY COVER" }}</p>
+                <div class="sos-vector-stage">
+                  <SosVectorArt :cover-open="safetyCoverOpen" :pressed="holding || sending" :progress="holdProgress" class="sos-button-illustration" />
+                  <button v-if="!safetyCoverOpen" type="button" class="sos-cover-hit"
+                    :disabled="sending || Boolean(activeAlert) || !profileComplete || (choice === 'new' && !validLocation)"
+                    aria-label="Lift the transparent safety cover to reveal Fire SOS"
+                    @click="liftSafetyCover">
+                    <span class="sos-screen-reader">Open transparent SOS safety cover</span>
+                  </button>
+                  <button v-else ref="pressButton" class="sos-press-hit" type="button"
+                    :disabled="sending || Boolean(activeAlert) || (choice === 'new' && !validLocation)"
+                    aria-label="Press and hold Fire SOS for two seconds to send"
+                    aria-describedby="fire-sos-hold-instruction"
+                    @pointerdown="startHold" @pointerup="stopHold" @pointerleave="stopHold"
+                    @pointercancel="stopHold" @lostpointercapture="stopHold" @blur="stopHold"
+                    @contextmenu.prevent
+                    @keydown.space.prevent="startKeyboardHold" @keyup.space.prevent="stopHold"
+                    @keydown.enter.prevent="startKeyboardHold" @keyup.enter.prevent="stopHold">
+                    <span class="sos-screen-reader">Hold for 2 seconds</span>
+                  </button>
+                </div>
+                <p id="fire-sos-hold-instruction" class="sos-button-instruction" role="status">
+                  {{ sending ? "Sending Fire SOS…" : holding ? "Keep pressing — release early to cancel" : safetyCoverOpen ? "Press and hold the red SOS button for 2 seconds" : "Tap the transparent cover to open it" }}
+                </p>
+                <div v-if="safetyCoverOpen" class="sos-vector-progress" role="progressbar" aria-label="Two-second hold progress"
+                  :aria-valuenow="holdProgress" aria-valuemin="0" aria-valuemax="100">
+                  <span :style="{ width: holdProgress + '%' }"></span>
+                </div>
+              </div>
+              <button class="sos-alt" type="button" :disabled="!safetyCoverOpen || sending || Boolean(activeAlert) || (choice === 'new' && !validLocation)" @click="confirmOpen = true">
+                Can't hold? Use accessible confirmation instead
               </button>
             </template>
             <button type="button" class="sos-edit-link sos-reset" @click="resetFab"><GripVertical :size="14" /> Reset floating SOS position</button>
@@ -144,12 +155,13 @@
 <script setup>
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { CheckCircle2, Flame, GripVertical, Home, Info, MapPin, MapPinned, Pencil, PhoneCall, ShieldAlert, Siren, UserRound } from "lucide-vue-next";
+import { CheckCircle2, Flame, GripVertical, Home, Info, MapPin, MapPinned, Pencil, PhoneCall, ShieldAlert, ShieldCheck, Siren, UserRound } from "lucide-vue-next";
 import { useAuth } from "../composables/useAuth";
 import { useTheme } from "../composables/useTheme";
 import { fetchFireSosSetup, saveFireSosSetup, submitFireSos } from "../services/fireSos";
 import { getSosDevicePass, getDeviceSosSetup, sendDeviceSos, clearSosDevicePass } from "../services/fireSosDevice";
 import IncidentLocationPicker from "./IncidentLocationPicker.vue";
+import SosVectorArt from "./SosVectorArt.vue";
 import Modal from "./Modal.vue";
 
 const { isAuthenticated, user, userRole } = useAuth();
@@ -174,14 +186,14 @@ let activeDrag = null;
 let ignoreFabClick = false;
 const fabStorageKey = computed(() => "bfp-alert:sos-position:" + String(user.value?.id ?? "guest"));
 function clampFab(x, y) {
-  const w = fab.value?.offsetWidth || 160;
-  const h = fab.value?.offsetHeight || 62;
+  const w = fab.value?.offsetWidth || 164;
+  const h = fab.value?.offsetHeight || 167;
   return {
     x: Math.max(10, Math.min(x, Math.max(10, window.innerWidth - w - 10))),
     y: Math.max(10, Math.min(y, Math.max(10, window.innerHeight - h - 10))),
   };
 }
-function defaultFab() { return clampFab((window.innerWidth - (fab.value?.offsetWidth || 160)) / 2, 105); }
+function defaultFab() { return clampFab((window.innerWidth - (fab.value?.offsetWidth || 164)) / 2, 105); }
 function storeFab() {
   if (!fabPosition.value) return;
   try { localStorage.setItem(fabStorageKey.value, JSON.stringify(fabPosition.value)); } catch (_) {}
@@ -262,6 +274,9 @@ const mapLocation = ref({ lat: null, lng: null });
 const choice = ref("default");
 const note = ref("");
 const holdProgress = ref(0);
+const holding = ref(false);
+const safetyCoverOpen = ref(false);
+const pressButton = ref(null);
 const lastReference = ref("");
 const introDismissed = ref(false);
 let holdTimer = null;
@@ -318,6 +333,7 @@ watch(() => [isCitizen.value, user.value?.id], async ([active]) => {
     activeAlert.value = null;
     deviceIdentity.value = { name: "", phone: "" };
     cancelHold();
+    safetyCoverOpen.value = false;
     return;
   }
   await loadSetup();
@@ -335,6 +351,8 @@ async function dismissIntro() {
 }
 
 async function openPanel() {
+  cancelHold();
+  safetyCoverOpen.value = false;
   guestOpen.value = false;
   panelOpen.value = true;
   error.value = "";
@@ -369,6 +387,7 @@ watch(choice, (value) => {
 
 function closePanel() {
   cancelHold();
+  safetyCoverOpen.value = false;
   panelOpen.value = false;
   confirmOpen.value = false;
 }
@@ -400,21 +419,36 @@ function cancelHold() {
   if (progressTimer) clearInterval(progressTimer);
   holdTimer = null;
   progressTimer = null;
+  holding.value = false;
   holdProgress.value = 0;
 }
-function stopHold() { cancelHold(); }
+function stopHold() {
+  if (!sending.value) cancelHold();
+}
+async function liftSafetyCover() {
+  if (safetyCoverOpen.value || sending.value || activeAlert.value || setupError.value) return;
+  if (choice.value === "new" && !validLocation.value) return;
+  safetyCoverOpen.value = true;
+  await nextTick();
+  pressButton.value?.focus({ preventScroll: true });
+}
 
 function startHold(event) {
   if (event.button !== undefined && event.button !== 0) return;
-  if (sending.value || activeAlert.value || holdTimer || !profileComplete.value || setupError.value) return;
+  if (!safetyCoverOpen.value || sending.value || activeAlert.value || holdTimer || !profileComplete.value || setupError.value) return;
   if (choice.value === "new" && !validLocation.value) return;
   holdStarted = Date.now();
   holdProgress.value = 0;
+  holding.value = true;
   progressTimer = setInterval(() => {
     holdProgress.value = Math.min(100, Math.round((Date.now() - holdStarted) / 20));
   }, 40);
   holdTimer = setTimeout(() => {
-    cancelHold();
+    if (progressTimer) clearInterval(progressTimer);
+    holdTimer = null;
+    progressTimer = null;
+    holding.value = false;
+    holdProgress.value = 100;
     void send();
   }, 2000);
 }
@@ -427,7 +461,7 @@ async function confirmAndSend() {
   await send();
 }
 async function send() {
-  if (sending.value || activeAlert.value || !defaultLocation.value || !profileComplete.value || setupError.value) return;
+  if (!safetyCoverOpen.value || sending.value || activeAlert.value || !defaultLocation.value || !profileComplete.value || setupError.value) return;
   sending.value = true;
   error.value = "";
   if (!requestId) requestId = globalThis.crypto?.randomUUID?.();
@@ -467,6 +501,7 @@ async function send() {
     }
   } finally {
     sending.value = false;
+    holdProgress.value = 0;
   }
 }
 onBeforeUnmount(cancelHold);
@@ -474,15 +509,11 @@ onBeforeUnmount(cancelHold);
 
 <style scoped>
 .sos-fab-container{position:fixed;z-index:980;touch-action:none;max-width:calc(100vw - 20px)}
-.sos-fab{display:flex;align-items:center;gap:.6rem;min-height:62px;max-width:100%;padding:.5rem .7rem .5rem .53rem;border:1px solid rgba(255,255,255,.35);border-radius:1rem;background:linear-gradient(135deg,#df3434,#a91818);color:#fff;box-shadow:0 7px 22px rgba(127,29,29,.29),0 2px 6px #0002;font:inherit;cursor:grab;touch-action:none;user-select:none;text-align:left}
-.sos-fab:hover{background:linear-gradient(135deg,#eb4646,#991b1b)}
-.sos-fab:focus-visible{outline:3px solid #fbbf24;outline-offset:3px}
-.dragging .sos-fab{cursor:grabbing;box-shadow:0 15px 30px rgba(127,29,29,.32)}
-.sos-fab-icon{display:grid;place-items:center;width:2.55rem;height:2.55rem;flex:none;border-radius:.7rem;background:rgba(255,255,255,.15)}
-.sos-fab-text{display:grid;line-height:1.25;gap:0}
-.sos-fab-text strong{font-size:.9rem;font-weight:900}
-.sos-fab-text small{font-size:.67rem;font-weight:650;color:rgba(255,255,255,.82)}
-.sos-fab-grip{opacity:.75}
+.sos-fab{display:flex;flex-direction:column;align-items:center;justify-content:center;width:164px;min-height:167px;gap:0;border:0;background:transparent;color:var(--text-primary);padding:0;cursor:grab;touch-action:none;user-select:none;font:inherit}
+.sos-fab-vector{width:164px;height:167px;object-fit:contain;transition:transform .15s ease}
+.sos-fab:focus-visible{outline:3px solid #f59e0b;outline-offset:4px;border-radius:50%}
+.dragging .sos-fab{cursor:grabbing}
+.sos-fab:hover .sos-fab-vector{transform:translateY(-2px)}
 .sos-stack{display:flex;flex-direction:column;gap:.85rem;color:var(--text-primary);font-size:var(--bfp-font-body,.9rem)}
 .sos-stack p{margin:0;line-height:1.55}
 .sos-stack a{color:#dc2626;font-weight:800;text-decoration:underline}
@@ -531,7 +562,7 @@ onBeforeUnmount(cancelHold);
 .sos-primary,.sos-hold{border:0;background:#c62828;color:#fff;box-shadow:0 3px 9px rgba(185,28,28,.15)}
 .sos-primary:hover,.sos-hold:hover{background:#a91c1c}
 .sos-primary:disabled,.sos-hold:disabled,.sos-alt:disabled{opacity:.55;cursor:not-allowed}
-.sos-hold{user-select:none;touch-action:none;background:linear-gradient(to right,#7f1d1d var(--sos-progress,0%),#c62828 var(--sos-progress,0%))}
+.sos-hold{user-select:none;touch-action:none;background:#c62828}
 .sos-alt{border:1px solid var(--border-light);background:var(--bg-secondary);color:var(--text-primary)}
 .sos-alt:hover{border-color:rgba(220,38,38,.35)}
 .sos-confirm{display:grid;gap:.3rem;border-color:rgba(220,38,38,.25);background:rgba(220,38,38,.05)}
@@ -539,4 +570,21 @@ onBeforeUnmount(cancelHold);
 .sos-reset{margin-top:.15rem}
 @media(max-width:580px){.sos-choice{grid-template-columns:1fr}.sos-option{min-height:55px}.sos-fab{min-height:56px}}
 @media(prefers-reduced-motion:reduce){.sos-fab{transition:none}}
+
+/* Standalone SOS vector, with no rectangular card or gradients. */
+.sos-button-control{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.45rem;padding:.3rem 0 .45rem;background:transparent;border:0}
+.sos-control-stage{display:flex;align-items:center;gap:.4rem;color:#c62828;font-size:.7rem;font-weight:850;letter-spacing:.065em;text-align:center}
+.sos-vector-stage{width:min(100%,390px);aspect-ratio:240/244;position:relative;overflow:visible;isolation:isolate}
+.sos-button-illustration{width:100%;height:100%;display:block}
+.sos-cover-hit,.sos-press-hit{position:absolute;z-index:2;background:transparent;border:0;touch-action:none;cursor:pointer;user-select:none}
+.sos-cover-hit{inset:4% 12% 17%;border-radius:47% 47% 36% 36%}
+.sos-press-hit{left:20%;top:39%;width:60%;height:42%;border-radius:50%}
+.sos-cover-hit:focus-visible,.sos-press-hit:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+.sos-cover-hit:disabled,.sos-press-hit:disabled{cursor:not-allowed}
+.sos-screen-reader{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.sos-button-instruction{margin:0;text-align:center;color:var(--text-primary);font-weight:800;font-size:.85rem;line-height:1.5}
+.sos-vector-progress{width:min(82%,270px);height:7px;background:#d1d5db;border-radius:999px;overflow:hidden}
+.sos-vector-progress span{display:block;height:100%;background:#dc2626;transition:width .04s linear}
+@media(max-width:580px){.sos-vector-stage{width:min(100%,330px)}.sos-fab{width:144px;min-height:148px}.sos-fab-vector{width:144px;height:148px}}
+@media(prefers-reduced-motion:reduce){.sos-fab-vector,.sos-vector-progress span{transition:none}}
 </style>
