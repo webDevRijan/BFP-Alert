@@ -610,4 +610,44 @@ onBeforeUnmount(cancelHold);
 .sos-reset{margin-top:.15rem}
 @media(max-width:580px){.sos-choice{grid-template-columns:1fr}.sos-option{min-height:55px}.sos-fab{min-height:56px}}
 @media(prefers-reduced-motion:reduce){.sos-fab{transition:none}}
+
+/* Dimensional floating launcher: sculpted red actuator over a steel pedestal. */
+.sos-fab{min-height:78px;gap:.75rem;padding:.45rem .95rem .55rem .52rem;border:1px solid rgba(255,255,255,.4);border-radius:1.3rem;background:linear-gradient(145deg,#bb2029 0%,#870e18 85%);box-shadow:inset 0 1px 1px #ffffff55,inset 0 -3px 0 #490911,0 13px 24px #49091148,0 3px 6px #0003;transition:box-shadow .2s ease,transform .2s ease}
+.sos-fab:hover{background:linear-gradient(145deg,#d52b34,#8b0e19);box-shadow:inset 0 1px 1px #ffffff55,inset 0 -3px 0 #490911,0 16px 28px #49091155,0 3px 6px #0003}
+.sos-fab-disc{position:relative;width:70px;height:63px;flex:none;display:block;filter:drop-shadow(0 4px 3px #28040988)}
+.sos-fab-metal{position:absolute;left:5px;right:5px;bottom:2px;height:31px;border:2px solid #444752;border-radius:50%;background:linear-gradient(180deg,#949ca7 0%,#5d6670 45%,#333b48 88%);box-shadow:inset 0 2px 2px #ffffff88,0 3px 0 #202630}
+.sos-fab-cap{position:absolute;left:10px;right:10px;top:6px;height:43px;border:2px solid #8d0711;border-radius:50%;display:grid;place-items:center;color:white;background:radial-gradient(ellipse at 35% 20%,#ff777a,#f20b1e 43%,#b70014 80%);box-shadow:0 8px 0 #990315,0 10px 2px #22020870,inset 0 3px 4px #ffffff99}
+.sos-fab-lens{position:absolute;left:18px;right:18px;top:10px;height:10px;border-radius:50%;background:#ffffff35;filter:blur(2px);pointer-events:none}
+.sos-fab-text{gap:.15rem}.sos-fab-text strong{font-size:.92rem;letter-spacing:.05em}.sos-fab-text small{font-size:.7rem}.sos-fab-grip{flex:none}
+.sos-fab:focus-visible{outline:3px solid #fbbf24;outline-offset:3px}
+/* Protective glass cover and physical actuator inside the confirmation dialog. */
+.sos-safety-area{display:grid;gap:.75rem;padding:1rem .75rem 1.1rem;border:1px solid rgba(220,38,38,.24);border-radius:1.1rem;background:linear-gradient(160deg,var(--bg-secondary),var(--bg-primary));box-shadow:inset 0 1px 0 #ffffff12}
+.sos-safety-heading{display:flex;justify-content:space-between;align-items:center;gap:.6rem;font-size:.67rem;letter-spacing:.065em;font-weight:900;color:var(--text-secondary)}
+.sos-safety-heading>span:first-child{display:flex;align-items:center;gap:.35rem;color:#c62828}
+.sos-emergency-console{display:grid;place-items:center;min-height:196px;overflow:visible;perspective:650px}
+.sos-guard-machine{position:relative;width:230px;height:182px;display:grid;place-items:center;isolation:isolate}
+.sos-machine-plinth{position:absolute;left:24px;right:24px;bottom:7px;height:73px;border-radius:50%;border:3px solid #49505c;background:linear-gradient(180deg,#a7afb9 0%,#777e89 29%,#444b55 61%,#282e38 84%);box-shadow:inset 0 3px 3px #fff8,inset 0 -4px 2px #2228,0 12px 15px #0005}
+.sos-machine-ring{position:absolute;left:37px;right:37px;bottom:39px;height:58px;border-radius:50%;border:3px solid #343a44;background:radial-gradient(ellipse at 50% 30%,#aeb4be,#585e68 68%,#343944);box-shadow:inset 0 3px 3px #fff8,0 4px 3px #0005}
+.sos-machine-push{position:absolute;left:54px;top:30px;width:122px;height:118px;display:grid;place-items:center;border:0;background:none;cursor:pointer;touch-action:none;user-select:none;z-index:2;outline-offset:6px;transform:translateY(var(--sos-press-depth,0px));transition:transform .09s linear}
+.sos-machine-push::before{content:"";position:absolute;inset:10px 0 2px;border:3px solid #8b0e16;border-radius:50%;background:linear-gradient(#f40b23 0%,#e4081e 60%,#9f0618 61%,#770616 100%);box-shadow:0 14px 0 #8e0717,0 18px 4px #2801098c,inset 0 5px 8px #ffffff90,inset 0 -3px 5px #64000988}
+.sos-machine-face{position:relative;display:grid;justify-items:center;gap:0;transform:translateY(-4px);color:#fff;text-shadow:0 2px 2px #63000d;pointer-events:none}
+.sos-machine-face strong{font-weight:1000;font-size:1.13rem;letter-spacing:.14em}
+.sos-machine-push:focus-visible{outline:3px solid #fbbf24;border-radius:50%}
+.sos-machine-push:disabled{cursor:not-allowed}
+.sos-safety-cover{position:absolute;inset:0;z-index:4;background:transparent;border:0;padding:0;cursor:pointer;transform-origin:50% 25%;transform:rotateX(0deg);transition:transform .62s cubic-bezier(.15,.8,.2,1),opacity .42s ease;transform-style:preserve-3d}
+.sos-safety-cover:focus-visible{outline:3px solid #fbbf24;border-radius:1rem}
+.sos-cover-hinge{position:absolute;left:50px;right:50px;top:0;height:14px;border-radius:12px;background:linear-gradient(#b6c5d5,#4d5969 62%,#2e3541);box-shadow:0 3px 4px #0004}
+.sos-cover-glass{position:absolute;left:38px;right:38px;top:10px;bottom:5px;border:3px solid #c4ebff99;border-radius:45% 45% 30% 30% / 37% 37% 18% 18%;background:linear-gradient(120deg,#ffffff52 0%,#b4e7ff22 31%,#ffffff0a 51%,#f1fbff48 95%);box-shadow:inset 5px 5px 11px #ffffff70,inset -5px -8px 10px #5187a036,0 9px 20px #283b4a42;backdrop-filter:blur(1.5px);display:grid;place-items:start center;padding-top:2rem;box-sizing:border-box}
+.sos-cover-caption{display:flex;align-items:center;gap:.3rem;padding:.28rem .55rem;border-radius:999px;border:1px solid #ffffffa8;background:#091d3480;color:white;font-size:.65rem;font-weight:900;letter-spacing:.07em;white-space:nowrap}
+.sos-cover-latch{position:absolute;bottom:9px;left:91px;right:91px;height:14px;background:linear-gradient(#c7d2dd,#5e6d7c);border-radius:4px 4px 8px 8px;box-shadow:0 2px 4px #0004}
+.cover-open .sos-safety-cover{transform:rotateX(-105deg) translateY(-12px);opacity:0;pointer-events:none}
+.cover-open .sos-machine-push:not(:disabled):hover{filter:brightness(1.08)}
+.sos-safety-area.pressing .sos-machine-face{filter:brightness(.96)}
+.sos-action-helper{display:grid;text-align:center;gap:.27rem;color:var(--text-primary);line-height:1.35}
+.sos-action-helper strong{font-size:.84rem}.sos-action-helper span{font-size:.74rem;color:var(--text-secondary)}
+.sos-press-meter{overflow:hidden;height:8px;border-radius:100px;background:var(--border-light);box-shadow:inset 0 1px 2px #0002}
+.sos-press-meter>span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ef4444,#9f1239);transition:width .04s linear}
+.sos-safety-area.locked .sos-machine-push{opacity:.76}
+@media(max-width:580px){.sos-fab{min-height:70px;padding:.35rem .6rem}.sos-fab-disc{width:62px;transform:scale(.9);transform-origin:left center}.sos-fab-text strong{font-size:.81rem}.sos-fab-text small{font-size:.62rem}.sos-emergency-console{min-height:190px}}
+@media(prefers-reduced-motion:reduce){.sos-safety-cover,.sos-machine-push,.sos-fab{transition:none}.sos-press-meter>span{transition:none}}
 </style>
