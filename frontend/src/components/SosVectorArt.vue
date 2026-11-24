@@ -7,49 +7,68 @@
     aria-hidden="true"
     focusable="false"
   >
-    <!-- Simple flat vector graphics: solid colors and strokes, no gradients or 3D. -->
+    <!-- All shading is drawn with separate SOLID-COLOR vector shapes.
+         The button is an angled oval on a base, not a flat circle. -->
     <g v-if="!compact && coverOpen" class="sos-hold-ring">
-      <circle cx="120" cy="149" r="85" fill="none" stroke="#e5e7eb" stroke-width="7" />
-      <circle cx="120" cy="149" r="85" fill="none" stroke="#dc2626"
-        stroke-width="7" stroke-linecap="round"
-        :stroke-dasharray="534.071"
-        :stroke-dashoffset="534.071 * (1 - Math.min(100, Math.max(0, progress)) / 100)"
-        transform="rotate(-90 120 149)"
-      />
+      <circle cx="120" cy="145" r="99" fill="none" stroke="#d1d5db" stroke-width="5" />
+      <circle cx="120" cy="145" r="99" fill="none" stroke="#dc2626" stroke-width="7"
+        stroke-linecap="round" :stroke-dasharray="622.035"
+        :stroke-dashoffset="622.035 * (1 - Math.min(100, Math.max(0, progress)) / 100)"
+        transform="rotate(-90 120 145)" />
     </g>
 
-    <!-- Clean stationary outer ring. -->
-    <circle cx="120" cy="149" r="76" fill="#eff1f5" stroke="#505967" stroke-width="4" />
+    <!-- Fixed gray cylindrical mounting ring with an elliptical top. -->
+    <path d="M29 164 C29 141 69 124 120 124 C171 124 211 141 211 164
+      L211 193 C211 215 171 230 120 230 C69 230 29 215 29 193 Z"
+      fill="#51555e" stroke="#242933" stroke-width="3.5" stroke-linejoin="round" />
+    <path d="M29 175 C38 199 71 212 120 212 C169 212 202 199 211 175
+      L211 193 C211 215 171 230 120 230 C69 230 29 215 29 193 Z"
+      fill="#626873" stroke="#242933" stroke-width="2.5" />
+    <ellipse cx="120" cy="164" rx="91" ry="39" fill="#a1a7b0" stroke="#242933" stroke-width="3.5" />
+    <ellipse cx="120" cy="163" rx="80" ry="34" fill="#747c87" stroke="#3d424d" stroke-width="3" />
 
-    <!-- Flat SOS button: animated scale and a solid-color ripple on press. -->
-    <circle class="sos-pulse" cx="120" cy="149" r="69" fill="none" stroke="#ef4444" stroke-width="5" />
+    <!-- Hinge connects the clear cover to the button mounting ring. -->
+    <path v-if="!compact" d="M105 90 L105 128 L135 128 L135 90 Z"
+      fill="#a9b2bb" stroke="#444e5c" stroke-width="3" />
+
+    <!-- Optional red press halo; it never sends an alert by itself. -->
+    <ellipse class="sos-pulse" cx="120" cy="132" rx="75" ry="40"
+      fill="none" stroke="#ee2938" stroke-width="5" />
+
+    <!-- Moving red cap. Its visible angled side is a solid dark-red shape,
+         with a bright red ellipse on top. Only THIS group moves down. -->
     <g class="sos-actuator">
-      <circle class="sos-red-face" cx="120" cy="149" r="68" fill="#e5222d" stroke="#9f1239" stroke-width="4" />
-      <text x="120" y="162" font-size="40" font-weight="900" text-anchor="middle"
-        fill="#ffffff" font-family="Arial, Helvetica, sans-serif" letter-spacing="1.5">SOS</text>
+      <path d="M48 136 C48 114 80 98 120 98 C160 98 192 114 192 136
+        L192 159 C192 181 160 195 120 195 C80 195 48 181 48 159 Z"
+        fill="#b20b1d" stroke="#810a18" stroke-width="3.5" stroke-linejoin="round" />
+      <path d="M49 150 C53 171 82 183 120 183 C158 183 187 171 191 150
+        L191 159 C187 180 158 193 120 193 C82 193 53 180 49 159 Z"
+        fill="#d31325" stroke="#810a18" stroke-width="2" />
+      <ellipse cx="120" cy="135" rx="72" ry="38" fill="#f31627"
+        stroke="#8c0919" stroke-width="3.5" />
+      <text x="120" y="146" text-anchor="middle" font-family="Arial, Helvetica, sans-serif"
+        font-size="39" font-weight="900" fill="#ffffff" letter-spacing="1">SOS</text>
     </g>
 
-    <!-- Translucent, hinged flat-vector guard. Click it first to open. -->
-    <g class="sos-cover-closed">
-      <path d="M51 106 C51 60 81 42 120 42 C159 42 189 60 189 106 L189 162
-        C189 184 159 194 120 194 C81 194 51 184 51 162 Z"
-        fill="#bde5f9" fill-opacity=".4" stroke="#536a7a" stroke-width="4" />
-      <path d="M65 106 C65 80 88 64 120 64 C152 64 175 80 175 106"
-        fill="none" stroke="#ffffff" stroke-opacity=".75" stroke-width="5" />
-      <path d="M61 173 C82 191 158 191 179 173"
-        fill="none" stroke="#6e96ad" stroke-width="3" />
-      <path d="M103 190 L137 190" stroke="#536a7a" stroke-width="7" stroke-linecap="round" />
+    <!-- Clear protective cover: an unreflective blue-tinted vector dome.
+         Closed state overlays the red cap; open state rests above it. -->
+    <g class="sos-cover-closed" v-if="!compact">
+      <path d="M43 104 C43 58 76 42 120 42 C164 42 197 58 197 104
+        L197 161 C197 184 163 199 120 199 C77 199 43 184 43 161 Z"
+        fill="#b9e2f8" fill-opacity=".30" stroke="#5a7385" stroke-width="4" />
+      <ellipse cx="120" cy="108" rx="77" ry="37"
+        fill="#e1f3fe" fill-opacity=".15" stroke="#769cb1" stroke-width="2.5" />
+      <path d="M55 166 C75 194 165 194 185 166" fill="none" stroke="#7394a8" stroke-width="3" />
+      <rect x="104" y="190" width="32" height="10" rx="3" fill="#b8c8d5" stroke="#5a7385" stroke-width="2" />
     </g>
-
-    <!-- In the open state the safety cover folds upward, clear of the button. -->
-    <g class="sos-cover-open">
-      <path d="M50 78 C50 33 81 15 120 15 C159 15 190 33 190 78
-        C190 100 158 109 120 109 C82 109 50 100 50 78 Z"
-        fill="#bde5f9" fill-opacity=".32" stroke="#536a7a" stroke-width="4" />
-      <path d="M64 71 C67 45 88 31 115 29" fill="none"
-        stroke="#ffffff" stroke-opacity=".75" stroke-width="5" stroke-linecap="round" />
-      <path d="M55 81 C79 107 161 107 185 81" fill="none" stroke="#7899ac" stroke-width="3" />
-      <rect x="103" y="89" width="34" height="10" rx="4" fill="#becbd6" stroke="#536a7a" stroke-width="2" />
+    <g class="sos-cover-open" v-if="!compact">
+      <path d="M45 78 C45 36 78 16 120 16 C162 16 195 36 195 78
+        C195 101 161 112 120 112 C79 112 45 101 45 78 Z"
+        fill="#b9e2f8" fill-opacity=".31" stroke="#5a7385" stroke-width="4" />
+      <ellipse cx="120" cy="78" rx="75" ry="34"
+        fill="#e1f3fe" fill-opacity=".12" stroke="#769cb1" stroke-width="2.5" />
+      <path d="M56 83 C76 108 164 108 184 83" fill="none" stroke="#7394a8" stroke-width="3" />
+      <rect x="104" y="104" width="32" height="9" rx="3" fill="#b8c8d5" stroke="#5a7385" stroke-width="2" />
     </g>
   </svg>
 </template>
@@ -65,26 +84,23 @@ defineProps({
 
 <style scoped>
 .sos-vector-art { display: block; width: 100%; height: auto; overflow: visible; pointer-events: none; }
-.sos-actuator { transform-origin: 120px 149px; transition: transform .18s ease-out; }
-.sos-red-face { transition: fill .16s ease; }
-.sos-vector-art.is-pressed .sos-actuator { transform: scale(.91); }
-.sos-vector-art.is-pressed .sos-red-face { fill: #be123c; }
-.sos-pulse { opacity: 0; transform-origin: 120px 149px; }
-.sos-vector-art.is-pressed .sos-pulse { animation: sos-vector-pulse .75s ease-out infinite; }
-@keyframes sos-vector-pulse {
-  0% { opacity: .65; transform: scale(.95); }
-  100% { opacity: 0; transform: scale(1.27); }
+/* A press physically lowers the red cap, while the gray pedestal stays still.
+   A short easing gives an obvious down-and-up travel on tap/release. */
+.sos-actuator { transform: translateY(0); transition: transform .12s ease-out; }
+.sos-vector-art.is-pressed .sos-actuator { transform: translateY(14px); }
+.sos-pulse { opacity: 0; transform-origin: 120px 132px; }
+.sos-vector-art.is-pressed .sos-pulse { animation: sos-button-impact .65s ease-out infinite; }
+@keyframes sos-button-impact {
+  0% { opacity: .7; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.22); }
 }
-.sos-cover-closed,.sos-cover-open {
-  transform-origin: 120px 84px;
-  transition: transform .35s ease, opacity .26s ease;
-}
-.sos-cover-open { opacity: 0; transform: translateY(25px) scaleY(.45); }
+.sos-cover-closed, .sos-cover-open { transform-origin: 120px 84px; transition: transform .38s ease, opacity .3s ease; }
+.sos-cover-open { opacity: 0; transform: translateY(20px) scaleY(.6); }
 .sos-vector-art.is-open .sos-cover-open { opacity: 1; transform: none; }
-.sos-vector-art.is-open .sos-cover-closed { opacity: 0; transform: translateY(-45px) scaleY(.5); }
-.sos-vector-art.is-compact .sos-pulse, .sos-vector-art.is-compact .sos-cover-closed, .sos-vector-art.is-compact .sos-cover-open { display: none; }
+.sos-vector-art.is-open .sos-cover-closed { opacity: 0; transform: translateY(-46px) scaleY(.48); }
+.sos-vector-art.is-compact .sos-pulse { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .sos-actuator, .sos-red-face, .sos-cover-closed, .sos-cover-open { transition: none; }
+  .sos-actuator, .sos-cover-closed, .sos-cover-open { transition: none; }
   .sos-vector-art.is-pressed .sos-pulse { animation: none; }
 }
 </style>
