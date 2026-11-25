@@ -21,12 +21,48 @@
       </div>
     </Modal>
     <Modal :is-open="introOpen" title="Fire SOS — important information" :scroll-body="true" @close="introOpen = false">
-      <div class="sos-stack">
-        <div class="sos-heading"><span class="sos-heading-icon"><ShieldAlert :size="23" /></span><div><span class="sos-eyebrow">IMPORTANT INFORMATION</span><h3>How Fire SOS works</h3></div></div>
-        <p>Fire SOS sends a high-priority, <strong>unverified</strong> fire alert to BFP-Alert administrators. It is not a replacement for calling emergency services.</p>
-        <p>You'll confirm the fire location, lift the safety cover, and hold the button to submit. Please use this only for a real fire concern.</p>
-        <label class="sos-inline"><input v-model="dontShowAgain" type="checkbox" /> Don't show this introduction again</label>
-        <button type="button" class="sos-primary" @click="dismissIntro">I understand</button>
+      <div class="sos-stack sos-intro">
+        <div class="sos-heading">
+          <span class="sos-heading-icon"><ShieldAlert :size="23" aria-hidden="true" /></span>
+          <div>
+            <span class="sos-eyebrow">IMPORTANT INFORMATION</span>
+            <h3>How Fire SOS works</h3>
+            <p>Send a high-priority, <strong>unverified</strong> fire alert to BFP-Alert administrators for review.</p>
+          </div>
+        </div>
+
+        <p class="sos-warning sos-intro-warning">
+          <PhoneCall :size="19" aria-hidden="true" />
+          <span><strong>For immediate help, call <a href="tel:911">911</a>.</strong><br />Fire SOS does not replace emergency calls or guarantee dispatch.</span>
+        </p>
+
+        <section class="sos-intro-guide" aria-labelledby="sos-intro-guide-title">
+          <h4 id="sos-intro-guide-title">How to send an alert</h4>
+          <ol class="sos-intro-steps">
+            <li>
+              <span class="sos-intro-step-icon"><MapPinned :size="20" aria-hidden="true" /></span>
+              <div class="sos-intro-step-copy"><strong>Confirm location</strong><p>Check the actual fire location.</p></div>
+            </li>
+            <li>
+              <span class="sos-intro-step-icon"><ShieldCheck :size="20" aria-hidden="true" /></span>
+              <div class="sos-intro-step-copy"><strong>Lift safety cover</strong><p>Tap the cover to reveal the SOS button.</p></div>
+            </li>
+            <li>
+              <span class="sos-intro-step-icon"><Timer :size="20" aria-hidden="true" /></span>
+              <div class="sos-intro-step-copy"><strong>Hold for 2 seconds</strong><p>Keep pressing the red button to send.</p></div>
+            </li>
+          </ol>
+        </section>
+
+        <p class="sos-intro-note"><Info :size="16" aria-hidden="true" /><span>Only use Fire SOS for a genuine fire concern. Sending an alert does not confirm BFP acknowledgment.</span></p>
+
+        <div class="sos-intro-footer">
+          <label class="sos-intro-preference">
+            <input v-model="dontShowAgain" type="checkbox" />
+            <span>Don't show this introduction again</span>
+          </label>
+          <button type="button" class="sos-primary" @click="dismissIntro"><CheckCircle2 :size="18" aria-hidden="true" /> I understand</button>
+        </div>
       </div>
     </Modal>
 
@@ -155,7 +191,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { CheckCircle2, Flame, GripVertical, Home, Info, MapPin, MapPinned, Pencil, PhoneCall, ShieldAlert, ShieldCheck, UserRound } from "lucide-vue-next";
+import { CheckCircle2, Flame, GripVertical, Home, Info, MapPin, MapPinned, Pencil, PhoneCall, ShieldAlert, ShieldCheck, Timer, UserRound } from "lucide-vue-next";
 import { useAuth } from "../composables/useAuth";
 import { useTheme } from "../composables/useTheme";
 import { fetchFireSosSetup, saveFireSosSetup, submitFireSos } from "../services/fireSos";
@@ -618,4 +654,37 @@ onBeforeUnmount(() => {
 .sos-vector-progress span{display:block;height:100%;background:#dc2626;transition:width .04s linear}
 @media(max-width:580px){.sos-vector-stage{width:min(100%,330px)}.sos-fab{width:104px;min-height:106px}.sos-fab-vector{width:104px;height:106px}}
 @media(prefers-reduced-motion:reduce){.sos-fab-vector,.sos-vector-progress span{transition:none}}
+/* Compact, theme-aware introduction; keep the emergency guidance readable. */
+.sos-intro { gap:.7rem; min-width:0; container-type:inline-size; }
+.sos-intro .sos-heading { align-items:flex-start; gap:.65rem; }
+.sos-intro .sos-heading p { font-size:var(--bfp-font-meta,.8rem); line-height:1.45; }
+.sos-intro .sos-heading p strong { color:var(--text-primary); }
+.sos-intro-warning { padding:.65rem .7rem; }
+.sos-intro-warning strong { color:var(--text-primary); }
+.sos-intro-guide { display:grid; gap:.45rem; min-width:0; }
+.sos-intro-guide h4 { margin:0; font-size:var(--bfp-font-label,.85rem); font-weight:800; }
+.sos-intro-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.4rem; padding:0; margin:0; list-style:none; counter-reset:sos-intro-step; }
+.sos-intro-steps li { counter-increment:sos-intro-step; position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:.4rem; min-width:0; box-sizing:border-box; padding:.65rem .55rem; border:1px solid var(--border-light); background:var(--bg-secondary); border-radius:.65rem; }
+.sos-intro-step-icon { display:grid; place-items:center; width:2rem; height:2rem; flex-shrink:0; background:rgba(220,38,38,.08); color:#dc2626; border-radius:.45rem; }
+.sos-intro-steps li::after { content:counter(sos-intro-step); position:absolute; top:.55rem; right:.55rem; color:var(--text-secondary); font-size:.7rem; font-weight:800; font-variant-numeric:tabular-nums; }
+.sos-intro-step-copy { min-width:0; }
+.sos-intro-step-copy strong { display:block; font-size:var(--bfp-font-label,.8rem); line-height:1.3; color:var(--text-primary); overflow-wrap:break-word; }
+.sos-intro-step-copy p { margin-top:.18rem; color:var(--text-secondary); font-size:var(--bfp-font-meta,.75rem); line-height:1.4; overflow-wrap:break-word; }
+.sos-intro-note { display:flex; gap:.4rem; align-items:flex-start; font-size:var(--bfp-font-meta,.75rem); color:var(--text-secondary); }
+.sos-intro-note svg { flex-shrink:0; color:#dc2626; margin-top:.12rem; }
+.sos-intro-note span { min-width:0; }
+.sos-intro-footer { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.6rem; padding-top:.65rem; border-top:1px solid var(--border-light); }
+.sos-intro-preference { display:flex; align-items:center; min-width:0; min-height:2.75rem; gap:.5rem; color:var(--text-secondary); font-size:var(--bfp-font-meta,.8rem); line-height:1.35; cursor:pointer; }
+.sos-intro-preference input { flex-shrink:0; width:1.1rem; height:1.1rem; margin:0; accent-color:#c62828; }
+.sos-intro-preference input:focus-visible { outline:2px solid var(--text-primary); outline-offset:3px; }
+.sos-intro-footer .sos-primary { width:auto; min-width:0; min-height:2.75rem; white-space:nowrap; }
+:global(html[data-theme="dark"] .sos-intro-step-icon), :global(html[data-theme="dark"] .sos-intro-note svg) { color:#f87171; }
+@container (max-width:420px) {
+  .sos-intro-steps { grid-template-columns:minmax(0,1fr); gap:.3rem; }
+  .sos-intro-steps li { flex-direction:row; align-items:center; gap:.5rem; padding:.45rem 1.65rem .45rem .5rem; }
+  .sos-intro-steps li::after { top:50%; transform:translateY(-50%); right:.6rem; }
+  .sos-intro-step-copy p { margin-top:.08rem; }
+  .sos-intro-footer { grid-template-columns:minmax(0,1fr); gap:.3rem; }
+  .sos-intro-footer .sos-primary { width:100%; }
+}
 </style>
