@@ -29,9 +29,9 @@
           </p>
 
           <div class="home-hero__actions">
-            <router-link to="/report" class="home-btn home-btn--primary">
-              <FileWarning :size="17" />
-              Report Incident
+            <router-link to="/announcements" class="home-btn home-btn--primary">
+              <Megaphone :size="17" />
+              Announcements
             </router-link>
 
             <button
@@ -171,10 +171,10 @@
           </header>
 
           <div class="home-quick-grid">
-            <router-link to="/report" class="home-quick-card">
-              <span class="home-quick-icon"><FileWarning :size="23" /></span>
-              <strong>Report Incident</strong>
-              <p>Submit a new fire incident report</p>
+            <router-link to="/announcements" class="home-quick-card">
+              <span class="home-quick-icon"><Megaphone :size="23" /></span>
+              <strong>Announcements</strong>
+              <p>Read official BFP updates and safety advisories</p>
             </router-link>
 
             <button type="button" class="home-quick-card" @click="scrollToMap">
@@ -338,6 +338,7 @@ import {
   LockKeyhole,
   MapPin,
   MapPinned,
+  Megaphone,
   MessageCircle,
   MousePointerClick,
   Phone,
