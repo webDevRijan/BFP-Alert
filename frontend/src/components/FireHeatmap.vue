@@ -220,7 +220,7 @@ function fit() {
   } else if (cells.value.length) {
     map.fitBounds(L.latLngBounds(cells.value.map(c => [c.lat,c.lng])), { padding: [35,35], maxZoom: 13 });
   } else {
-    map.setView([13.3233,121.3028], 10);
+    map.setView([13.3233,121.3028], 10, { animate: false });
   }
   draw();
 }
@@ -348,14 +348,14 @@ button:focus-visible,select:focus-visible { outline:2px solid var(--heat-red); o
 .compact-ui { gap:.45rem; }
 .compact-ui .heat-card { padding:.55rem; }
 .reduce-motion-ui .spinning { animation:none; }
-:global(html[data-theme="dark"]) .period-field select { color-scheme:dark; }
+:global(html[data-theme="dark"] .heatmap .period-field select) { color-scheme:dark; }
 /* Match IncidentMap.vue: filter only raster tiles, not the heat overlay. */
-:global(html[data-theme="dark"]) .heat-map :deep(.leaflet-tile) { filter:brightness(0.72) invert(1) contrast(1.1) hue-rotate(180deg) saturate(0.65); }
-:global(html[data-theme="dark"]) .heat-map :deep(.leaflet-control-zoom a),
-:global(html[data-theme="dark"]) .heat-map :deep(.leaflet-control-attribution) { background:#1f2937; color:#d1d5db; }
-:global(html[data-theme="dark"]) .heat-map :deep(.leaflet-control-zoom a) { border-color:#374151; }
-:global(html[data-theme="dark"]) .heat-map :deep(.leaflet-control-attribution a) { color:#93c5fd; }
+:global(html[data-theme="dark"] .heatmap .heat-map .leaflet-tile) { filter:brightness(0.72) invert(1) contrast(1.1) hue-rotate(180deg) saturate(0.65); }
+:global(html[data-theme="dark"] .heatmap .heat-map .leaflet-control-zoom a),
+:global(html[data-theme="dark"] .heatmap .heat-map .leaflet-control-attribution) { background:#1f2937; color:#d1d5db; }
+:global(html[data-theme="dark"] .heatmap .heat-map .leaflet-control-zoom a) { border-color:#374151; }
+:global(html[data-theme="dark"] .heatmap .heat-map .leaflet-control-attribution a) { color:#93c5fd; }
 @media(max-width:1150px) { .admin-heatmap .heat-grid { grid-template-columns:minmax(0,1fr); } .admin-heatmap .heat-areas { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(max-width:720px) { .stats-grid,.heatmap .heat-areas,.admin-heatmap .heat-areas { grid-template-columns:minmax(0,1fr); } .toolbar-meta { flex-basis:100%; order:3; } .period-field { flex:1; } .heat-map { height:clamp(300px,48vh,430px); } .fit-btn span { display:none; } .fit-btn { min-width:2.35rem; } .hero,.map-panel,.areas-panel { padding:.7rem; } }
+@media(max-width:720px) { .stats-grid,.heatmap:not(.admin-heatmap) .heat-areas,.admin-heatmap .heat-areas { grid-template-columns:minmax(0,1fr); } .toolbar-meta { flex-basis:100%; order:3; } .period-field { flex:1; } .heat-map { height:clamp(300px,48vh,430px); } .fit-btn span { display:none; } .fit-btn { min-width:2.35rem; } .hero,.map-panel,.areas-panel { padding:.7rem; } }
 @media(prefers-reduced-motion:reduce) { .spinning { animation:none; } }
 </style>
