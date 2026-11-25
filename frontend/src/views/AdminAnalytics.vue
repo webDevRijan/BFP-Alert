@@ -29,11 +29,22 @@
             type="button"
             :disabled="!analytics || exporting"
             :title="t('analytics.exportPdf')"
-            @click="exportPdf"
+            @click="exportPdf('download')"
           >
             <LoaderCircle v-if="exporting" class="spinning" :size="16" />
             <FileText v-else :size="16" />
             <span>{{ t("analytics.pdf") }}</span>
+          </button>
+          <button
+            class="header-action"
+            type="button"
+            :disabled="!analytics || exporting || loading"
+            :title="t('analytics.printReport')"
+            :aria-label="t('analytics.printReport')"
+            @click="exportPdf('print')"
+          >
+            <Printer :size="16" />
+            <span>{{ t("analytics.print") }}</span>
           </button>
         </template>
       </PageHeaderBar>
@@ -532,6 +543,7 @@ import {
   FileCheck2,
   FileSpreadsheet,
   FileText,
+  Printer,
   Flame,
   Gauge,
   Layers3,
@@ -555,6 +567,7 @@ import PageHeaderBar from "../components/PageHeaderBar.vue";
 import { useI18n } from "../composables/useI18n";
 import { useTheme } from "../composables/useTheme";
 import { fetchAnalytics } from "../services/analytics";
+import { openPrintReport } from "../services/printReport";
 import "../styles/bfpTypography.css";
 
 const messages = {
@@ -651,6 +664,10 @@ const messages = {
     "analytics.next": "Next",
     "analytics.excel": "Excel",
     "analytics.pdf": "PDF",
+    "analytics.print": "Print",
+    "analytics.printReport": "Print filtered analytics and incident register",
+    "analytics.preparingPrint": "Preparing print report…",
+    "analytics.printFailed": "Unable to print report",
     "analytics.exportExcel": "Export analytics to Excel",
     "analytics.exportPdf": "Export analytics to PDF",
     "analytics.invalidDateTitle": "Invalid date range",
@@ -785,6 +802,10 @@ const messages = {
     "analytics.next": "Susunod",
     "analytics.excel": "Excel",
     "analytics.pdf": "PDF",
+    "analytics.print": "I-print",
+    "analytics.printReport": "I-print ang filtered analytics at incident register",
+    "analytics.preparingPrint": "Inihahanda ang print report…",
+    "analytics.printFailed": "Hindi ma-print ang report",
     "analytics.exportExcel": "I-export ang analytics sa Excel",
     "analytics.exportPdf": "I-export ang analytics sa PDF",
     "analytics.invalidDateTitle": "Hindi wastong date range",
@@ -1067,15 +1088,31 @@ async function exportExcel() {
   }
 }
 
-async function exportPdf() {
-  if (!analytics.value || exporting.value) return;
+async function exportPdf(mode = "download") {
+  if (!analytics.value || exporting.value || loading.value) return;
+  let printReport = null;
   exporting.value = true;
   try {
+    if (mode === "print") {
+      printReport = openPrintReport({
+        title: "BFP-Alert Analytics Report",
+        preparing: t("analytics.preparingPrint"),
+        printLabel: t("analytics.print"),
+      });
+    }
     const [{ jsPDF }, autoTableModule] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
-    const autoTable = autoTableModule.default || autoTableModule.autoTable;
-    if (typeof autoTable !== "function") throw new Error("PDF table plugin could not be loaded.");
+    const tablePlugin = autoTableModule.default || autoTableModule.autoTable;
+    if (typeof tablePlugin !== "function") throw new Error("PDF table plugin could not be loaded.");
+    const autoTable = (doc, options) => {
+      if (printReport) printReport.table(options);
+      tablePlugin(doc, options);
+    };
 
     const source = appliedFilters.value || filters;
+    printReport?.text(`${analytics.value.scope.label} · ${source.from} to ${source.to}`);
+    printReport?.text(`Generated: ${formatDateTime(analytics.value.generated_at)}`);
+    printReport?.text(Object.entries(source).filter(([key, value]) => value != null && value !== "" && !["from","to"].includes(key)).map(([key,value]) => `${label(key)}: ${value}`).join(" · "));
+    printReport?.heading("Analytics summary");
     const doc = new jsPDF({ unit: "mm", format: "a4" });
     doc.setProperties({ title: "BFP-Alert Analytics Report", author: "BFP-Alert" });
     doc.setFillColor(220, 38, 38);
@@ -1098,6 +1135,7 @@ async function exportPdf() {
       headStyles: { fillColor: [220, 38, 38] },
     });
 
+    printReport?.heading("AI analytics");
     autoTable(doc, {
       startY: doc.lastAutoTable.finalY + 8,
       head: [["AI metric", "Value"]],
@@ -1115,12 +1153,16 @@ async function exportPdf() {
       doc.setFontSize(12);
       doc.text(String(title), 14, y);
       const image = chartRef.value?.image?.();
+      printReport?.heading(title);
+      if (image) printReport?.chart(image, title);
+      else printReport?.text("Chart snapshot unavailable.");
       if (image) doc.addImage(image, "PNG", 14, y + 5, 269, 82, undefined, "FAST");
     });
 
     doc.addPage("a4", "landscape");
     doc.setFontSize(15);
     doc.text("Station readiness and workload", 14, 15);
+    printReport?.heading("Station readiness and workload");
     autoTable(doc, {
       startY: 21,
       head: [["Station", "Municipality", "Readiness", "Personnel", "Trucks", "Workload", "Active", "Acceptance"]],
@@ -1132,6 +1174,8 @@ async function exportPdf() {
     doc.addPage("a4", "landscape");
     doc.setFontSize(15);
     doc.text("Filtered incident register", 14, 15);
+    printReport?.heading("Filtered incident register");
+    printReport?.text(`${analytics.value.incidents.length} incident entries in the analytics dataset.`);
     autoTable(doc, {
       startY: 21,
       head: [["Incident", "Title", "Location", "Severity", "Status", "Station", "Verified"]],
@@ -1147,10 +1191,15 @@ async function exportPdf() {
       doc.setTextColor(100);
       doc.text(`BFP-Alert · Advisory analytics · Page ${page} of ${pages}`, 14, doc.internal.pageSize.height - 7);
     }
+    if (printReport) {
+      await printReport.finish();
+      return;
+    }
     doc.save(filename("pdf"));
     notify("success", t("analytics.pdfSuccess"), t("analytics.pdfSuccessHelp"));
   } catch (error) {
-    notify("error", t("analytics.pdfError"), apiError(error, t("analytics.exportErrorHelp")));
+    printReport?.close();
+    notify("error", t(mode === "print" ? "analytics.printFailed" : "analytics.pdfError"), apiError(error, t("analytics.exportErrorHelp")));
   } finally {
     exporting.value = false;
   }
