@@ -53,9 +53,10 @@
         </section>
 
         <section v-if="publicPage && !canInteract" class="guest-notice">
-          <div class="guest-notice-icon"><LockKeyhole :size="19" /></div>
-          <div><strong>{{ t('ann.guestTitle') }}</strong><p>{{ t('ann.guestHelp') }}</p></div>
-          <button v-if="!isAuthenticated" type="button" class="secondary-btn" @click="goToLogin"><LogIn :size="16" />{{ t('ann.login') }}</button>
+          <div class="guest-notice-icon" aria-hidden="true"><LockKeyhole :size="19" /></div>
+          <strong class="guest-notice-title">{{ t('ann.guestTitle') }}</strong>
+          <p class="guest-notice-help">{{ t('ann.guestHelp') }}</p>
+          <button v-if="!isAuthenticated" type="button" class="secondary-btn guest-login" @click="goToLogin"><LogIn :size="16" />{{ t('ann.login') }}</button>
         </section>
 
         <section
@@ -753,7 +754,7 @@ const messages = {
   en: {
     "ann.pageTitle": "Announcements",
     "ann.guestTitle": "Public announcements",
-    "ann.guestHelp": "You can read official BFP posts. Log in to a citizen account to like, comment, or share.",
+    "ann.guestHelp": "Log in to a citizen account to like, comment, or share BFP posts.",
     "ann.loginRequired": "Login required",
     "ann.loginRequiredHelp": "Please log in to your citizen account to react, comment, or share announcements.",
     "ann.login": "Log in",
@@ -846,7 +847,7 @@ const messages = {
   fil: {
     "ann.pageTitle": "Mga Anunsyo",
     "ann.guestTitle": "Pampublikong mga anunsyo",
-    "ann.guestHelp": "Mababasa ang opisyal na mga post ng BFP. Mag-log in sa citizen account upang mag-like, magkomento o magbahagi.",
+    "ann.guestHelp": "Mag-log in sa citizen account upang mag-like, magkomento o magbahagi ng BFP posts.",
     "ann.loginRequired": "Kailangang mag-log in",
     "ann.loginRequiredHelp": "Mag-log in sa iyong citizen account upang mag-react, magkomento o magbahagi ng mga anunsyo.",
     "ann.login": "Mag-log in",
@@ -1455,12 +1456,12 @@ onBeforeUnmount(() => {
 .public-page { height:auto !important; overflow:visible !important; }
 .public-page .page-content { padding:0 0 1rem; }
 .feed-header-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; }
-.guest-notice { display:flex; align-items:center; gap:.65rem; border:1px solid var(--border-light); border-radius:.82rem; background:var(--bg-secondary); padding:.7rem; margin-bottom:.9rem; }
-.guest-notice-icon { display:grid; place-items:center; width:2.35rem; height:2.35rem; flex-shrink:0; border-radius:.65rem; color:#dc2626; background:rgba(220,38,38,.08); }
-.guest-notice > div:nth-child(2) { flex:1; min-width:0; }
-.guest-notice strong { font-size:var(--bfp-font-label); }
-.guest-notice p { margin:.12rem 0 0; font-size:var(--bfp-font-meta); color:var(--text-secondary); line-height:1.4; }
-@media(max-width:480px) { .guest-notice { flex-wrap:wrap; } .guest-notice > button { margin-left:auto; } }
+.guest-notice { display:grid; grid-template-columns:auto minmax(0,1fr) auto; grid-template-areas:"icon title action" "icon help action"; align-items:center; column-gap:.65rem; row-gap:.12rem; min-width:0; border:1px solid var(--border-light); border-radius:.82rem; background:var(--bg-secondary); padding:.7rem; margin-bottom:.9rem; }
+.guest-notice-icon { grid-area:icon; display:grid; place-items:center; width:2.35rem; height:2.35rem; flex-shrink:0; border-radius:.65rem; color:#dc2626; background:rgba(220,38,38,.08); }
+.guest-notice-title { grid-area:title; min-width:0; font-size:var(--bfp-font-label); line-height:1.3; overflow-wrap:normal; word-break:normal; }
+.guest-notice-help { grid-area:help; min-width:0; margin:0; font-size:var(--bfp-font-meta); color:var(--text-secondary); line-height:1.4; overflow-wrap:normal; word-break:normal; }
+.guest-notice .guest-login { grid-area:action; justify-self:end; white-space:nowrap; }
+.guest-login svg { flex-shrink:0; }
 
 .citizen-page {
   display: flex;
@@ -2663,7 +2664,16 @@ onBeforeUnmount(() => {
   .intro-card, .compact-ui .intro-card { gap: .55rem; padding: .7rem; margin-bottom: .65rem; }
   .intro-icon { width: 2.35rem; height: 2.35rem; border-radius: .65rem; }
   .intro-card h2 { font-size: var(--bfp-font-subtitle); }
-  .guest-notice { padding: .6rem; margin-bottom: .65rem; gap: .4rem; }
+  .guest-notice {
+    grid-template-areas: "icon title action" "help help help";
+    grid-template-columns: auto minmax(0,1fr) auto;
+    padding: .5rem .6rem;
+    margin-bottom: .65rem;
+    column-gap: .4rem;
+    row-gap: .25rem;
+  }
+  .guest-notice-title { font-size:var(--bfp-font-meta); }
+  .guest-notice-help { font-size:var(--bfp-font-small); line-height:1.4; }
   .guest-notice-icon { width: 1.8rem; height: 1.8rem; }
   .guest-notice > button { min-height: 2rem; padding: .35rem .5rem; font-size: var(--bfp-font-small); }
   .panel-head { padding: .65rem; gap: .5rem; }
