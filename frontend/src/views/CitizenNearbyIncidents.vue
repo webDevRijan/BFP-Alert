@@ -90,7 +90,10 @@
             </div>
 
             <div class="summary-copy">
-              <span>{{ t("nearby.verifiedShown") }}</span>
+              <span class="summary-label">
+                <span class="summary-label-full">{{ t("nearby.verifiedShown") }}</span>
+                <span class="summary-label-short">{{ t("nearby.verifiedShownShort") }}</span>
+              </span>
               <strong v-if="!initialLoading">
                 {{ loadError && !incidents.length ? "—" : incidents.length }}
               </strong>
@@ -108,7 +111,10 @@
             </div>
 
             <div class="summary-copy">
-              <span>{{ t("nearby.locationMode") }}</span>
+              <span class="summary-label">
+                <span class="summary-label-full">{{ t("nearby.locationMode") }}</span>
+                <span class="summary-label-short">{{ t("nearby.locationModeShort") }}</span>
+              </span>
               <strong class="text-value">
                 {{
                   position
@@ -132,9 +138,13 @@
             </div>
 
             <label class="radius-field">
-              <span>{{ t("nearby.searchRadius") }}</span>
+              <span class="summary-label">
+                <span class="summary-label-full">{{ t("nearby.searchRadius") }}</span>
+                <span class="summary-label-short">{{ t("nearby.searchRadiusShort") }}</span>
+              </span>
               <select
                 v-model.number="radius"
+                :aria-label="t('nearby.searchRadius')"
                 :disabled="refreshing"
                 @change="changeRadius"
               >
@@ -524,6 +534,9 @@ const messages = {
     "nearby.loadErrorHelp":
       "Existing results remain visible when possible. Retry to request the latest verified incidents.",
     "nearby.verifiedShown": "Verified incidents shown",
+    "nearby.verifiedShownShort": "Verified",
+    "nearby.locationModeShort": "Location",
+    "nearby.searchRadiusShort": "Radius",
     "nearby.verifiedShownHelp":
       "Official incidents returned for this view",
     "nearby.locationMode": "Location mode",
@@ -534,7 +547,7 @@ const messages = {
     "nearby.defaultAreaHelp":
       "Use My Location for distance-aware results",
     "nearby.searchRadius": "Search radius",
-    "nearby.allVisible": "All visible",
+    "nearby.allVisible": "All areas",
     "nearby.radiusHelp": "Limits results around the selected location",
     "nearby.mapEyebrow": "Map view",
     "nearby.mapTitle": "Incident locations",
@@ -590,6 +603,9 @@ const messages = {
     "nearby.loadErrorHelp":
       "Mananatiling nakikita ang kasalukuyang resulta kung maaari. Subukan muli upang makuha ang pinakabagong beripikadong insidente.",
     "nearby.verifiedShown": "Beripikadong insidenteng ipinapakita",
+    "nearby.verifiedShownShort": "Beripikado",
+    "nearby.locationModeShort": "Lokasyon",
+    "nearby.searchRadiusShort": "Radius",
     "nearby.verifiedShownHelp":
       "Mga opisyal na insidenteng ibinalik para sa view na ito",
     "nearby.locationMode": "Paraan ng lokasyon",
@@ -600,7 +616,7 @@ const messages = {
     "nearby.defaultAreaHelp":
       "Gamitin ang Aking Lokasyon para sa distance-aware results",
     "nearby.searchRadius": "Radius ng paghahanap",
-    "nearby.allVisible": "Lahat ng nakikita",
+    "nearby.allVisible": "Lahat",
     "nearby.radiusHelp":
       "Nililimitahan ang resulta sa paligid ng napiling lokasyon",
     "nearby.mapEyebrow": "Mapa",
@@ -1152,11 +1168,8 @@ onBeforeUnmount(() => off?.());
 
 .summary-grid {
   display: grid;
-  grid-template-columns:
-    repeat(
-      auto-fit,
-      minmax(min(100%, 240px), 1fr)
-    );
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  container: nearby-summary / inline-size;
   gap: 0.65rem;
   margin-bottom: 0.9rem;
 }
@@ -1181,6 +1194,10 @@ onBeforeUnmount(() => off?.());
 .radius-field small {
   display: block;
   color: var(--text-tertiary);
+}
+
+.summary-label-short {
+  display: none;
 }
 
 .summary-copy > span:first-child,
@@ -1788,10 +1805,6 @@ onBeforeUnmount(() => off?.());
     align-items: flex-start;
   }
 
-  .summary-grid {
-    grid-template-columns: 1fr;
-  }
-
   .incident-copy p {
     align-items: flex-start;
     flex-wrap: wrap;
@@ -1809,5 +1822,91 @@ onBeforeUnmount(() => off?.());
     grid-column: 2;
     justify-self: start;
   }
+}
+/* Match the compact heatmap metrics at narrow content widths, including
+   phones and desktop layouts with the sidebar open. */
+@container nearby-summary (max-width: 40rem) {
+  .summary-card,
+  .compact-ui .summary-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    align-items: start;
+    gap: 0.3rem;
+    padding: 0.45rem 0.38rem;
+    border-radius: 0.6rem;
+  }
+
+  .summary-card .summary-icon {
+    width: 1.65rem;
+    height: 1.65rem;
+    border-radius: 0.4rem;
+  }
+
+  .summary-card .summary-icon svg {
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+
+  .summary-copy,
+  .radius-field {
+    display: grid;
+    min-width: 0;
+    gap: 0.25rem;
+  }
+
+  .summary-copy > .summary-label,
+  .radius-field > .summary-label {
+    font-size: var(--bfp-font-small);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .summary-label-full { display: none; }
+  .summary-label-short { display: inline; }
+
+  .summary-copy strong {
+    margin: 0;
+    font-size: 1.18rem;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  .summary-copy .text-value {
+    font-size: var(--bfp-font-meta);
+    line-height: 1.25;
+  }
+
+  .radius-field select {
+    min-height: 2rem;
+    margin: 0;
+    padding: 0.24rem 0.18rem;
+    border-radius: 0.4rem;
+    font-size: var(--bfp-font-small);
+  }
+
+  /* Keep helper descriptions available to screen readers. */
+  .summary-copy small,
+  .radius-field small {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .summary-copy .count-skeleton { max-width: 100%; }
+}
+
+@media (max-width: 700px) {
+  .summary-grid { gap: 0.35rem; margin-bottom: 0.65rem; }
+}
+
+@media (max-width: 360px) {
+  .content { padding-inline: 0.65rem; }
 }
 </style>
