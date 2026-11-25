@@ -38,13 +38,14 @@
 
     <div class="stats-grid" :aria-busy="loading" aria-live="polite">
       <article v-for="stat in stats" :key="stat.label" class="heat-card stat-card">
-        <span class="stat-icon"><component :is="stat.icon" :size="20" /></span>
-        <div class="stat-copy">
-          <span>{{ t(stat.label) }}</span>
-          <div v-if="loading" class="stat-skeleton" :aria-label="t('loading')" />
-          <strong v-else>{{ stat.value == null ? '—' : number(stat.value) }}</strong>
-          <small>{{ t(stat.help) }}</small>
-        </div>
+        <span class="stat-icon" aria-hidden="true"><component :is="stat.icon" :size="20" /></span>
+        <span class="stat-label">
+          <span class="stat-label-full">{{ t(stat.label) }}</span>
+          <span class="stat-label-short">{{ t(stat.label + 'Short') }}</span>
+        </span>
+        <div v-if="loading" class="stat-skeleton" :aria-label="t('loading')" />
+        <strong v-else class="stat-value">{{ stat.value == null ? '—' : number(stat.value) }}</strong>
+        <small class="stat-help">{{ t(stat.help) }}</small>
       </article>
     </div>
 
@@ -131,6 +132,7 @@ const { t, locale } = useI18n({
     low: 'Fewer fires', high: 'More fires', note: 'Approximate 1 km cells. Red intensity represents historical frequency, not severity, an active fire, or a prediction of future risk. Each fire is counted once.',
     eyebrow: 'Historical fire awareness', verified: 'Verified fires only', station: 'Assigned station', province: 'Provincial scope', authorized: 'Authorized scope',
     loadingShort: 'Updating', radius: 'Within {count} km (approx.)', errorHelp: 'Try refreshing to request the latest verified records.',
+    totalShort: 'Total fires', mappedShort: 'Mapped fires', unmappedShort: 'Unmapped',
     mappedHelp: 'Within the selected area', totalHelp: 'All verified fires in scope', unmappedHelp: 'Excluded from the map',
     mapEyebrow: 'Geographic distribution', mapTitle: 'Fire incident concentration', mapHelp: 'Pan and zoom to explore historical fire frequency.',
     fit: 'Reset view', emptyHelp: 'Try a different date range or search radius.', frequency: 'Fire frequency',
@@ -145,6 +147,7 @@ const { t, locale } = useI18n({
     low: 'Mas kaunti', high: 'Mas marami', note: 'Tinatayang 1 km na mga lugar. Ang tindi ng pula ay dalas ng nakaraang sunog, hindi kalubhaan, aktibong sunog o hula sa panganib. Isang beses lamang binibilang ang bawat sunog.',
     eyebrow: 'Kasaysayan ng mga sunog', verified: 'Beripikadong sunog lamang', station: 'Nakatalagang istasyon', province: 'Sakop ng lalawigan', authorized: 'Awtorisadong sakop',
     loadingShort: 'Ina-update', radius: 'Sa loob ng {count} km (tinataya)', errorHelp: 'I-refresh upang makuha ang pinakabagong beripikadong tala.',
+    totalShort: 'Lahat ng sunog', mappedShort: 'Nasa mapa', unmappedShort: 'Wala sa mapa',
     mappedHelp: 'Sa napiling lugar', totalHelp: 'Lahat ng beripikadong sunog sa sakop', unmappedHelp: 'Hindi kasama sa mapa',
     mapEyebrow: 'Heograpikong distribusyon', mapTitle: 'Konsentrasyon ng mga sunog', mapHelp: 'Igalaw at i-zoom ang mapa upang tingnan ang dalas ng sunog.',
     fit: 'Ibalik ang mapa', emptyHelp: 'Subukan ang ibang panahon o radius.', frequency: 'Dalas ng sunog',
@@ -304,13 +307,15 @@ button:focus-visible,select:focus-visible { outline:2px solid var(--heat-red); o
 .error-box > svg { color:var(--heat-red); flex-shrink:0; }
 .error-box > div { flex:1; min-width:0; }
 .error-box strong { font-size:var(--bfp-font-label); }
-.stats-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.6rem; }
-.stat-card { display:flex; align-items:center; gap:.65rem; padding:.75rem; }
-.stat-copy { min-width:0; }
-.stat-copy > span,.stat-copy small { display:block; font-size:var(--bfp-font-meta); color:var(--text-secondary); overflow-wrap:anywhere; }
-.stat-copy > span { font-weight:750; }
-.stat-copy strong { display:block; font-size:var(--bfp-font-stat); line-height:1.18; font-variant-numeric:tabular-nums; }
-.stat-copy small { margin-top:.15rem; }
+.stats-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.6rem; container:heatmap-stats / inline-size; }
+.stat-card { display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-areas:"icon label" "icon value" "icon help"; align-content:center; align-items:center; column-gap:.65rem; row-gap:.12rem; padding:.75rem; }
+.stat-card .stat-icon { grid-area:icon; }
+.stat-label,.stat-help { min-width:0; display:block; font-size:var(--bfp-font-meta); color:var(--text-secondary); overflow-wrap:anywhere; }
+.stat-label { grid-area:label; font-weight:750; }
+.stat-label-short { display:none; }
+.stat-value { grid-area:value; min-width:0; font-size:var(--bfp-font-stat); line-height:1.18; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.stat-help { grid-area:help; }
+.stat-card .stat-skeleton { grid-area:value; max-width:100%; }
 .stat-skeleton { width:3rem; height:1.3rem; margin:.2rem 0; background:var(--bg-tertiary); border-radius:.3rem; }
 .heat-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:.65rem; align-items:start; }
 .admin-heatmap .heat-grid { grid-template-columns:minmax(0,2fr) minmax(15rem,1fr); }
@@ -356,6 +361,30 @@ button:focus-visible,select:focus-visible { outline:2px solid var(--heat-red); o
 :global(html[data-theme="dark"] .heatmap .heat-map .leaflet-control-zoom a) { border-color:#374151; }
 :global(html[data-theme="dark"] .heatmap .heat-map .leaflet-control-attribution a) { color:#93c5fd; }
 @media(max-width:1150px) { .admin-heatmap .heat-grid { grid-template-columns:minmax(0,1fr); } .admin-heatmap .heat-areas { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(max-width:720px) { .stats-grid,.heatmap:not(.admin-heatmap) .heat-areas,.admin-heatmap .heat-areas { grid-template-columns:minmax(0,1fr); } .toolbar-meta { flex-basis:100%; order:3; } .period-field { flex:1; } .heat-map { height:clamp(300px,48vh,430px); } .fit-btn span { display:none; } .fit-btn { min-width:2.35rem; } .hero,.map-panel,.areas-panel { padding:.7rem; } }
+@media(max-width:720px) { .heatmap:not(.admin-heatmap) .heat-areas,.admin-heatmap .heat-areas { grid-template-columns:minmax(0,1fr); } .toolbar-meta { flex-basis:100%; order:3; } .period-field { flex:1; } .heat-map { height:clamp(300px,48vh,430px); } .fit-btn span { display:none; } .fit-btn { min-width:2.35rem; } .hero,.map-panel,.areas-panel { padding:.7rem; } }
+/* Keep all three statistics in one row, based on available space rather
+   than viewport width (also works inside the desktop admin sidebar layout). */
+@container heatmap-stats (max-width: 40rem) {
+  .stat-card, .compact-ui .stat-card {
+    position:relative;
+    grid-template-columns:auto minmax(0,1fr);
+    grid-template-areas:"icon value" "label label";
+    align-content:start;
+    column-gap:.28rem;
+    row-gap:.28rem;
+    padding:.45rem .38rem;
+    border-radius:.6rem;
+  }
+  .stat-card .stat-icon { width:1.65rem; height:1.65rem; border-radius:.4rem; }
+  .stat-card .stat-icon svg { width:.95rem; height:.95rem; }
+  .stat-value { font-size:1.18rem; line-height:1.1; }
+  .stat-label { font-size:var(--bfp-font-small); line-height:1.25; }
+  .stat-label-full { display:none; }
+  .stat-label-short { display:inline; }
+  /* Keep the supplementary explanation available to assistive technology. */
+  .stat-help { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  .stat-card .stat-skeleton { width:1.8rem; height:1rem; margin:0; }
+}
+@media(max-width:720px) { .stats-grid { gap:.35rem; } }
 @media(prefers-reduced-motion:reduce) { .spinning { animation:none; } }
 </style>
