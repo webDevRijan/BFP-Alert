@@ -147,6 +147,7 @@ const messages = {
     "sidebar.personnel": "Personnel",
     "sidebar.incidentRecords": "Incident Records",
     "sidebar.analytics": "Analytics",
+    "sidebar.fireHeatmap": "Fire Heatmap",
     "sidebar.operationalAccounts": "Operational Accounts",
     "sidebar.jurisdictions": "Jurisdictions",
     "sidebar.announcements": "Announcements",
@@ -206,6 +207,7 @@ const messages = {
     "sidebar.personnel": "Personnel",
     "sidebar.incidentRecords": "Mga Incident Record",
     "sidebar.analytics": "Analytics",
+    "sidebar.fireHeatmap": "Heatmap ng Sunog",
     "sidebar.operationalAccounts": "Mga Operational Account",
     "sidebar.jurisdictions": "Mga Hurisdiksyon",
     "sidebar.announcements": "Mga Anunsyo",
@@ -463,6 +465,11 @@ const navigation = computed(() => {
                 to: "/admin/records",
                 label: t("sidebar.incidentRecords"),
                 icon: Archive,
+              },
+              {
+                to: "/admin/fire-heatmap",
+                label: t("sidebar.fireHeatmap"),
+                icon: MapPin,
               },
               {
                 to: "/admin/analytics",
