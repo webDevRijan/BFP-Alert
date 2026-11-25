@@ -13,6 +13,7 @@ use App\Http\Controllers\CitizenReportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DispatchController;
 use App\Http\Controllers\FireSosController;
+use App\Http\Controllers\FireHeatmapController;
 use App\Http\Controllers\IncidentController;
 use App\Http\Controllers\IncidentRecordsController;
 use App\Http\Controllers\LogController;
@@ -114,6 +115,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Citizen report submission, drafts, tracking, and verified incident viewing.
     Route::middleware('role:citizen')->group(function () {
+        Route::get('/citizen/fire-heatmap', [FireHeatmapController::class, 'citizen'])->middleware('throttle:30,1');
         Route::get('/citizen/dashboard', [CitizenReportController::class, 'dashboard']);
         Route::get('/citizen/reports', [CitizenReportController::class, 'index']);
         Route::post('/citizen/reports', [CitizenReportController::class, 'store'])->middleware('throttle:10,10');
@@ -156,6 +158,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/communications/threads', [BfpCommunicationController::class, 'threads']);
         Route::get('/communications/incidents/{incident}/messages', [BfpCommunicationController::class, 'messages']);
         Route::post('/communications/incidents/{incident}/messages', [BfpCommunicationController::class, 'send']);
+    });
+
+    Route::prefix('admin')->middleware('role:municipal_bfp_administrator,provincial_operations_admin,provincial_bfp_administrator,bfp_administrator')->group(function () {
+        Route::get('/fire-heatmap', [FireHeatmapController::class, 'admin'])->middleware('throttle:30,1');
     });
 
     // Report decisions belong only to Provincial Operations and its supervisor.
