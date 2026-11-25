@@ -20,8 +20,8 @@
             <article><span class="benefit-icon green"><ShieldCheck :size="17" /></span><div><strong>{{ t("safetyTools") }}</strong><p>{{ t("safetyToolsHelp") }}</p></div></article>
           </div>
 
-          <RouterLink to="/report" class="guest-link">
-            <Siren :size="17" />
+          <RouterLink to="/announcements" class="guest-link">
+            <Megaphone :size="17" />
             <span><strong>{{ t("reportWithoutAccount") }}</strong><small>{{ t("openGuestReport") }}</small></span>
             <ArrowRight :size="16" />
           </RouterLink>
@@ -131,7 +131,7 @@ import { onBeforeUnmount, reactive, ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import {
   ArrowLeft, ArrowRight, BellRing, CircleAlert, ClipboardList, Eye, EyeOff,
-  Flame, LoaderCircle, LockKeyhole, LogIn, Mail, ShieldCheck, Siren, UserPlus,
+  Flame, LoaderCircle, LockKeyhole, LogIn, Mail, ShieldCheck, Megaphone, UserPlus,
 } from "lucide-vue-next";
 import { useAuth } from "../composables/useAuth";
 import { dashboardForRole } from "../constants/roles";
@@ -147,7 +147,7 @@ const messages = {
   en: {
     secureAccess:"Secure account access", asideTitle:"Your BFP-Alert account keeps response information together", asideHelp:"Sign in to review your reports, follow verified incident updates, and use Citizen account tools.",
     trackReports:"Track your reports", trackReportsHelp:"Review reports, information requests, and linked official incidents.", receiveUpdates:"Receive account updates", receiveUpdatesHelp:"See notifications, announcements, and response progress relevant to your account.", safetyTools:"Use Citizen safety tools", safetyToolsHelp:"Access preparedness guides, nearby verified incidents, history, and security tools.",
-    reportWithoutAccount:"Need to report without signing in?", openGuestReport:"Open Guest Emergency Report",
+    reportWithoutAccount:"Want to stay informed?", openGuestReport:"Read public BFP announcements",
     accountAccess:"Citizen account", welcomeBack:"Welcome back", headingHelp:"Enter your BFP-Alert credentials to continue.", email:"Email address", password:"Password", required:"Required", emailPlaceholder:"your@email.com", passwordPlaceholder:"Enter your password", showPassword:"Show password", hidePassword:"Hide password",
     securityNote:"Only enter your password on a BFP-Alert page you trust. Do not share it with another person.", signingIn:"Signing in...", signIn:"Sign in", continueGoogle:"Continue with Google", continueFacebook:"Continue with Facebook", orEmail:"or sign in with email", newHere:"New to BFP-Alert?", createAccount:"Create a Citizen account", backHome:"Back to home", termsPrivacy:"Terms & privacy",
     successTitle:"Login successful", successMessage:"Signed in as {role}.", defaultRole:"user", failedTitle:"Login failed", failedMessage:"Invalid email or password. Please try again."
@@ -155,7 +155,7 @@ const messages = {
   fil: {
     secureAccess:"Secure account access", asideTitle:"Pinagsasama ng BFP-Alert account ang mahalagang response information", asideHelp:"Mag-sign in upang suriin ang reports, sundan ang verified incident updates, at gamitin ang Citizen account tools.",
     trackReports:"Subaybayan ang reports", trackReportsHelp:"Suriin ang reports, information requests, at linked official incidents.", receiveUpdates:"Tumanggap ng account updates", receiveUpdatesHelp:"Tingnan ang notifications, announcements, at response progress ng account.", safetyTools:"Gamitin ang Citizen safety tools", safetyToolsHelp:"Buksan ang preparedness guides, nearby verified incidents, history, at security tools.",
-    reportWithoutAccount:"Kailangang mag-report nang hindi nag-sign in?", openGuestReport:"Buksan ang Guest Emergency Report",
+    reportWithoutAccount:"Gustong malaman ang mga update?", openGuestReport:"Basahin ang pampublikong mga anunsyo ng BFP",
     accountAccess:"Citizen account", welcomeBack:"Maligayang pagbabalik", headingHelp:"Ilagay ang BFP-Alert credentials upang magpatuloy.", email:"Email address", password:"Password", required:"Required", emailPlaceholder:"your@email.com", passwordPlaceholder:"Ilagay ang password", showPassword:"Ipakita ang password", hidePassword:"Itago ang password",
     securityNote:"Ilagay lamang ang password sa BFP-Alert page na pinagkakatiwalaan mo. Huwag itong ibahagi sa ibang tao.", signingIn:"Nagsa-sign in...", signIn:"Mag-sign in", continueGoogle:"Magpatuloy gamit ang Google", continueFacebook:"Magpatuloy gamit ang Facebook", orEmail:"o mag-sign in gamit ang email", newHere:"Bago sa BFP-Alert?", createAccount:"Gumawa ng Citizen account", backHome:"Bumalik sa home", termsPrivacy:"Terms at privacy",
     successTitle:"Matagumpay ang login", successMessage:"Naka-sign in bilang {role}.", defaultRole:"user", failedTitle:"Hindi nagtagumpay ang login", failedMessage:"Mali ang email o password. Subukan muli."
