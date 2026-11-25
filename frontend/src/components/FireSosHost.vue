@@ -121,13 +121,26 @@
             <template v-if="!defaultLocation || choice === 'new' || editingDefault">
               <div class="sos-location-form">
                 <h5>{{ editingDefault ? "Update your default SOS location" : (defaultLocation ? "New fire location" : "Set your default location") }}</h5>
-                <label class="sos-field"><span><MapPin :size="15" aria-hidden="true" /> Location address or landmark</span>
-                  <input v-model.trim="locationAddress" type="text" maxlength="500" placeholder="Street / barangay / municipality" />
-                </label>
-                <IncidentLocationPicker v-if="panelOpen" v-model="mapLocation" :locale="locale" @location-error="setError" />
+                <OfflineLocationSelector
+                  :locale="locale"
+                  :require-administrative-location="true"
+                  :disabled="savingDefault || sending"
+                  v-model:municipality="municipality"
+                  v-model:municipality-code="municipalityCode"
+                  v-model:barangay="barangay"
+                  v-model:barangay-code="barangayCode"
+                  v-model:landmark="landmark"
+                  v-model:address="addressDetails"
+                />
+                <div v-if="locationAddress" class="sos-confirm sos-address-preview">
+                  <span class="sos-confirm-label"><MapPin :size="15" aria-hidden="true" /> Complete address</span>
+                  <strong>{{ locationAddress }}</strong>
+                </div>
+                <p v-if="locationAddress.length > 500" class="sos-error" role="alert">Shorten the address details to keep the complete address within 500 characters.</p>
+                <IncidentLocationPicker v-if="panelOpen" :key="locationPickerKey" v-model="mapLocation" :locale="locale" @location-error="setError" />
                 <p class="sos-help"><Info :size="16" aria-hidden="true" /><span>Choose the actual fire location. Your current GPS location may be different.</span></p>
                 <div v-if="isCitizen && (!defaultLocation || editingDefault)" class="sos-save-actions">
-                  <p v-if="!validLocation" class="sos-save-hint">Enter an address and select a point on the map to enable saving.</p>
+                  <p v-if="!validLocation" class="sos-save-hint">Select a municipality and barangay, then confirm the exact location on the map.</p>
                   <div v-if="error" class="sos-error" role="alert">{{ error }}</div>
                   <button class="sos-primary" type="button" :disabled="savingDefault || !validLocation" @click="saveDefault">
                     <LoaderCircle v-if="savingDefault" :size="17" class="sos-loading-icon" aria-hidden="true" />
@@ -224,6 +237,8 @@ import { useTheme } from "../composables/useTheme";
 import { fetchFireSosSetup, saveFireSosSetup, submitFireSos } from "../services/fireSos";
 import { getSosDevicePass, getDeviceSosSetup, sendDeviceSos, clearSosDevicePass } from "../services/fireSosDevice";
 import IncidentLocationPicker from "./IncidentLocationPicker.vue";
+import OfflineLocationSelector from "./OfflineLocationSelector.vue";
+import locationCatalog from "../data/orientalMindoroLocations.json";
 import SosVectorArt from "./SosVectorArt.vue";
 import Modal from "./Modal.vue";
 
@@ -332,8 +347,43 @@ const profileComplete = ref(false);
 const missingFields = ref([]);
 const defaultLocation = ref(null);
 const activeAlert = ref(null);
-const locationAddress = ref("");
+const municipality = ref("");
+const municipalityCode = ref("");
+const barangay = ref("");
+const barangayCode = ref("");
+const landmark = ref("");
+const addressDetails = ref("");
+const selectedMunicipality = computed(() => locationCatalog.municipalities.find(item => item.code === municipalityCode.value && item.name === municipality.value));
+const selectedBarangay = computed(() => selectedMunicipality.value?.barangays.find(item => item.code === barangayCode.value && item.name === barangay.value));
+const locationAddress = computed(() => [
+  addressDetails.value.trim(), landmark.value.trim(), selectedBarangay.value?.name,
+  selectedMunicipality.value?.name, selectedMunicipality.value ? locationCatalog.province.name : "",
+].filter(Boolean).join(", "));
+function resetLocationFields(savedAddress = "") {
+  municipality.value = "";
+  municipalityCode.value = "";
+  barangay.value = "";
+  barangayCode.value = "";
+  landmark.value = "";
+  addressDetails.value = "";
+  if (!savedAddress) return;
+  for (const town of locationCatalog.municipalities) {
+    for (const area of town.barangays) {
+      const suffix = [area.name, town.name, locationCatalog.province.name].join(", ");
+      if (savedAddress === suffix || savedAddress.endsWith(", " + suffix)) {
+        municipality.value = town.name;
+        municipalityCode.value = town.code;
+        barangay.value = area.name;
+        barangayCode.value = area.code;
+        addressDetails.value = savedAddress === suffix ? "" : savedAddress.slice(0, -(suffix.length + 2));
+        return;
+      }
+    }
+  }
+  addressDetails.value = savedAddress;
+}
 const mapLocation = ref({ lat: null, lng: null });
+const locationPickerKey = ref(0);
 const choice = ref("default");
 const note = ref("");
 const holdProgress = ref(0);
@@ -348,9 +398,20 @@ let holdStarted = 0;
 let requestId = null;
 
 const validLocation = computed(() =>
-  Boolean(locationAddress.value.trim().length >= 5
-    && mapLocation.value?.lat != null && mapLocation.value?.lng != null)
+  Boolean(selectedMunicipality.value && selectedBarangay.value
+    && locationAddress.value.length >= 5 && locationAddress.value.length <= 500
+    && mapLocation.value?.lat != null && mapLocation.value?.lng != null
+    && Number.isFinite(Number(mapLocation.value.lat)) && Math.abs(Number(mapLocation.value.lat)) <= 90
+    && Number.isFinite(Number(mapLocation.value.lng)) && Math.abs(Number(mapLocation.value.lng)) <= 180)
 );
+
+watch([municipalityCode, barangayCode], () => {
+  mapLocation.value = { lat: null, lng: null };
+  locationPickerKey.value++;
+  cancelHold();
+  safetyCoverOpen.value = false;
+  confirmOpen.value = false;
+}, { flush: "sync" });
 
 function setError(message) { error.value = message; }
 
@@ -367,12 +428,14 @@ async function loadSetup() {
     profileComplete.value = info.profile_complete;
     missingFields.value = info.missing_profile_fields || [];
     defaultLocation.value = info.default_location;
+    resetLocationFields();
     activeAlert.value = info.active_alert || null;
     introDismissed.value = info.intro_dismissed;
     if (info.default_location) {
       choice.value = "default";
       mapLocation.value = { lat: info.default_location.lat, lng: info.default_location.lng };
     } else {
+      mapLocation.value = { lat: null, lng: null };
       choice.value = "new";
     }
   } catch (e) {
@@ -396,6 +459,8 @@ watch(() => [isCitizen.value, user.value?.id], async ([active]) => {
     guestOpen.value = false;
     successOpen.value = false;
     defaultLocation.value = null;
+    resetLocationFields();
+    mapLocation.value = { lat: null, lng: null };
     activeAlert.value = null;
     deviceIdentity.value = { name: "", phone: "" };
     cancelHold();
@@ -435,12 +500,14 @@ function startEditDefault() {
   confirmOpen.value = false;
   editingDefault.value = true;
   choice.value = "default";
-  locationAddress.value = defaultLocation.value.address;
+  resetLocationFields(defaultLocation.value.address);
   mapLocation.value = { lat: defaultLocation.value.lat, lng: defaultLocation.value.lng };
 }
 
 function cancelEditDefault() {
   editingDefault.value = false;
+  resetLocationFields();
+  if (defaultLocation.value) mapLocation.value = { lat: defaultLocation.value.lat, lng: defaultLocation.value.lng };
   error.value = "";
 }
 
@@ -450,7 +517,7 @@ watch(choice, (value) => {
   confirmOpen.value = false;
   if (editingDefault.value) return;
   if (value === "new") {
-    locationAddress.value = "";
+    resetLocationFields();
     mapLocation.value = { lat: null, lng: null };
   } else if (defaultLocation.value) {
     mapLocation.value = { lat: defaultLocation.value.lat, lng: defaultLocation.value.lng };
@@ -784,4 +851,14 @@ onBeforeUnmount(() => {
   .sos-report-tools .sos-alt { min-height:2.75rem; }
 }
 @media(prefers-reduced-motion:reduce) { .sos-loading-icon { animation:none; } }
+/* SOS-only layout for shared administrative location fields. */
+.sos-report :deep(.offline-location-selector) { gap:.45rem; min-width:0; }
+.sos-report :deep(.selector-grid) { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; }
+.sos-report :deep(.selector-field) { gap:.25rem; min-width:0; }
+.sos-report :deep(.selector-field > span) { font-size:var(--bfp-font-meta,.75rem); line-height:1.35; }
+.sos-report :deep(.selector-field input), .sos-report :deep(.selector-field select) { min-height:2.65rem; padding:.45rem .5rem; font-size:var(--bfp-font-label,.8rem); }
+.sos-report :deep(.full-width) { grid-column:1/-1; }
+.sos-report :deep(.location-accuracy-note) { padding:.45rem; font-size:var(--bfp-font-meta,.75rem); }
+.sos-address-preview { padding:.55rem; }
+@container (max-width:290px) { .sos-report :deep(.selector-grid) { grid-template-columns:minmax(0,1fr); } }
 </style>
