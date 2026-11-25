@@ -14,8 +14,8 @@
     <Modal :is-open="guestOpen" title="Fire SOS — sign-in required" :scroll-body="true" @close="guestOpen = false">
       <div class="sos-stack">
         <div class="sos-heading"><span class="sos-heading-icon"><ShieldAlert :size="23" /></span><div><span class="sos-eyebrow">EMERGENCY REPORTING</span><h3>Sign in to report a fire</h3><p>Reports are reviewed by BFP. They are not automatically dispatched.</p></div></div>
-        <p class="sos-warning"><PhoneCall :size="18" /> For immediate help, call <a href="tel:911">911</a>. Never rely only on the website for emergency assistance.</p>
-        <p>If you previously enabled this browser for signed-out Fire SOS, the shorter SOS form opens automatically. Otherwise, sign in to report a fire or enable SOS on this device.</p>
+        <p class="sos-warning"><PhoneCall :size="18" aria-hidden="true" /><span>For immediate help, call <a href="tel:911">911</a>. Never rely only on the website for emergency assistance.</span></p>
+        <p>If Fire SOS is already enabled on this browser, you can use it while signed out. Otherwise, sign in to report a fire or enable Fire SOS on this device.</p>
         <router-link class="sos-primary" :to="{ path: '/login', query: { redirect: '/citizen/report' } }" @click="guestOpen = false"><Flame :size="18" /> Sign in to report a fire</router-link>
         <router-link class="sos-alt" to="/login" @click="guestOpen = false"><UserRound :size="18" /> Sign in for Fire SOS</router-link>
       </div>
@@ -33,7 +33,7 @@
     <Modal :is-open="panelOpen" title="Report a Fire — SOS" :scroll-body="true" @close="closePanel">
       <div class="sos-stack">
         <div class="sos-heading"><span class="sos-heading-icon"><Flame :size="22" /></span><div><span class="sos-eyebrow">CITIZEN EMERGENCY ALERT</span><h3>Confirm the fire location</h3><p>Review the details below before sending an alert for BFP review.</p></div></div>
-        <p class="sos-warning"><PhoneCall :size="18" /> For immediate assistance <a href="tel:911">call 911</a>. An in-app alert does not confirm dispatch.</p>
+        <p class="sos-warning"><PhoneCall :size="18" aria-hidden="true" /><span>For immediate assistance <a href="tel:911">call 911</a>. An in-app alert does not confirm dispatch.</span></p>
         <p v-if="loading">Loading your SOS settings...</p>
         <template v-else>
           <div v-if="setupError" role="alert" class="sos-error">
@@ -541,7 +541,8 @@ onBeforeUnmount(() => {
 :global(html.reduce-motion) .sos-fab-vector{transition:none!important}
 .sos-stack{display:flex;flex-direction:column;gap:.85rem;color:var(--text-primary);font-size:var(--bfp-font-body,.9rem)}
 .sos-stack p{margin:0;line-height:1.55}
-.sos-stack a{color:#dc2626;font-weight:800;text-decoration:underline}
+.sos-stack a:not(.sos-primary):not(.sos-alt):not(.sos-edit-link){color:#b91c1c;font-weight:800;text-decoration:underline}
+:global(html[data-theme="dark"] .sos-stack a:not(.sos-primary):not(.sos-alt):not(.sos-edit-link)){color:#fca5a5}
 .sos-heading{display:flex;align-items:flex-start;gap:.75rem;padding:.1rem 0}
 .sos-heading>div{min-width:0}
 .sos-heading-icon{display:grid;place-items:center;flex:none;width:2.9rem;height:2.9rem;border-radius:.85rem;border:1px solid rgba(220,38,38,.19);color:#dc2626;background:rgba(220,38,38,.08)}
@@ -583,9 +584,14 @@ onBeforeUnmount(() => {
 .sos-help svg{flex:none;color:#dc2626;margin-top:.18rem}
 .sos-notice,.sos-error{padding:.8rem;border:1px solid var(--border-light);border-radius:.75rem;background:var(--bg-secondary);font-size:.79rem}
 .sos-error{color:#dc2626}
-.sos-primary,.sos-hold,.sos-alt{display:flex;align-items:center;justify-content:center;gap:.45rem;width:100%;min-height:2.85rem;padding:.73rem .85rem;border-radius:.72rem;font:inherit;font-size:.81rem;font-weight:850;cursor:pointer;text-decoration:none!important}
+.sos-primary,.sos-hold,.sos-alt{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:.45rem;width:100%;min-height:2.85rem;padding:.73rem .85rem;border-radius:.72rem;font:inherit;font-size:.81rem;font-weight:850;cursor:pointer;text-decoration:none!important}
 .sos-primary,.sos-hold{border:0;background:#c62828;color:#fff;box-shadow:0 3px 9px rgba(185,28,28,.15)}
 .sos-primary:hover,.sos-hold:hover{background:#a91c1c}
+.sos-stack a.sos-primary,.sos-stack a.sos-primary:visited,.sos-stack a.sos-primary:hover,.sos-stack a.sos-primary:active{color:#fff;text-decoration:none}
+.sos-stack a.sos-alt,.sos-stack a.sos-alt:visited,.sos-stack a.sos-alt:hover,.sos-stack a.sos-alt:active{color:var(--text-primary);text-decoration:none}
+.sos-primary svg,.sos-alt svg,.sos-hold svg{flex-shrink:0;color:currentColor}
+.sos-primary:focus-visible,.sos-alt:focus-visible,.sos-hold:focus-visible{outline:2px solid var(--text-primary);outline-offset:3px}
+.sos-warning>span{min-width:0;flex:1;overflow-wrap:break-word}
 .sos-primary:disabled,.sos-hold:disabled,.sos-alt:disabled{opacity:.55;cursor:not-allowed}
 .sos-hold{user-select:none;touch-action:none;background:#c62828}
 .sos-alt{border:1px solid var(--border-light);background:var(--bg-secondary);color:var(--text-primary)}
