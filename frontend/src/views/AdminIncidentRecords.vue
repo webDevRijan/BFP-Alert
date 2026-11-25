@@ -29,11 +29,22 @@
             type="button"
             :disabled="!records.length || exporting"
             :title="t('records.exportPdf')"
-            @click="exportPdf"
+            @click="exportPdf('download')"
           >
             <LoaderCircle v-if="exporting" class="spinning" :size="16" />
             <FileText v-else :size="16" />
             <span>{{ t("records.pdf") }}</span>
+          </button>
+          <button
+            class="action-btn header-action"
+            type="button"
+            :disabled="!records.length || exporting || loading"
+            :title="t('records.printReport')"
+            :aria-label="t('records.printReport')"
+            @click="exportPdf('print')"
+          >
+            <Printer :size="16" />
+            <span>{{ t("records.print") }}</span>
           </button>
         </template>
       </PageHeaderBar>
@@ -894,6 +905,7 @@ import {
   Database,
   FileSpreadsheet,
   FileText,
+  Printer,
   FileWarning,
   Filter,
   History,
@@ -922,6 +934,7 @@ import {
   fetchIncidentRecords,
   fetchIncidentRecordsExport,
 } from "../services/incidentRecords";
+import { openPrintReport } from "../services/printReport";
 import "../styles/bfpTypography.css";
 
 const messages = {
@@ -981,6 +994,10 @@ const messages = {
     "records.pageOf": "Page {page} of {pages}",
     "records.excel": "Excel",
     "records.pdf": "PDF",
+    "records.print": "Print",
+    "records.printReport": "Print filtered incident records",
+    "records.preparingPrint": "Preparing print report…",
+    "records.printFailed": "Unable to print report",
     "records.exportExcel": "Export incident records to Excel",
     "records.exportPdf": "Export incident records to PDF",
     "records.dossierEyebrow": "Official incident dossier",
@@ -1165,6 +1182,10 @@ const messages = {
     "records.pageOf": "Page {page} ng {pages}",
     "records.excel": "Excel",
     "records.pdf": "PDF",
+    "records.print": "I-print",
+    "records.printReport": "I-print ang filtered incident records",
+    "records.preparingPrint": "Inihahanda ang print report…",
+    "records.printFailed": "Hindi ma-print ang report",
     "records.exportExcel": "I-export ang incident records sa Excel",
     "records.exportPdf": "I-export ang incident records sa PDF",
     "records.dossierEyebrow": "Opisyal na incident dossier",
@@ -1893,16 +1914,34 @@ function cell(value) {
   };
 }
 
-async function exportPdf() {
+async function exportPdf(mode = "download") {
+  if (!records.value.length || exporting.value || loading.value) return;
+  let printReport = null;
   exporting.value = true;
   try {
+    if (mode === "print") {
+      printReport = openPrintReport({
+        title: "BFP-Alert Incident Records",
+        preparing: t("records.preparingPrint"),
+        printLabel: t("records.print"),
+      });
+    }
     const [data, pdfModule, tableModule] = await Promise.all([
       exportData(),
       import("jspdf"),
       import("jspdf-autotable"),
     ]);
     const doc = new pdfModule.jsPDF({ unit: "mm", format: "a4" });
-    const autoTable = tableModule.default;
+    const tablePlugin = tableModule.default || tableModule.autoTable;
+    if (typeof tablePlugin !== "function") throw new Error("PDF table plugin could not be loaded.");
+    const autoTable = (doc, options) => {
+      if (printReport) printReport.table(options);
+      tablePlugin(doc, options);
+    };
+    printReport?.text(`Generated ${formatDateTime(data.generated_at)} · ${data.scope.label}`);
+    printReport?.text(`Date range: ${appliedFilters.from || "—"} to ${appliedFilters.to || "—"}`);
+    printReport?.text(t("records.exportedCount", { count: number(data.exported_count) }));
+    if (data.truncated) printReport?.text(t("records.exportLimitHelp", { limit: number(data.limit), total: number(data.total_matching) }), true);
     doc.setProperties({
       title: "BFP-Alert Incident Records",
       author: "BFP-Alert",
@@ -1910,6 +1949,7 @@ async function exportPdf() {
     data.records.forEach((record, index) => {
       if (index) doc.addPage();
       const incident = record.incident;
+      printReport?.heading(`${incident.incident_number || `Incident #${incident.id}`} · ${incident.title || label(incident.incident_type)}`, index > 0);
       doc.setFillColor(69, 10, 10);
       doc.rect(0, 0, 210, 31, "F");
       doc.setTextColor(255);
@@ -2090,6 +2130,11 @@ async function exportPdf() {
     });
     if (!data.records.length) {
       doc.text("No records matched the selected filters.", 14, 20);
+      printReport?.text("No records matched the selected filters.");
+    }
+    if (printReport) {
+      await printReport.finish();
+      return;
     }
     doc.save(filename("pdf"));
     notify(
@@ -2098,9 +2143,10 @@ async function exportPdf() {
       t("records.exportedCount", { count: number(data.exported_count) }),
     );
   } catch (error) {
+    printReport?.close();
     notify(
       "error",
-      t("records.pdfFailed"),
+      t(mode === "print" ? "records.printFailed" : "records.pdfFailed"),
       apiError(error, error.message || "Unable to create the PDF."),
     );
   } finally {
