@@ -13,12 +13,12 @@
       </button>
     </div>
 
-    <Modal :is-open="guestOpen" title="Fire SOS — guest reporting" :scroll-body="true" @close="guestOpen = false">
+    <Modal :is-open="guestOpen" title="Fire SOS — sign-in required" :scroll-body="true" @close="guestOpen = false">
       <div class="sos-stack">
-        <div class="sos-heading"><span class="sos-heading-icon"><ShieldAlert :size="23" /></span><div><span class="sos-eyebrow">PUBLIC EMERGENCY REPORTING</span><h3>Report a fire without signing in</h3><p>Public reports are reviewed by BFP. They are not automatically dispatched.</p></div></div>
+        <div class="sos-heading"><span class="sos-heading-icon"><ShieldAlert :size="23" /></span><div><span class="sos-eyebrow">EMERGENCY REPORTING</span><h3>Sign in to report a fire</h3><p>Reports are reviewed by BFP. They are not automatically dispatched.</p></div></div>
         <p class="sos-warning"><PhoneCall :size="18" /> For immediate help, call <a href="tel:911">911</a>. Never rely only on the website for emergency assistance.</p>
-        <p>You can submit a guest incident report without an account. If you previously enabled this browser for signed-out Fire SOS, the shorter SOS form opens automatically. Otherwise, sign in once and enable SOS on this device.</p>
-        <router-link class="sos-primary" to="/report" @click="guestOpen = false"><Flame :size="18" /> Continue to guest fire report</router-link>
+        <p>If you previously enabled this browser for signed-out Fire SOS, the shorter SOS form opens automatically. Otherwise, sign in to report a fire or enable SOS on this device.</p>
+        <router-link class="sos-primary" :to="{ path: '/login', query: { redirect: '/citizen/report' } }" @click="guestOpen = false"><Flame :size="18" /> Sign in to report a fire</router-link>
         <router-link class="sos-alt" to="/login" @click="guestOpen = false"><UserRound :size="18" /> Sign in for Fire SOS</router-link>
       </div>
     </Modal>
@@ -41,7 +41,7 @@
           <div v-if="setupError" role="alert" class="sos-error">
             <div>{{ setupError }}</div>
             <button type="button" class="sos-alt" @click="loadSetup">Retry loading SOS settings</button>
-            <router-link v-if="!isCitizen" to="/report" @click="closePanel">Use guest fire report instead</router-link>
+            <router-link v-if="!isCitizen" :to="{ path: '/login', query: { redirect: '/citizen/report' } }" @click="closePanel">Sign in to submit an incident report</router-link>
           </div>
           <template v-if="!setupError">
           <div class="sos-section-label"><UserRound :size="15" /> REPORTER DETAILS</div>
