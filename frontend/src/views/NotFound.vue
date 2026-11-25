@@ -26,9 +26,9 @@
             <Home size="20" class="icon-btn" />
             Back to Home
           </router-link>
-          <router-link to="/report" class="btn btn-secondary btn-lg">
-            <AlertCircle size="20" class="icon-btn" />
-            Report Incident
+          <router-link to="/announcements" class="btn btn-secondary btn-lg">
+            <Megaphone size="20" class="icon-btn" />
+            Announcements
           </router-link>
         </div>
 
@@ -36,7 +36,7 @@
           <p>Here are some helpful links:</p>
           <ul>
             <li><router-link to="/">Home</router-link></li>
-            <li><router-link to="/report">Report Incident</router-link></li>
+            <li><router-link to="/announcements">Announcements</router-link></li>
             <li><router-link to="/login">Login</router-link></li>
             <li><router-link to="/register">Register</router-link></li>
           </ul>
@@ -47,7 +47,7 @@
 </template>
 
 <script setup>
-import { SearchX, Home, AlertCircle } from "lucide-vue-next";
+import { SearchX, Home, Megaphone } from "lucide-vue-next";
 import MainLayout from "../layouts/MainLayout.vue";
 </script>
 
