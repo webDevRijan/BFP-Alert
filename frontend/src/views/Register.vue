@@ -40,8 +40,8 @@
             </article>
           </div>
 
-          <RouterLink to="/report" class="guest-link">
-            <Siren :size="17" />
+          <RouterLink to="/announcements" class="guest-link">
+            <Megaphone :size="17" />
             <span
               ><strong>{{ t("needReport") }}</strong
               ><small>{{ t("guestReport") }}</small></span
@@ -391,7 +391,7 @@ import {
   MapPin,
   Phone,
   ShieldCheck,
-  Siren,
+  Megaphone,
   UserPlus,
   UserRound,
 } from "lucide-vue-next";
@@ -423,8 +423,8 @@ const messages = {
     security: "Manage profile and security",
     securityHelp:
       "Review login history, profile information, and personal settings.",
-    needReport: "Need to report right now?",
-    guestReport: "Use Guest Emergency Report without creating an account",
+    needReport: "Want to stay informed?",
+    guestReport: "Read public BFP announcements without an account",
     createCitizen: "Create Citizen account",
     createAccount: "Create account",
     headingHelp:
@@ -485,9 +485,9 @@ const messages = {
     security: "Pamahalaan ang profile at security",
     securityHelp:
       "Suriin ang login history, profile information, at personal settings.",
-    needReport: "Kailangang mag-report ngayon?",
+    needReport: "Gustong malaman ang mga update?",
     guestReport:
-      "Gamitin ang Guest Emergency Report nang hindi gumagawa ng account",
+      "Basahin ang pampublikong mga anunsyo ng BFP kahit walang account",
     createCitizen: "Gumawa ng Citizen account",
     createAccount: "Gumawa ng account",
     headingHelp:
