@@ -192,6 +192,8 @@
               </div>
             </div>
 
+            <div class="feed-header-actions">
+            <button v-if="publicPage" class="secondary-btn" type="button" :disabled="initialLoading || refreshing" @click="refreshAnnouncements"><RefreshCw :size="16" :class="{ spinning: refreshing }" />{{ t("ann.refresh") }}</button>
             <span class="page-size-chip">
               <Rows3 :size="14" />
               {{
@@ -200,6 +202,7 @@
                 })
               }}
             </span>
+            </div>
           </div>
 
           <div class="filters">
@@ -737,7 +740,7 @@ import { useI18n } from "../composables/useI18n";
 import { AnnouncementService } from "../services/announcements.js";
 import "../styles/bfpTypography.css";
 
-const props = defineProps({ publicPage: Boolean });
+defineProps({ publicPage: Boolean });
 const POSTS_PER_PAGE = 4;
 
 const messages = {
@@ -1129,11 +1132,6 @@ async function loadAnnouncements({ initial = false, silent = false } = {}) {
 
     loadError.value = false;
 
-    await nextTick();
-
-    if (!silent) {
-      // Wait until the loading skeleton is removed before scrolling to a shared post.
-    }
   } catch (error) {
     loadError.value = true;
 
@@ -1442,6 +1440,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .public-page { height:auto !important; overflow:visible !important; }
 .public-page .page-content { padding:0 0 1rem; }
+.feed-header-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; }
 .guest-notice { display:flex; align-items:center; gap:.65rem; border:1px solid var(--border-light); border-radius:.82rem; background:var(--bg-secondary); padding:.7rem; margin-bottom:.9rem; }
 .guest-notice-icon { display:grid; place-items:center; width:2.35rem; height:2.35rem; flex-shrink:0; border-radius:.65rem; color:#dc2626; background:rgba(220,38,38,.08); }
 .guest-notice > div:nth-child(2) { flex:1; min-width:0; }
