@@ -438,7 +438,7 @@ function handleAction(action) {
   }
 
   if (action.type === "report") {
-    router.push("/report");
+    router.push("/citizen/report");
   }
 }
 
