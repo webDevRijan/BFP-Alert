@@ -28,7 +28,6 @@ import AdminEmergencyAlerts from "../views/AdminEmergencyAlerts.vue";
 import AdminLogs from "../views/AdminLogs.vue";
 import AdminProfile from "../views/AdminProfile.vue";
 import AdminSettings from "../views/AdminSettings.vue";
-import ReportView from "../views/Report.vue";
 import LoginView from "../views/Login.vue";
 import RegisterView from "../views/Register.vue";
 import OAuthCallback from "../views/OAuthCallback.vue";
@@ -95,7 +94,8 @@ const routes = [
     meta: { guestOnly: true },
   },
   { path: "/oauth/callback", name: "OAuthCallback", component: OAuthCallback },
-  { path: "/report", name: "Report", component: ReportView },
+  { path: "/announcements", name: "PublicAnnouncements", component: CitizenAnnouncements, props: { publicPage: true } },
+  { path: "/report", redirect: "/announcements" },
   { path: "/terms-privacy", name: "TermsPrivacy", component: TermsPrivacy },
 
   {
