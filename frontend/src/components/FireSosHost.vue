@@ -67,10 +67,10 @@
     </Modal>
 
     <Modal :is-open="panelOpen" title="Report a Fire — SOS" :scroll-body="true" @close="closePanel">
-      <div class="sos-stack">
+      <div class="sos-stack sos-report">
         <div class="sos-heading"><span class="sos-heading-icon"><Flame :size="22" /></span><div><span class="sos-eyebrow">CITIZEN EMERGENCY ALERT</span><h3>Confirm the fire location</h3><p>Review the details below before sending an alert for BFP review.</p></div></div>
-        <p class="sos-warning"><PhoneCall :size="18" aria-hidden="true" /><span>For immediate assistance <a href="tel:911">call 911</a>. An in-app alert does not confirm dispatch.</span></p>
-        <p v-if="loading">Loading your SOS settings...</p>
+        <p class="sos-warning sos-report-warning"><PhoneCall :size="19" aria-hidden="true" /><span><strong>For immediate assistance, <a href="tel:911">call 911</a>.</strong><br />An in-app alert does not confirm dispatch.</span></p>
+        <div v-if="loading" class="sos-report-loading" role="status"><LoaderCircle :size="20" class="sos-loading-icon" aria-hidden="true" /><span>Loading your SOS settings…</span></div>
         <template v-else>
           <div v-if="setupError" role="alert" class="sos-error">
             <div>{{ setupError }}</div>
@@ -78,8 +78,21 @@
             <router-link v-if="!isCitizen" :to="{ path: '/login', query: { redirect: '/citizen/report' } }" @click="closePanel">Sign in to submit an incident report</router-link>
           </div>
           <template v-if="!setupError">
-          <div class="sos-section-label"><UserRound :size="15" /> REPORTER DETAILS</div>
-          <div class="sos-person"><span class="sos-person-icon"><UserRound :size="20" /></span><div><strong>{{ activeIdentity.name || "Citizen" }}</strong><small>{{ activeIdentity.phone || "No phone number" }}</small><small v-if="isCitizen">{{ user?.email }}</small><small v-else>Signed-out SOS access · this device only</small></div><CheckCircle2 v-if="profileComplete" :size="18" class="sos-checked" /></div>
+          <section class="sos-report-section" aria-labelledby="sos-reporter-title">
+            <h4 id="sos-reporter-title" class="sos-section-label"><UserRound :size="16" aria-hidden="true" /> Reporter details</h4>
+            <div class="sos-person">
+              <span class="sos-person-icon"><UserRound :size="22" aria-hidden="true" /></span>
+              <div class="sos-person-copy">
+                <strong class="sos-person-name">{{ activeIdentity.name || "Citizen" }}</strong>
+                <div class="sos-contact-grid">
+                  <small><PhoneCall :size="13" aria-hidden="true" /><span>{{ activeIdentity.phone || "No phone number" }}</span></small>
+                  <small v-if="isCitizen"><Mail :size="13" aria-hidden="true" /><span>{{ user?.email || "No email address" }}</span></small>
+                  <small v-else><ShieldCheck :size="13" aria-hidden="true" /><span>Signed-out SOS access · this device only</span></small>
+                </div>
+              </div>
+              <span v-if="profileComplete" class="sos-profile-ready" title="Required profile details complete" aria-label="Required profile details complete"><CheckCircle2 :size="18" aria-hidden="true" /></span>
+            </div>
+          </section>
 
           <div v-if="!profileComplete" class="sos-error">
             Complete your profile before using in-app Fire SOS. Missing:
@@ -93,35 +106,46 @@
               You cannot send a duplicate until BFP closes or rejects it. For immediate help, call 911.
               <button type="button" class="sos-alt" :disabled="loading" @click="loadSetup">Refresh alert status</button>
             </div>
-            <div v-if="!defaultLocation" class="sos-notice">Save your default SOS location first. This will be available every time you open Fire SOS.</div>
-            <div class="sos-section-label"><MapPinned :size="15" /> FIRE LOCATION</div>
+            <section class="sos-report-section sos-location-section" aria-labelledby="sos-location-title">
+            <h4 id="sos-location-title" class="sos-section-label"><MapPinned :size="16" aria-hidden="true" /> Fire location</h4>
+            <div v-if="!defaultLocation" class="sos-default-tip"><Info :size="17" aria-hidden="true" /><div><strong>Set up your saved location</strong><p>Save a default location for quicker access to Fire SOS next time.</p></div></div>
             <div v-if="defaultLocation" class="sos-choice">
               <label class="sos-option" :class="{ selected: choice === 'default' && !editingDefault }"><input v-model="choice" type="radio" value="default" /><Home :size="20" /><span><strong>Saved default</strong><small>Use my saved location</small></span></label>
               <label class="sos-option" :class="{ selected: choice === 'new' && !editingDefault }"><input v-model="choice" type="radio" value="new" /><MapPin :size="20" /><span><strong>Other location</strong><small>Choose a different fire location</small></span></label>
-              <button v-if="isCitizen && !editingDefault" type="button" class="sos-edit-link" @click="startEditDefault"><Pencil :size="14" /> Edit saved location</button>
+              <button v-if="isCitizen && !editingDefault" type="button" class="sos-edit-link" @click="startEditDefault"><Pencil :size="14" aria-hidden="true" /> Edit saved location</button>
             </div>
             <div v-if="defaultLocation && choice === 'default' && !editingDefault" class="sos-location-box">
               <MapPin :size="17" /><div><strong>Default fire location</strong><p>{{ defaultLocation.address }}</p></div>
             </div>
 
             <template v-if="!defaultLocation || choice === 'new' || editingDefault">
-              <h4>{{ editingDefault ? "Update your default SOS location" : (defaultLocation ? "New fire location" : "Set your default location") }}</h4>
-              <label class="sos-field">Location address or landmark
-                <input v-model.trim="locationAddress" type="text" maxlength="500" placeholder="Street / barangay / municipality" />
-              </label>
-              <IncidentLocationPicker v-if="panelOpen" v-model="mapLocation" :locale="locale" @location-error="setError" />
-              <p class="sos-help"><Info :size="16" /> Select the fire's actual location; your GPS location might be somewhere else.</p>
-              <button v-if="isCitizen && (!defaultLocation || editingDefault)" class="sos-primary" type="button" :disabled="savingDefault || !validLocation" @click="saveDefault">
-                {{ savingDefault ? "Saving..." : (editingDefault ? "Update default location" : "Save default location") }}
-              </button>
-              <button v-if="editingDefault" class="sos-alt" type="button" @click="cancelEditDefault">Cancel editing</button>
+              <div class="sos-location-form">
+                <h5>{{ editingDefault ? "Update your default SOS location" : (defaultLocation ? "New fire location" : "Set your default location") }}</h5>
+                <label class="sos-field"><span><MapPin :size="15" aria-hidden="true" /> Location address or landmark</span>
+                  <input v-model.trim="locationAddress" type="text" maxlength="500" placeholder="Street / barangay / municipality" />
+                </label>
+                <IncidentLocationPicker v-if="panelOpen" v-model="mapLocation" :locale="locale" @location-error="setError" />
+                <p class="sos-help"><Info :size="16" aria-hidden="true" /><span>Choose the actual fire location. Your current GPS location may be different.</span></p>
+                <div v-if="isCitizen && (!defaultLocation || editingDefault)" class="sos-save-actions">
+                  <p v-if="!validLocation" class="sos-save-hint">Enter an address and select a point on the map to enable saving.</p>
+                  <div v-if="error" class="sos-error" role="alert">{{ error }}</div>
+                  <button class="sos-primary" type="button" :disabled="savingDefault || !validLocation" @click="saveDefault">
+                    <LoaderCircle v-if="savingDefault" :size="17" class="sos-loading-icon" aria-hidden="true" />
+                    <Save v-else :size="17" aria-hidden="true" />
+                    {{ savingDefault ? "Saving..." : (editingDefault ? "Update default location" : "Save default location") }}
+                  </button>
+                  <button v-if="editingDefault" class="sos-alt" type="button" @click="cancelEditDefault">Cancel editing</button>
+                </div>
+              </div>
             </template>
+            </section>
 
             <template v-if="defaultLocation && !editingDefault">
-              <label class="sos-field">Short note (optional)
+              <label class="sos-field"><span><Pencil :size="15" aria-hidden="true" /> Short note (optional)</span>
                 <textarea v-model.trim="note" rows="2" maxlength="500" placeholder="Visible smoke, landmark or other useful detail"></textarea>
               </label>
               <div class="sos-confirm">
+                <span class="sos-confirm-label"><MapPin :size="15" aria-hidden="true" /> Alert location</span>
                 <strong>{{ choice === "default" ? defaultLocation.address : locationAddress || "Choose fire location" }}</strong>
                 <small>Unverified Fire SOS · BFP-Alert administrators will be notified.</small>
               </div>
@@ -159,9 +183,12 @@
                 Can't hold? Use accessible confirmation instead
               </button>
             </template>
-            <button type="button" class="sos-edit-link sos-reset" @click="resetFab"><GripVertical :size="14" /> Reset floating SOS position</button>
-            <router-link v-if="isCitizen" to="/citizen/settings" class="sos-edit-link" @click="closePanel"><ShieldCheck :size="15" /> Manage signed-out SOS in Settings</router-link>
-            <div v-if="error" class="sos-error" role="alert">{{ error }}</div>
+            <div v-if="error && !(isCitizen && (!defaultLocation || editingDefault))" class="sos-error" role="alert">{{ error }}</div>
+            <div class="sos-report-tools">
+              <span class="sos-report-tools-label">SOS preferences</span>
+              <button type="button" class="sos-alt" @click="resetFab"><RotateCcw :size="15" aria-hidden="true" /><span>Reset SOS position</span></button>
+              <router-link v-if="isCitizen" to="/citizen/settings" class="sos-alt" @click="closePanel"><ShieldCheck :size="15" aria-hidden="true" /><span>Signed-out SOS settings</span></router-link>
+            </div>
           </template>
           </template>
         </template>
@@ -191,7 +218,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { CheckCircle2, Flame, GripVertical, Home, Info, MapPin, MapPinned, Pencil, PhoneCall, ShieldAlert, ShieldCheck, Timer, UserRound } from "lucide-vue-next";
+import { CheckCircle2, Flame, Home, Info, LoaderCircle, Mail, MapPin, MapPinned, Pencil, PhoneCall, RotateCcw, Save, ShieldAlert, ShieldCheck, Timer, UserRound } from "lucide-vue-next";
 import { useAuth } from "../composables/useAuth";
 import { useTheme } from "../composables/useTheme";
 import { fetchFireSosSetup, saveFireSosSetup, submitFireSos } from "../services/fireSos";
@@ -687,4 +714,74 @@ onBeforeUnmount(() => {
   .sos-intro-footer { grid-template-columns:minmax(0,1fr); gap:.3rem; }
   .sos-intro-footer .sos-primary { width:100%; }
 }
+/* Report modal only: preserve the shared picker and modal on other pages. */
+.sos-report { gap:.7rem; min-width:0; container-type:inline-size; }
+.sos-report .sos-heading { gap:.65rem; }
+.sos-report .sos-heading p { font-size:var(--bfp-font-meta,.8rem); line-height:1.45; }
+.sos-report-warning { padding:.65rem .7rem; }
+.sos-report-warning strong { color:var(--text-primary); }
+.sos-report-section { display:grid; gap:.45rem; min-width:0; }
+.sos-report .sos-section-label { margin:0; font-size:var(--bfp-font-small,.72rem); text-transform:uppercase; letter-spacing:.055em; }
+.sos-report .sos-person { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:start; gap:.55rem; padding:.65rem; border-radius:.7rem; }
+.sos-report .sos-person-icon { width:2.45rem; height:2.45rem; }
+.sos-person-copy { min-width:0; }
+.sos-person-name { line-height:1.35; overflow-wrap:anywhere; }
+.sos-report .sos-contact-grid { display:flex; flex-wrap:wrap; gap:.22rem .8rem; min-width:0; margin-top:.2rem; }
+.sos-report .sos-contact-grid small { display:flex; gap:.3rem; align-items:baseline; min-width:0; max-width:100%; line-height:1.35; }
+.sos-contact-grid svg { flex-shrink:0; align-self:center; }
+.sos-contact-grid small span { min-width:0; overflow-wrap:anywhere; }
+.sos-profile-ready { display:grid; place-items:center; width:1.65rem; height:1.65rem; border-radius:50%; background:rgba(22,163,74,.09); color:#15803d; flex-shrink:0; }
+.sos-default-tip { display:flex; align-items:flex-start; gap:.45rem; min-width:0; padding:.55rem .6rem; border:1px solid var(--border-light); border-radius:.6rem; background:var(--bg-secondary); font-size:var(--bfp-font-meta,.78rem); }
+.sos-default-tip svg { flex-shrink:0; color:#dc2626; margin-top:.1rem; }
+.sos-default-tip > div { min-width:0; }
+.sos-default-tip strong { font-size:var(--bfp-font-label,.82rem); }
+.sos-default-tip p { margin-top:.12rem; color:var(--text-secondary); line-height:1.4; }
+.sos-location-form { display:grid; min-width:0; gap:.5rem; padding:.65rem; border:1px solid var(--border-light); border-radius:.72rem; background:var(--bg-secondary); }
+.sos-location-form h5 { margin:0; font-size:var(--bfp-font-label,.85rem); font-weight:800; }
+.sos-report .sos-field { min-width:0; font-size:var(--bfp-font-label,.8rem); gap:.32rem; }
+.sos-report .sos-field > span { display:flex; align-items:center; gap:.3rem; }
+.sos-report .sos-field > span svg { flex-shrink:0; color:var(--text-secondary); }
+.sos-report .sos-field input,.sos-report .sos-field textarea { background:var(--bg-primary); font-weight:500; padding:.58rem .65rem; }
+.sos-report .sos-field input::placeholder,.sos-report .sos-field textarea::placeholder { color:var(--text-secondary); opacity:.85; }
+.sos-report :deep(.location-picker-shell) { min-width:0; border-radius:.65rem; }
+.sos-report :deep(.location-picker-map) { height:clamp(215px,31dvh,285px); background:var(--bg-primary); }
+.sos-report :deep(.location-picker-help) { display:grid; grid-template-columns:minmax(0,1fr); gap:.4rem; padding:.5rem; }
+.sos-report :deep(.location-picker-help > div) { min-width:0; align-items:flex-start; gap:.3rem; line-height:1.35; }
+.sos-report :deep(.location-picker-help > div span) { min-width:0; }
+.sos-report :deep(.location-picker-help button) { box-sizing:border-box; width:100%; min-height:2.5rem; color:var(--text-primary); border-color:var(--border-light); background:var(--bg-primary); }
+.sos-report :deep(.location-picker-help button svg) { color:#dc2626; flex-shrink:0; }
+.sos-report :deep(.location-picker-help button:focus-visible) { outline:2px solid var(--text-primary); outline-offset:2px; }
+.sos-report :deep(.coordinate-strip) { flex-direction:row; flex-wrap:wrap; align-items:center; gap:.2rem .5rem; padding:.45rem .5rem; }
+.sos-report :deep(.coordinate-strip strong) { overflow-wrap:anywhere; }
+.sos-report .sos-help { font-size:var(--bfp-font-meta,.75rem); gap:.35rem; line-height:1.4; }
+.sos-report .sos-help span { min-width:0; }
+.sos-save-actions { display:grid; gap:.4rem; min-width:0; }
+.sos-save-hint { font-size:var(--bfp-font-small,.72rem); color:var(--text-secondary); }
+.sos-report .sos-primary:disabled { background:var(--bg-primary); color:var(--text-secondary); border:1px solid var(--border-light); opacity:1; box-shadow:none; }
+.sos-report .sos-choice { gap:.4rem; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.sos-report .sos-option { min-height:0; padding:.55rem .5rem; gap:.35rem; }
+.sos-report .sos-option > span { overflow-wrap:break-word; }
+.sos-report .sos-option input { margin:0; }
+.sos-report .sos-edit-link { min-height:2.3rem; }
+.sos-confirm-label { display:flex; align-items:center; gap:.3rem; font-size:var(--bfp-font-small,.72rem); font-weight:800; color:var(--text-secondary); }
+.sos-confirm-label svg { color:#dc2626; flex-shrink:0; }
+.sos-report .sos-vector-stage { width:min(100%,300px); }
+.sos-report-tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; padding-top:.6rem; border-top:1px solid var(--border-light); min-width:0; }
+.sos-report-tools-label { grid-column:1/-1; font-size:var(--bfp-font-small,.72rem); color:var(--text-secondary); font-weight:750; }
+.sos-report-tools .sos-alt { min-height:2.65rem; min-width:0; padding:.4rem; font-size:var(--bfp-font-small,.72rem); line-height:1.3; text-align:center; }
+.sos-report-tools .sos-alt span { min-width:0; overflow-wrap:break-word; }
+.sos-report-loading { display:flex; gap:.5rem; align-items:center; justify-content:center; padding:1rem; color:var(--text-secondary); }
+.sos-loading-icon { animation:sos-loading-spin .8s linear infinite; }
+@keyframes sos-loading-spin { to { transform:rotate(360deg); } }
+:global(html[data-theme="dark"] .sos-profile-ready) { color:#86efac; }
+:global(html[data-theme="dark"] .sos-report .sos-default-tip svg), :global(html[data-theme="dark"] .sos-report .sos-section-label svg), :global(html[data-theme="dark"] .sos-report .sos-help svg), :global(html[data-theme="dark"] .sos-report .sos-control-stage) { color:#f87171; }
+@container (max-width:380px) {
+  .sos-report .sos-person { gap:.4rem; padding:.55rem; }
+  .sos-report .sos-contact-grid { display:grid; gap:.18rem; }
+  .sos-location-form { padding:.5rem; }
+  .sos-report .sos-option { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:.25rem; }
+  .sos-report .sos-option > span { grid-column:1/-1; }
+  .sos-report-tools .sos-alt { min-height:2.75rem; }
+}
+@media(prefers-reduced-motion:reduce) { .sos-loading-icon { animation:none; } }
 </style>
