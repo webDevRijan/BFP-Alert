@@ -58,6 +58,7 @@ import ProvincialDispatch from "../views/ProvincialDispatch.vue";
 import BfpCommunication from "../views/BfpCommunication.vue";
 import StationAssignments from "../views/StationAssignments.vue";
 import AdminAnalytics from "../views/AdminAnalytics.vue";
+import AdminFireHeatmap from "../views/AdminFireHeatmap.vue";
 import AdminIncidentRecords from "../views/AdminIncidentRecords.vue";
 
 const BFP_ADMIN_AND_SYSTEM = [
@@ -102,6 +103,12 @@ const routes = [
     name: "AdminDashboard",
     component: AdminDashboard,
     meta: { requiresAuth: true, roles: OPERATIONAL_ROLES },
+  },
+  {
+    path: "/admin/fire-heatmap",
+    name: "AdminFireHeatmap",
+    component: AdminFireHeatmap,
+    meta: { requiresAuth: true, roles: NON_PERSONNEL_BFP_ROLES },
   },
   {
     path: "/admin/analytics",
