@@ -7,7 +7,7 @@
       </label>
 
       <label class="selector-field">
-        <span>{{ copy.municipality }} <small>{{ copy.required }}</small></span>
+        <span>{{ copy.municipality }} <small>{{ requireAdministrativeLocation ? copy.alwaysRequired : copy.required }}</small></span>
         <select :value="municipalityCode" :disabled="disabled" @change="changeMunicipality">
           <option value="">{{ copy.chooseMunicipality }}</option>
           <option v-for="item in catalog.municipalities" :key="item.code" :value="item.code">
@@ -17,7 +17,7 @@
       </label>
 
       <label class="selector-field">
-        <span>{{ copy.barangay }} <small>{{ copy.required }}</small></span>
+        <span>{{ copy.barangay }} <small>{{ requireAdministrativeLocation ? copy.alwaysRequired : copy.required }}</small></span>
         <select :value="barangayCode" :disabled="disabled || !selectedMunicipality" @change="changeBarangay">
           <option value="">{{ selectedMunicipality ? copy.chooseBarangay : copy.chooseMunicipalityFirst }}</option>
           <option v-for="item in barangays" :key="item.code" :value="item.code">
@@ -72,6 +72,7 @@ const props = defineProps({
   landmark: { type: String, default: "" },
   address: { type: String, default: "" },
   disabled: { type: Boolean, default: false },
+  requireAdministrativeLocation: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
@@ -93,6 +94,7 @@ const messages = {
     landmark: "Nearby landmark",
     address: "Sitio, street, building, or location details",
     required: "Required without GPS",
+    alwaysRequired: "Required",
     optional: "Optional",
     chooseMunicipality: "Select municipality or city",
     chooseMunicipalityFirst: "Select a municipality first",
@@ -109,6 +111,7 @@ const messages = {
     landmark: "Malapit na palatandaan",
     address: "Sitio, kalye, gusali, o detalye ng lokasyon",
     required: "Kailangan kapag walang GPS",
+    alwaysRequired: "Kailangan",
     optional: "Opsyonal",
     chooseMunicipality: "Piliin ang munisipalidad o lungsod",
     chooseMunicipalityFirst: "Pumili muna ng munisipalidad",
