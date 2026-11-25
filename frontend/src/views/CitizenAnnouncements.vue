@@ -90,7 +90,8 @@
 
             <div>
               <span class="summary-label">
-                {{ t("ann.totalPosts") }}
+                <span class="summary-label-full">{{ t("ann.totalPosts") }}</span>
+                <span class="summary-label-short">{{ t("ann.totalPostsShort") }}</span>
               </span>
 
               <span
@@ -116,7 +117,8 @@
 
             <div>
               <span class="summary-label">
-                {{ t("ann.urgentPosts") }}
+                <span class="summary-label-full">{{ t("ann.urgentPosts") }}</span>
+                <span class="summary-label-short">{{ t("ann.urgentPostsShort") }}</span>
               </span>
 
               <span
@@ -138,7 +140,8 @@
 
             <div>
               <span class="summary-label">
-                {{ t("ann.importantPosts") }}
+                <span class="summary-label-full">{{ t("ann.importantPosts") }}</span>
+                <span class="summary-label-short">{{ t("ann.importantPostsShort") }}</span>
               </span>
 
               <span
@@ -160,7 +163,8 @@
 
             <div>
               <span class="summary-label">
-                {{ t("ann.newPosts") }}
+                <span class="summary-label-full">{{ t("ann.newPosts") }}</span>
+                <span class="summary-label-short">{{ t("ann.newPostsShort") }}</span>
               </span>
 
               <span
@@ -242,9 +246,11 @@
               class="clear-filter"
               type="button"
               @click="clearFilters"
+              :aria-label="t('ann.clearFilters')"
+              :title="t('ann.clearFilters')"
             >
               <RotateCcw :size="15" />
-              {{ t("ann.clear") }}
+              <span>{{ t("ann.clear") }}</span>
             </button>
           </div>
 
@@ -766,6 +772,10 @@ const messages = {
       "Existing posts remain visible when possible. Retry to request the latest official BFP feed.",
     "ann.summaryAria": "Announcement feed summary",
     "ann.totalPosts": "Official posts",
+    "ann.totalPostsShort": "Posts",
+    "ann.urgentPostsShort": "Urgent",
+    "ann.importantPostsShort": "Important",
+    "ann.newPostsShort": "New",
     "ann.totalPostsHelp": "Posts currently in this feed",
     "ann.urgentPosts": "Urgent",
     "ann.urgentPostsHelp": "Highest-priority notices",
@@ -855,6 +865,10 @@ const messages = {
       "Mananatiling nakikita ang kasalukuyang posts kung maaari. Subukan muli upang makuha ang pinakabagong opisyal na BFP feed.",
     "ann.summaryAria": "Buod ng announcement feed",
     "ann.totalPosts": "Opisyal na posts",
+    "ann.totalPostsShort": "Posts",
+    "ann.urgentPostsShort": "Urgent",
+    "ann.importantPostsShort": "Important",
+    "ann.newPostsShort": "Bago",
     "ann.totalPostsHelp": "Mga post sa kasalukuyang feed",
     "ann.urgentPosts": "Urgent",
     "ann.urgentPostsHelp": "Pinakamataas na priority notices",
@@ -1659,7 +1673,8 @@ onBeforeUnmount(() => {
 
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  container: announcement-summary / inline-size;
   gap: 0.65rem;
   margin-bottom: 0.9rem;
 }
@@ -1676,6 +1691,8 @@ onBeforeUnmount(() => {
 .summary-card > div {
   min-width: 0;
 }
+
+.summary-label-short { display: none; }
 
 .summary-label,
 .summary-card small {
@@ -2495,18 +2512,25 @@ onBeforeUnmount(() => {
     padding: 1rem 1rem 2rem;
   }
 
-  .search-box,
-  .priority-select {
-    flex-basis: 100%;
+  .filters {
+    flex-wrap: nowrap;
+    gap: .35rem;
+    padding: .55rem .65rem;
   }
 
-  .clear-filter {
-    width: 100%;
-  }
+  .search-box { flex: 1.35 1 0; padding-inline: .4rem; }
+  .priority-select { flex: 1 1 0; padding-left: .4rem; }
+  .search-box, .priority-select { gap: .25rem; min-height: 2.35rem; }
+  .search-box > svg, .priority-select > svg { flex-shrink: 0; width: .9rem; }
+  .search-box input, .priority-select select { font-size: var(--bfp-font-small); }
+  .priority-select select { padding-right: .15rem; text-overflow: ellipsis; }
+  .clear-filter { flex: 0 0 2.35rem; width: 2.35rem; min-height: 2.35rem; padding: 0; }
+  .clear-filter span { display: none; }
 
   .results-bar {
-    align-items: flex-start;
-    flex-direction: column;
+    flex-wrap: wrap;
+    gap: .35rem;
+    padding: .55rem .65rem;
   }
 
   .results-meta {
@@ -2562,5 +2586,100 @@ onBeforeUnmount(() => {
   .post-image img {
     max-height: 24rem;
   }
+}
+/* Keep simple metrics in a single four-column row even on phones.
+   The shared feed is also used inside the narrower CitizenLayout. */
+@container announcement-summary (max-width: 54rem) {
+  .summary-card,
+  .compact-ui .summary-card {
+    box-sizing: border-box;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: .22rem;
+    padding: .42rem .2rem;
+    border-radius: .6rem;
+    text-align: center;
+  }
+
+  .summary-card .summary-icon {
+    width: 1.55rem;
+    height: 1.55rem;
+    border-radius: .4rem;
+  }
+
+  .summary-card .summary-icon svg { width: .9rem; height: .9rem; }
+  .summary-card > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .15rem;
+    width: 100%;
+  }
+  .summary-card strong {
+    order: -1;
+    margin: 0;
+    font-size: 1.18rem;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
+  .summary-label {
+    font-size: var(--bfp-font-small);
+    line-height: 1.25;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .summary-label-full { display: none; }
+  .summary-label-short { display: inline; }
+  .summary-card .summary-value-skeleton {
+    order: -1;
+    width: 1.65rem;
+    max-width: 100%;
+    height: 1rem;
+    margin: .12rem 0;
+  }
+
+  /* Preserve the full descriptions for assistive technology. */
+  .summary-card small {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 680px) {
+  .summary-grid { gap: .3rem; margin-bottom: .65rem; }
+  .page-content { padding-inline: .7rem; }
+  .public-page .page-content { padding-inline: 0; }
+  .intro-card, .compact-ui .intro-card { gap: .55rem; padding: .7rem; margin-bottom: .65rem; }
+  .intro-icon { width: 2.35rem; height: 2.35rem; border-radius: .65rem; }
+  .intro-card h2 { font-size: var(--bfp-font-subtitle); }
+  .guest-notice { padding: .6rem; margin-bottom: .65rem; gap: .4rem; }
+  .guest-notice-icon { width: 1.8rem; height: 1.8rem; }
+  .guest-notice > button { min-height: 2rem; padding: .35rem .5rem; font-size: var(--bfp-font-small); }
+  .panel-head { padding: .65rem; gap: .5rem; }
+  .feed-header-actions { width: 100%; justify-content: space-between; }
+  .feed-header-actions .secondary-btn { min-height: 2rem; font-size: var(--bfp-font-small); padding: .3rem .5rem; }
+  .feed-shell, .compact-ui .feed-shell { min-height: 0; }
+  .empty-state { min-height: 14rem; }
+  .social-bar { gap: .12rem; padding: .25rem .35rem; }
+  .social-action { min-height: 2.65rem; flex-direction: row; gap: .3rem; padding: .3rem .15rem; font-size: var(--bfp-font-small); }
+  .social-action svg { flex-shrink: 0; width: 1rem; height: 1rem; }
+}
+@media (max-width: 350px) {
+  .summary-grid { gap: .2rem; }
+  .filters { flex-wrap: wrap; }
+  .search-box { flex-basis: 100%; }
+  .priority-select { flex: 1 1 0; }
+  .social-action { flex-direction: column; gap: .15rem; min-height: 3rem; }
 }
 </style>
