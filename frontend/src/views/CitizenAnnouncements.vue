@@ -1,13 +1,15 @@
 <template>
-  <CitizenLayout v-slot="{ toggleSidebar }">
+  <component :is="publicPage ? MainLayout : CitizenLayout" v-slot="{ toggleSidebar }">
     <div
       class="citizen-page"
       :class="{
+        'public-page': publicPage,
         'compact-ui': compactLayout,
         'reduce-motion-ui': reducedMotion,
       }"
     >
       <PageHeaderBar
+        v-if="!publicPage"
         :title="t('ann.pageTitle')"
         :theme="theme"
         :toggle-sidebar="toggleSidebar"
@@ -28,7 +30,7 @@
         </template>
       </PageHeaderBar>
 
-      <main class="page-content">
+      <component :is="publicPage ? 'div' : 'main'" class="page-content">
         <section class="intro-card">
           <div class="intro-main">
             <div class="intro-icon tone-red">
@@ -48,6 +50,12 @@
             <ShieldCheck :size="16" />
             {{ t("ann.verifiedPosts") }}
           </div>
+        </section>
+
+        <section v-if="publicPage && !canInteract" class="guest-notice">
+          <div class="guest-notice-icon"><LockKeyhole :size="19" /></div>
+          <div><strong>{{ t('ann.guestTitle') }}</strong><p>{{ t('ann.guestHelp') }}</p></div>
+          <button v-if="!isAuthenticated" type="button" class="secondary-btn" @click="goToLogin"><LogIn :size="16" />{{ t('ann.login') }}</button>
         </section>
 
         <section
@@ -645,9 +653,10 @@
             </div>
           </div>
         </section>
-      </main>
+      </component>
 
       <AnnouncementCommentsModal
+        v-if="canInteract"
         v-model:open="commentsOpen"
         :announcement="selectedAnnouncement"
         mode="citizen"
@@ -661,8 +670,24 @@
         :title="notice.title"
         :message="notice.message"
       />
+
+      <NotificationModal
+        v-model="loginNoticeOpen"
+        variant="info"
+        :title="t('ann.loginRequired')"
+        :message="t('ann.loginRequiredHelp')"
+        :primary-action="{ label: t('ann.login'), onClick: goToLogin }"
+        :secondary-action="{ label: t('ann.notNow') }"
+      />
+
+      <NotificationModal
+        v-model="roleNoticeOpen"
+        variant="info"
+        :title="t('ann.citizenOnly')"
+        :message="t('ann.citizenOnlyHelp')"
+      />
     </div>
-  </CitizenLayout>
+  </component>
 </template>
 
 <script setup>
@@ -675,7 +700,7 @@ import {
   ref,
   watch,
 } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import {
   BadgeCheck,
   ChevronLeft,
@@ -685,6 +710,8 @@ import {
   Heart,
   ImageOff,
   LoaderCircle,
+  LockKeyhole,
+  LogIn,
   Megaphone,
   MessageCircle,
   Newspaper,
@@ -700,6 +727,9 @@ import {
 } from "lucide-vue-next";
 import AnnouncementCommentsModal from "../components/AnnouncementCommentsModal.vue";
 import CitizenLayout from "../layouts/CitizenLayout.vue";
+import MainLayout from "../layouts/MainLayout.vue";
+import { useAuth } from "../composables/useAuth";
+import { ROLES } from "../constants/roles";
 import NotificationModal from "../components/NotificationModal.vue";
 import PageHeaderBar from "../components/PageHeaderBar.vue";
 import { useTheme } from "../composables/useTheme";
@@ -707,11 +737,20 @@ import { useI18n } from "../composables/useI18n";
 import { AnnouncementService } from "../services/announcements.js";
 import "../styles/bfpTypography.css";
 
+const props = defineProps({ publicPage: Boolean });
 const POSTS_PER_PAGE = 4;
 
 const messages = {
   en: {
     "ann.pageTitle": "Announcements",
+    "ann.guestTitle": "Public announcements",
+    "ann.guestHelp": "You can read official BFP posts. Log in to a citizen account to like, comment, or share.",
+    "ann.loginRequired": "Login required",
+    "ann.loginRequiredHelp": "Please log in to your citizen account to react, comment, or share announcements.",
+    "ann.login": "Log in",
+    "ann.notNow": "Not now",
+    "ann.citizenOnly": "Citizen account required",
+    "ann.citizenOnlyHelp": "Only signed-in citizen accounts can interact with announcements. You can still read the public feed.",
     "ann.refresh": "Refresh",
     "ann.refreshing": "Refreshing...",
     "ann.officialFeed": "Official BFP feed",
@@ -793,6 +832,14 @@ const messages = {
 
   fil: {
     "ann.pageTitle": "Mga Anunsyo",
+    "ann.guestTitle": "Pampublikong mga anunsyo",
+    "ann.guestHelp": "Mababasa ang opisyal na mga post ng BFP. Mag-log in sa citizen account upang mag-like, magkomento o magbahagi.",
+    "ann.loginRequired": "Kailangang mag-log in",
+    "ann.loginRequiredHelp": "Mag-log in sa iyong citizen account upang mag-react, magkomento o magbahagi ng mga anunsyo.",
+    "ann.login": "Mag-log in",
+    "ann.notNow": "Hindi muna",
+    "ann.citizenOnly": "Kailangan ng citizen account",
+    "ann.citizenOnlyHelp": "Tanging naka-log in na citizen account ang maaaring makipag-ugnayan sa mga anunsyo. Maaari mo pa ring basahin ang pampublikong feed.",
     "ann.refresh": "I-refresh",
     "ann.refreshing": "Nire-refresh...",
     "ann.officialFeed": "Opisyal na BFP feed",
@@ -874,6 +921,26 @@ const messages = {
 };
 
 const route = useRoute();
+const router = useRouter();
+const { isAuthenticated, userRole } = useAuth();
+const canInteract = computed(() => isAuthenticated.value && userRole.value === ROLES.CITIZEN);
+const loginNoticeOpen = ref(false);
+const roleNoticeOpen = ref(false);
+const requestedPostId = ref(null);
+
+function goToLogin() {
+  const id = requestedPostId.value || Number(route.query.open);
+  const destination = router.resolve({ path: '/citizen/announcements', query: id ? { open: String(id) } : {} }).fullPath;
+  return router.push({ path: '/login', query: { redirect: destination } });
+}
+
+function requireCitizen(announcement) {
+  if (canInteract.value) return true;
+  requestedPostId.value = announcement?.id ?? null;
+  if (!isAuthenticated.value) loginNoticeOpen.value = true;
+  else roleNoticeOpen.value = true;
+  return false;
+}
 
 const { theme, toggleTheme, compactLayout, reducedMotion } = useTheme();
 
@@ -1065,7 +1132,7 @@ async function loadAnnouncements({ initial = false, silent = false } = {}) {
     await nextTick();
 
     if (!silent) {
-      openRequestedAnnouncement();
+      // Wait until the loading skeleton is removed before scrolling to a shared post.
     }
   } catch (error) {
     loadError.value = true;
@@ -1084,6 +1151,10 @@ async function loadAnnouncements({ initial = false, silent = false } = {}) {
 
     if (!silent) {
       refreshing.value = false;
+      if (!loadError.value) {
+        await nextTick();
+        openRequestedAnnouncement();
+      }
     }
   }
 }
@@ -1096,6 +1167,7 @@ async function refreshAnnouncements() {
 }
 
 async function toggleLike(announcement) {
+  if (!requireCitizen(announcement)) return;
   if (likePending[announcement.id]) {
     return;
   }
@@ -1122,11 +1194,13 @@ async function toggleLike(announcement) {
 }
 
 function openComments(announcement) {
+  if (!requireCitizen(announcement)) return;
   selectedAnnouncementId.value = announcement.id;
   commentsOpen.value = true;
 }
 
 async function submitModalComment({ announcement, text, done }) {
+  if (!requireCitizen(announcement)) return;
   if (!announcement || !text || submittingComment.value) {
     return;
   }
@@ -1174,7 +1248,8 @@ function commentCount(announcement) {
 }
 
 async function shareAnnouncement(announcement) {
-  const url = new URL(window.location.href);
+  if (!requireCitizen(announcement)) return;
+  const url = new URL(router.resolve({ path: "/announcements" }).href, window.location.origin);
 
   url.searchParams.set("open", String(announcement.id));
 
@@ -1365,6 +1440,15 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.public-page { height:auto !important; overflow:visible !important; }
+.public-page .page-content { padding:0 0 1rem; }
+.guest-notice { display:flex; align-items:center; gap:.65rem; border:1px solid var(--border-light); border-radius:.82rem; background:var(--bg-secondary); padding:.7rem; margin-bottom:.9rem; }
+.guest-notice-icon { display:grid; place-items:center; width:2.35rem; height:2.35rem; flex-shrink:0; border-radius:.65rem; color:#dc2626; background:rgba(220,38,38,.08); }
+.guest-notice > div:nth-child(2) { flex:1; min-width:0; }
+.guest-notice strong { font-size:var(--bfp-font-label); }
+.guest-notice p { margin:.12rem 0 0; font-size:var(--bfp-font-meta); color:var(--text-secondary); line-height:1.4; }
+@media(max-width:480px) { .guest-notice { flex-wrap:wrap; } .guest-notice > button { margin-left:auto; } }
+
 .citizen-page {
   display: flex;
   flex-direction: column;
