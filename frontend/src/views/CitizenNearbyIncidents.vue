@@ -213,6 +213,8 @@
           </div>
         </section>
 
+        <FireHeatmap :position="position" :radius="radius" />
+
         <section class="list-panel">
           <div class="panel-head">
             <div class="panel-title">
@@ -496,6 +498,7 @@ import {
 import CitizenLayout from "../layouts/CitizenLayout.vue";
 import PageHeaderBar from "../components/PageHeaderBar.vue";
 import IncidentMap from "../components/IncidentMap.vue";
+import FireHeatmap from "../components/FireHeatmap.vue";
 import NotificationModal from "../components/NotificationModal.vue";
 import { useTheme } from "../composables/useTheme";
 import { useI18n } from "../composables/useI18n";
