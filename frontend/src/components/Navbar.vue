@@ -49,12 +49,12 @@
           </router-link>
 
           <router-link
-            to="/report"
+            to="/announcements"
             class="nav-link-btn"
             active-class="active"
             @click="closeMobileMenu"
           >
-            Report Incident
+            Announcements
           </router-link>
 
           <router-link
